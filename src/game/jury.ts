@@ -10,6 +10,7 @@
  */
 
 import { CELL_COMMENTS, type Tray } from './simulation';
+import { FINAL_WIN_MEAN } from './rounds';
 
 /** One jury line, with how many pieces earned it. */
 export interface JuryComment {
@@ -91,10 +92,11 @@ const HEADLINE_GOOD_MIN = 70;
 const HEADLINE_HOPEFUL_MIN = 50;
 
 /**
- * The jury's bar: this is the final-round win line (rounds.ts FINAL_WIN_MEAN
- * must equal HEADLINE_GOOD_MIN — the "the room nods" verdict is a pass).
+ * The jury's bar: the final-round win line, imported from rounds.ts so the
+ * pass verdict and the campaign's win condition can never drift apart
+ * (playtest-reviewer M05 finding 2).
  */
-const PASS_BAR = 70;
+const PASS_BAR = FINAL_WIN_MEAN;
 
 /** The verdict for a tray with nothing baked (or no tray at all). */
 const EMPTY_TABLE_HEADLINE = 'You brought no tray — the jury tastes only warm air.';

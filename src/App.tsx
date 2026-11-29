@@ -1,4 +1,4 @@
-import { useState, useReducer, useEffect } from 'react';
+import { useState, useReducer, useEffect, useRef } from 'react';
 import {
   GameContext,
   gameReducer,
@@ -68,6 +68,17 @@ function GameShell() {
       dispatch({ type: 'endRound' });
     }
   }, [stage, baking, roundOver, outOfOptions, dispatch]);
+
+  // A new round opens on the Bakery: the jury's notes panel (the round-end →
+  // next-round feedback loop) lives there, so the next mix starts informed
+  // (playtest-reviewer M05 finding 4).
+  const seenRound = useRef<number>(state.campaign.roundIndex);
+  useEffect(() => {
+    if (state.campaign.roundIndex !== seenRound.current) {
+      seenRound.current = state.campaign.roundIndex;
+      setActive('Bakery');
+    }
+  }, [state.campaign.roundIndex]);
 
   // Non-kitchen stages are full screens of their own: jury tasting, the
   // failure insight, and the campaign conclusion. Same chrome, no tabs.
