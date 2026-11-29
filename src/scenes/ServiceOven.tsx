@@ -117,7 +117,7 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
             aria-label={`Service stress: ${round.stressWord}`}
             style={{
               background: 'var(--panel-soft)',
-              color: 'var(--accent-dark)',
+              color: 'var(--choc)', /* accent-dark is 3.9:1 on panel-soft — below the 4.5:1 small-text floor (§9) */
               borderRadius: 999,
               padding: '3px 12px',
               fontSize: 12,

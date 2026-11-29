@@ -182,8 +182,8 @@ function CampaignEnd() {
         style={{
           margin: 0,
           fontFamily: 'var(--font-display)',
-          fontWeight: 700,
-          fontSize: 17,
+          fontWeight: 800,
+          fontSize: 20, /* large text (≥18.66px bold) → the 3:1 accent floor applies (§9) */
           color: 'var(--accent-dark)',
           textAlign: 'center',
         }}

@@ -114,7 +114,7 @@ export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) 
             margin: '0 0 10px',
             fontFamily: 'var(--font-display)',
             fontWeight: 800,
-            fontSize: 18,
+            fontSize: 19, /* large text (≥18.66px bold) → 3:1 accent floor applies (§9) */
             color: 'var(--accent-dark)',
           }}
         >
