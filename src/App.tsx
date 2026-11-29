@@ -1,4 +1,4 @@
-import { useState, useReducer, useEffect, useRef } from 'react';
+import { useState, useReducer, useEffect, useRef, useCallback } from 'react';
 import {
   GameContext,
   gameReducer,
@@ -9,10 +9,12 @@ import {
   currentRound,
   useGame,
   coerceGameState,
+  buildScoreEntry,
 } from './game/store';
 import { generateCode, isCloudConfigured, loadGame, normalizeCode } from './game/saveService';
-import { readLocalSave, writeLocalSave, type LocalSave } from './game/saveFile';
+import { readLocalSave, writeLocalSave, isScorePosted, markScorePosted, type LocalSave } from './game/saveFile';
 import { requestCloudSave, setConflictHandler } from './game/cloudSync';
+import { fetchTop, queueCampaignScore, type ScoreEntry } from './game/scoreService';
 import { TopBar } from './components/TopBar';
 import { SceneTabs } from './components/SceneTabs';
 import { ChunkyButton } from './components/ChunkyButton';
@@ -26,6 +28,7 @@ import { Jury } from './scenes/Jury';
 import { InsightScreen } from './scenes/InsightScreen';
 import type { OvenKind } from './game/simulation';
 import { StartScreen, type CodeEntryResult } from './scenes/StartScreen';
+import { Scoreboard, type BoardRowView, type BoardStatus } from './scenes/Scoreboard';
 import { FranchiseHandover } from './scenes/FranchiseHandover';
 import { FranchiseCardEditor } from './scenes/FranchiseCardEditor';
 import { FranchiseBaking } from './scenes/FranchiseBaking';
@@ -37,7 +40,9 @@ interface SceneProps {
   onNavigate: (scene: string) => void;
 }
 
-/** Kitchen scenes the player tabs between DURING a round. */
+/** Kitchen scenes the player tabs between DURING a round. The Scoreboard is
+ * a scene too (M07 groundwork: the board is a full scene, not a modal) but it
+ * needs data props, so it renders via its own branch below. */
 const SCENES: Record<string, (props: SceneProps) => React.JSX.Element> = {
   Bakery,
   'Test Oven': TestOven,
@@ -45,6 +50,9 @@ const SCENES: Record<string, (props: SceneProps) => React.JSX.Element> = {
   'Competition Kitchen': CompetitionKitchen,
   'Tasting Map': TastingMapScene,
 };
+
+/** The tab list, Scoreboard appended (a scene, but rendered specially). */
+const TABS = [...Object.keys(SCENES), 'Scoreboard'];
 
 /** Per-scene symbol (owner feedback: recognizable icons for every procedure). */
 const SCENE_ICONS: Record<string, string> = {
@@ -54,7 +62,17 @@ const SCENE_ICONS: Record<string, string> = {
   'Competition Kitchen': '🏆',
   'Tasting Map': '🗺️',
   Jury: '⚖️',
+  Scoreboard: '🏅',
 };
+
+/** What the shell hands the Scoreboard scene: fetched rows + their status. */
+interface BoardState {
+  status: BoardStatus;
+  rows: BoardRowView[];
+}
+
+/** How many board rows one fetch shows (read-only decoration; no polling). */
+const BOARD_TOP_N = 20;
 
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -200,6 +218,79 @@ function GameShell() {
     }
   }, [state.campaign.roundIndex]);
 
+  /* ---------------- Scoreboard (M07) ----------------
+   * Board data + the one-per-campaign score submission. The shell owns the
+   * network (scenes never touch scoreService directly). */
+  const [board, setBoard] = useState<BoardState>({ status: 'loading', rows: [] });
+  const [boardOpen, setBoardOpen] = useState(false); // campaign-end "See the scoreboard"
+
+  const loadBoard = useCallback(async () => {
+    setBoard({ status: 'loading', rows: [] });
+    const res = await fetchTop(BOARD_TOP_N);
+    if (!res.ok) {
+      setBoard({ status: 'offline' in res ? 'offline' : 'error', rows: [] });
+      return;
+    }
+    setBoard({
+      status: res.data.length === 0 ? 'empty' : 'ready',
+      rows: res.data.map((row, i) => ({
+        rank: i + 1,
+        code: row.code,
+        name: row.name,
+        finalScore: row.finalScore,
+        roundsWon: row.roundsWon,
+        roundsLost: row.roundsLost,
+        durationSeconds: row.durationSeconds,
+        own: row.code === state.saveCode,
+      })),
+    });
+  }, [state.saveCode]);
+
+  // The board fetches on OPEN (tab activated / campaign-end button), never on
+  // a timer — a classroom doesn't need live scores (scoreboard-design §3).
+  useEffect(() => {
+    if (active === 'Scoreboard' || boardOpen) void loadBoard();
+  }, [active, boardOpen, loadBoard]);
+
+  // ONE board row per finished campaign (won or lost), posted at campaignEnd.
+  // The entry is HELD until the player makes the name decision (docs/
+  // scoreboard-design.md §2: the name step lives on the campaign-end screen);
+  // leaving the stage without deciding (restart / franchise) posts it
+  // anonymous instead of losing it. Fire-and-forget with the offline retry
+  // queue in scoreService; a persisted marker (saveFile) keeps a reload at
+  // the campaign-end screen from posting a second copy.
+  const heldScore = useRef<ScoreEntry | null>(null);
+  const postedKey = useRef<string | null>(null);
+  useEffect(() => {
+    const campaignStage = state.campaign.stage;
+    const entry = buildScoreEntry(state);
+
+    const post = (e: ScoreEntry) => {
+      const context = `${e.finalScore}:${e.roundsWon}:${e.roundsLost}:${e.durationSeconds}`;
+      const key = `${e.code}:${context}`;
+      if (postedKey.current === key) return;
+      if (isScorePosted(e.code, context)) {
+        postedKey.current = key; // already posted in an earlier session
+        return;
+      }
+      postedKey.current = key;
+      markScorePosted(e.code, context);
+      queueCampaignScore(e);
+    };
+
+    if (campaignStage === 'campaignEnd') {
+      if (!entry) return; // no code (crypto-less env): no identity, no row
+      heldScore.current = entry;
+      if (state.nameDecided) {
+        post(entry);
+        heldScore.current = null;
+      }
+    } else if (heldScore.current) {
+      post({ ...heldScore.current, name: state.nameDecided ? state.playerName : null });
+      heldScore.current = null;
+    }
+  }, [state]);
+
   // Non-kitchen stages are full screens of their own: jury tasting, the
   // failure insight, and the campaign conclusion. Same chrome, no tabs.
   if (stage === 'insight') {
@@ -210,11 +301,28 @@ function GameShell() {
       </>
     );
   }
+  // The campaign end can open the Scoreboard scene (the "See the scoreboard"
+  // button) — a full screen with a Back path to the verdict.
+  if (stage === 'campaignEnd' && boardOpen) {
+    return (
+      <>
+        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+        <Scoreboard
+          status={board.status}
+          rows={board.rows}
+          onRetry={() => void loadBoard()}
+          onBack={() => setBoardOpen(false)}
+        />
+      </>
+    );
+  }
   if (stage === 'jury' || stage === 'campaignEnd') {
     return (
       <>
         <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
-        <Jury />
+        <Jury
+          onSeeScoreboard={stage === 'campaignEnd' ? () => setBoardOpen(true) : undefined}
+        />
       </>
     );
   }
@@ -223,7 +331,7 @@ function GameShell() {
     <>
       <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
       <SceneTabs
-        scenes={Object.keys(SCENES)}
+        scenes={TABS}
         active={active}
         onSelect={(s) => setActive(s as keyof typeof SCENES)}
         icons={SCENE_ICONS}
@@ -282,7 +390,15 @@ function GameShell() {
           borderTop: '2px solid var(--panel-soft)',
         }}
       >
-        <Scene onNavigate={(scene) => setActive(scene as keyof typeof SCENES)} />
+        {active === 'Scoreboard' ? (
+          <Scoreboard
+            status={board.status}
+            rows={board.rows}
+            onRetry={() => void loadBoard()}
+          />
+        ) : (
+          <Scene onNavigate={(scene) => setActive(scene as keyof typeof SCENES)} />
+        )}
       </main>
       {toast && (
         <div

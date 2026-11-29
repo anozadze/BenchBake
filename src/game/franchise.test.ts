@@ -76,6 +76,7 @@ function wonState(): GameState {
           roundLabel: 'The Final',
           tray: WINNING_TRAY,
           verdict: juryVerdict(WINNING_TRAY),
+          secondsSpent: 0,
         },
       ],
     },
