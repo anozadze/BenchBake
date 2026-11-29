@@ -1,23 +1,29 @@
 /**
- * M03 tests — store wiring (reducer, clock, insights).
- * Covers: setBatter clamping, the startRun → tick → tray lifecycle, the
- * Test Oven tray shape (1 baked center cell + 24 empty), cross-reducer
- * determinism (two identical runs → identical map), fudgy-vs-cakey direction
- * checks, recipe-score monotonicity toward IDEAL_RECIPE, and the
- * testRunInsights helper.
+ * M04 tests — store wiring (reducer, round clock, time economy, multi-oven).
+ * Covers: setBatter/setOvenSetting clamping, per-oven run costs matching the
+ * 1:3:7 ratio, budget deduction, unaffordable/busy no-ops, parallel runs,
+ * tray landing per oven, comment visibility per oven (Test full / Service
+ * partial / Competition none), newRound reset, and the round-state helpers.
  */
 import { describe, expect, it } from 'vitest';
 import {
   CELL_COMMENTS,
   IDEAL_RECIPE,
   recipeScore,
+  ROUND_TIME_RATIO,
   type BatterParams,
+  type OvenKind,
   type Tray,
 } from './simulation';
 import {
-  TEST_RUN_SECONDS,
+  OVEN_RUN_SECONDS,
+  ROUND_BUDGET_SECONDS,
+  ROUND_UNIT_SECONDS,
+  canRunAnyOven,
+  canStartRun,
   gameReducer,
   initialState,
+  isRoundOver,
   testRunInsights,
   type GameAction,
   type GameState,
@@ -35,13 +41,13 @@ function run(base: GameState, ...actions: GameAction[]): GameState {
 }
 
 /** Dispatch startRun + N ticks (countdown reaches 0 → tray lands). */
-function completeRun(base: GameState, ...setup: GameAction[]): GameState {
+function completeRun(base: GameState, oven: OvenKind, ...setup: GameAction[]): GameState {
   const ticks: GameAction[] = [];
-  for (let i = 0; i < TEST_RUN_SECONDS; i++) ticks.push({ type: 'tick' });
-  return run(base, ...setup, { type: 'startRun' }, ...ticks);
+  for (let i = 0; i < OVEN_RUN_SECONDS[oven]; i++) ticks.push({ type: 'tick' });
+  return run(base, ...setup, { type: 'startRun', oven }, ...ticks);
 }
 
-/** Dispatch setBatter for every knob, startRun, then ticks until the tray lands. */
+/** Dispatch setBatter for every knob, then a full Test Oven run. */
 function runBatter(batter: BatterParams): GameState {
   return run(
     initialState,
@@ -49,18 +55,18 @@ function runBatter(batter: BatterParams): GameState {
     { type: 'setBatter', key: 'flour', value: batter.flour },
     { type: 'setBatter', key: 'binder', value: batter.binder },
     { type: 'setBatter', key: 'evenness', value: batter.evenness },
-    { type: 'startRun' },
-    ...Array.from({ length: TEST_RUN_SECONDS }, () => ({ type: 'tick' }) as GameAction),
+    { type: 'startRun', oven: 'test' },
+    ...Array.from({ length: OVEN_RUN_SECONDS.test }, () => ({ type: 'tick' }) as GameAction),
   );
 }
 
 const FUDGY_BATTER = batterOf(55, 30, 15, 80); // lean = +25 → fudgy
 const CAKEY_BATTER = batterOf(25, 60, 15, 80); // lean = −35 → cakey
 
-/* --------------------------------------------------------- setBatter clamp */
+/* ------------------------------------------------- setBatter / oven settings */
 
-describe('reducer: setBatter', () => {
-  it('clamps values into 0–100 and leaves other knobs untouched', () => {
+describe('reducer: setBatter and setOvenSetting', () => {
+  it('clamps batter values into 0–100 and leaves other knobs untouched', () => {
     const s1 = run(initialState, { type: 'setBatter', key: 'chocolate', value: 150 });
     expect(s1.batter.chocolate).toBe(100);
     expect(s1.batter.flour).toBe(initialState.batter.flour);
@@ -72,105 +78,208 @@ describe('reducer: setBatter', () => {
     expect(s2.batter.chocolate).toBe(initialState.batter.chocolate);
   });
 
-  it('setBatter never clears the clock or the last tray', () => {
-    const afterRun = completeRun(initialState, {
-      type: 'setBatter',
-      key: 'chocolate',
-      value: 42,
-    });
-    const s = run(afterRun, { type: 'setBatter', key: 'evenness', value: 90 });
-    expect(s.lastTray).not.toBeNull();
-    expect(s.clock.durationSeconds).toBe(TEST_RUN_SECONDS);
+  it('clamps oven-setting values into 0–100, per oven, without touching the other oven', () => {
+    const s = run(
+      initialState,
+      { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 120 },
+      { type: 'setOvenSetting', oven: 'service', key: 'fan', value: -3 },
+      { type: 'setOvenSetting', oven: 'competition', key: 'humidity', value: 44 },
+    );
+    expect(s.ovenSettings.service.heat).toBe(100);
+    expect(s.ovenSettings.service.fan).toBe(0);
+    expect(s.ovenSettings.service.humidity).toBe(initialState.ovenSettings.service.humidity);
+    expect(s.ovenSettings.competition.humidity).toBe(44);
+    expect(s.ovenSettings.competition.heat).toBe(initialState.ovenSettings.competition.heat);
   });
 });
 
-/* ------------------------------------------------------ run lifecycle/clock */
+/* ------------------------------------------------------- time economy (M04) */
 
-describe('reducer: startRun → tick → clearRun', () => {
-  it('startRun arms the clock and keeps the previous tray visible', () => {
-    const withTray = completeRun(initialState);
-    const s = run(withTray, { type: 'startRun' });
-    expect(s.clock).toEqual({
-      running: true,
-      secondsLeft: TEST_RUN_SECONDS,
-      durationSeconds: TEST_RUN_SECONDS,
+describe('reducer: time economy', () => {
+  it('oven run costs keep the 1 : 3 : 7 ratio in seconds', () => {
+    expect(OVEN_RUN_SECONDS.test).toBe(ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.test);
+    expect(OVEN_RUN_SECONDS.service).toBe(ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.service);
+    expect(OVEN_RUN_SECONDS.competition).toBe(ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.competition);
+    expect(ROUND_BUDGET_SECONDS).toBe(
+      ROUND_UNIT_SECONDS *
+        (ROUND_TIME_RATIO.test + ROUND_TIME_RATIO.service + ROUND_TIME_RATIO.competition),
+    );
+    expect(initialState.clock).toEqual({
+      secondsLeft: ROUND_BUDGET_SECONDS,
+      durationSeconds: ROUND_BUDGET_SECONDS,
     });
-    expect(s.lastTray).toBe(withTray.lastTray); // old tray not cleared yet
   });
 
-  it('tick counts down while running and no-ops when idle', () => {
-    const s1 = run(initialState, { type: 'startRun' }, { type: 'tick' });
-    expect(s1.clock.secondsLeft).toBe(TEST_RUN_SECONDS - 1);
-    expect(s1.clock.running).toBe(true);
-    expect(s1.lastTray).toBeNull(); // not done yet
-
-    const s2 = run(initialState, { type: 'tick' }, { type: 'tick' });
-    expect(s2.clock.secondsLeft).toBe(0);
-    expect(s2.clock.running).toBe(false);
-    expect(s2.lastTray).toBeNull();
+  it('startRun deducts the full oven cost from the shared round clock', () => {
+    const s = run(initialState, { type: 'startRun', oven: 'service' });
+    expect(s.clock.secondsLeft).toBe(ROUND_BUDGET_SECONDS - OVEN_RUN_SECONDS.service);
+    expect(s.runs.service).toBe(OVEN_RUN_SECONDS.service);
   });
 
-  it('a full run: countdown reaches 0 → tray lands, center baked, 24 empty', () => {
-    const s = completeRun(initialState);
-    expect(s.clock).toEqual({ running: false, secondsLeft: 0, durationSeconds: TEST_RUN_SECONDS });
-    const tray = s.lastTray;
-    expect(tray).not.toBeNull();
-    expect(tray!.oven).toBe('test');
+  it('three ovens can run in parallel, each with its own countdown', () => {
+    const s = run(
+      initialState,
+      { type: 'startRun', oven: 'test' },
+      { type: 'startRun', oven: 'service' },
+      { type: 'startRun', oven: 'competition' },
+    );
+    expect(s.runs.test).toBe(OVEN_RUN_SECONDS.test);
+    expect(s.runs.service).toBe(OVEN_RUN_SECONDS.service);
+    expect(s.runs.competition).toBe(OVEN_RUN_SECONDS.competition);
+    expect(s.clock.secondsLeft).toBe(0); // 10 + 30 + 70 = the whole budget
+  });
+
+  it('startRun is a no-op when the run is unaffordable or the oven is busy', () => {
+    // Competition twice would cost 140 > 110: the second start must not run…
+    const afterComp = run(initialState, { type: 'startRun', oven: 'competition' });
+    const s = run(afterComp, { type: 'startRun', oven: 'competition' });
+    expect(s.clock).toBe(afterComp.clock);
+    expect(s.runs).toBe(afterComp.runs);
+    // …and a busy oven cannot be double-started either.
+    const s2 = run(afterComp, { type: 'startRun', oven: 'competition' });
+    expect(s2.runs.competition).toBe(OVEN_RUN_SECONDS.competition);
+    expect(s2.clock.secondsLeft).toBe(afterComp.clock.secondsLeft);
+  });
+
+  it('tick advances every in-flight countdown; idle tick is a no-op', () => {
+    const idle = run(initialState, { type: 'tick' });
+    expect(idle).toBe(initialState);
+
+    const baking = run(initialState, { type: 'startRun', oven: 'test' }, { type: 'tick' });
+    expect(baking.runs.test).toBe(OVEN_RUN_SECONDS.test - 1);
+  });
+
+  it('a finished countdown lands the tray in trays[oven] and selects it on the map', () => {
+    const s = completeRun(initialState, 'service');
+    const tray = s.trays.service;
+    expect(tray).toBeDefined();
+    expect(tray!.oven).toBe('service');
     expect(tray!.cells).toHaveLength(25);
+    expect(s.lastOven).toBe('service');
+    expect(s.runs.service).toBeUndefined();
 
-    const baked = tray!.cells.filter((cell) => cell.score !== null);
-    expect(baked).toHaveLength(1);
-    const center = tray!.cells[2 * 5 + 2];
-    expect(center.row).toBe(2);
-    expect(center.col).toBe(2);
-    expect(center.score).not.toBeNull();
-    expect(center.comment).not.toBeNull();
-    expect(center.commentRevealed).toBe(true); // glass door: full insight
-
-    tray!.cells.forEach((cell, i) => {
-      if (i !== 2 * 5 + 2) {
-        expect(cell.score).toBeNull();
-        expect(cell.comment).toBeNull();
-        expect(cell.commentRevealed).toBe(false);
-      }
-    });
-    expect(tray!.diagnostics.bakedCells).toBe(1);
-    expect(tray!.diagnostics.meanScore).toBe(center.score);
-    // Test Oven is idealized: the score IS the recipe quality of the batter.
-    expect(center.score).toBeCloseTo(recipeScore(s.batter), 5);
+    // A realistic tray: all 25 cells baked.
+    expect(tray!.diagnostics.bakedCells).toBe(25);
   });
 
-  it('clearRun forgets the tray and idles the clock', () => {
-    const withTray = completeRun(initialState);
-    const s = run(withTray, { type: 'clearRun' });
-    expect(s.lastTray).toBeNull();
-    expect(s.clock).toEqual({ running: false, secondsLeft: 0, durationSeconds: 0 });
-    expect(s.batter).toBe(withTray.batter); // batter survives
+  it('the Service Oven run uses the player’s heat/humidity/fan settings', () => {
+    const hot = completeRun(
+      initialState,
+      'service',
+      { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 100 },
+      { type: 'setOvenSetting', oven: 'service', key: 'humidity', value: 0 },
+      { type: 'setOvenSetting', oven: 'service', key: 'fan', value: 0 },
+    );
+    const cool = completeRun(
+      initialState,
+      'service',
+      { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 10 },
+      { type: 'setOvenSetting', oven: 'service', key: 'humidity', value: 0 },
+      { type: 'setOvenSetting', oven: 'service', key: 'fan', value: 0 },
+    );
+    // Hot oven: over-baked surfaces dominate. Cool oven: raw centers dominate.
+    expect(hot.trays.service!.diagnostics.burntEdgeCount).toBeGreaterThan(0);
+    expect(cool.trays.service!.diagnostics.rawCenterCount).toBeGreaterThan(0);
+    expect(JSON.stringify(hot.trays.service)).not.toBe(JSON.stringify(cool.trays.service));
+  });
+
+  it('comment visibility is per-oven data: Test full, Service partial, Competition none', () => {
+    const test = completeRun(initialState, 'test');
+    const revealedTest = test.trays.test!.cells.filter((c) => c.commentRevealed);
+    expect(revealedTest).toHaveLength(1); // the one baked piece, glass door
+
+    const service = completeRun(initialState, 'service');
+    const revealedService = service.trays.service!.cells.filter((c) => c.commentRevealed);
+    // Seeded ~60% reveal rate: strictly between "none" and "all" for a 25-cell tray.
+    expect(revealedService.length).toBeGreaterThan(0);
+    expect(revealedService.length).toBeLessThan(25);
+
+    const competition = completeRun(initialState, 'competition');
+    expect(competition.trays.competition!.cells.every((c) => !c.commentRevealed)).toBe(true);
+    // …but the tray itself is fully scored (map numbers stay visible).
+    expect(competition.trays.competition!.diagnostics.bakedCells).toBe(25);
+  });
+
+  it('newRound resets the budget and clears trays; batter and settings survive', () => {
+    const played = completeRun(initialState, 'competition');
+    const s = run(
+      played,
+      { type: 'newRound' },
+    );
+    expect(s.clock).toEqual({
+      secondsLeft: ROUND_BUDGET_SECONDS,
+      durationSeconds: ROUND_BUDGET_SECONDS,
+    });
+    expect(s.trays).toEqual({});
+    expect(s.lastOven).toBeNull();
+    expect(s.runs).toEqual({});
+    expect(s.batter).toBe(played.batter);
+    expect(s.ovenSettings).toBe(played.ovenSettings);
   });
 });
 
-/* -------------------------------------------------------------- determinism */
+/* -------------------------------------------------- round-state helpers */
+
+describe('round-state helpers', () => {
+  it('isRoundOver is only true once the budget is fully spent', () => {
+    expect(isRoundOver(initialState)).toBe(false);
+    const s = run(initialState, { type: 'startRun', oven: 'competition' });
+    expect(isRoundOver(s)).toBe(false); // 40 left
+    // test + service + competition = the whole budget, running in parallel.
+    const over = run(
+      initialState,
+      { type: 'startRun', oven: 'test' },
+      { type: 'startRun', oven: 'service' },
+      { type: 'startRun', oven: 'competition' },
+    );
+    expect(over.clock.secondsLeft).toBe(0);
+    expect(isRoundOver(over)).toBe(true);
+  });
+
+  it('canRunAnyOven tracks the cheapest oven against the remaining budget', () => {
+    expect(canRunAnyOven(initialState)).toBe(true); // 110 left
+    const s40 = run(initialState, { type: 'startRun', oven: 'competition' }); // 40 left
+    expect(canRunAnyOven(s40)).toBe(true);
+    const s10 = run(s40, { type: 'startRun', oven: 'service' }); // 10 left
+    expect(canRunAnyOven(s10)).toBe(true); // exactly one Test run still fits
+    const s0 = run(s10, { type: 'startRun', oven: 'test' }); // 0 left
+    expect(s0.clock.secondsLeft).toBe(0);
+    expect(canRunAnyOven(s0)).toBe(false); // nothing fits any more
+  });
+
+  it('canStartRun mirrors reducer acceptance exactly', () => {
+    expect(canStartRun(initialState, 'competition')).toBe(true);
+    const afterComp = run(initialState, { type: 'startRun', oven: 'competition' });
+    // 40 left is affordable, but the oven is BUSY (one run per oven at a time).
+    expect(canStartRun(afterComp, 'competition')).toBe(false);
+    expect(canStartRun(afterComp, 'service')).toBe(true);
+    // Not affordable: 0 left.
+    expect(canStartRun({ ...initialState, clock: { secondsLeft: 0, durationSeconds: ROUND_BUDGET_SECONDS } }, 'test')).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------ determinism */
 
 describe('determinism (two identical runs → identical map)', () => {
-  it('two fresh reducers, same setBatter sequence, full run → deep-equal trays', () => {
+  it('two fresh reducers, same action sequence, full run → deep-equal trays', () => {
     const sequence: GameAction[] = [
       { type: 'setBatter', key: 'chocolate', value: 48 },
       { type: 'setBatter', key: 'flour', value: 44 },
       { type: 'setBatter', key: 'binder', value: 18 },
       { type: 'setBatter', key: 'evenness', value: 66 },
-      { type: 'startRun' },
-      ...Array.from({ length: TEST_RUN_SECONDS }, () => ({ type: 'tick' }) as GameAction),
+      { type: 'startRun', oven: 'test' },
+      ...Array.from({ length: OVEN_RUN_SECONDS.test }, () => ({ type: 'tick' }) as GameAction),
     ];
     const a = sequence.reduce(gameReducer, initialState);
     const b = sequence.reduce(gameReducer, initialState);
-    expect(a.lastTray).not.toBeNull();
-    expect(JSON.stringify(a.lastTray)).toBe(JSON.stringify(b.lastTray));
+    expect(a.trays.test).not.toBeNull();
+    expect(JSON.stringify(a.trays.test)).toBe(JSON.stringify(b.trays.test));
   });
 
   it('changing a batter knob changes the tray', () => {
-    const a = completeRun(initialState);
-    const b = completeRun(initialState, { type: 'setBatter', key: 'chocolate', value: 70 });
-    expect(JSON.stringify(a.lastTray)).not.toBe(JSON.stringify(b.lastTray));
+    const a = completeRun(initialState, 'test');
+    const b = completeRun(initialState, 'test', { type: 'setBatter', key: 'chocolate', value: 70 });
+    expect(JSON.stringify(a.trays.test)).not.toBe(JSON.stringify(b.trays.test));
   });
 });
 
@@ -181,22 +290,20 @@ describe('fudgy vs cakey sanity (map moves in the expected direction)', () => {
     const fudgy = runBatter(FUDGY_BATTER);
     const cakey = runBatter(CAKEY_BATTER);
 
-    const fudgyComment = fudgy.lastTray!.cells[12].comment;
-    const cakeyComment = cakey.lastTray!.cells[12].comment;
+    const fudgyComment = fudgy.trays.test!.cells[12].comment;
+    const cakeyComment = cakey.trays.test!.cells[12].comment;
     expect(fudgyComment).toBe(CELL_COMMENTS.fudgyJustRight);
     expect(cakeyComment).toBe(CELL_COMMENTS.cakeyJustRight);
     expect(fudgyComment).not.toBe(cakeyComment);
   });
 
   it('the recipe score rises as the batter approaches IDEAL_RECIPE', () => {
-    // Test Oven has zero noise, so evenness cannot help: only the recipe
-    // balance can move the score. Perfect balance → the best possible score.
     const ideal: BatterParams = { ...IDEAL_RECIPE, evenness: 80 };
     const mid = batterOf(50, 40, 20, 80);
     const wild = batterOf(85, 10, 5, 80);
 
     const scoreOf = (batter: BatterParams): number =>
-      runBatter(batter).lastTray!.cells[12].score as number;
+      runBatter(batter).trays.test!.cells[12].score as number;
 
     const idealScore = scoreOf(ideal);
     const midScore = scoreOf(mid);
@@ -211,7 +318,7 @@ describe('fudgy vs cakey sanity (map moves in the expected direction)', () => {
 /* ------------------------------------------------------------ insights helper */
 
 describe('testRunInsights', () => {
-  const trayFor = (batter: BatterParams): Tray => runBatter(batter).lastTray as Tray;
+  const trayFor = (batter: BatterParams): Tray => runBatter(batter).trays.test as Tray;
 
   it('returns 2–4 short insight strings for a normal run', () => {
     const insights = testRunInsights(initialState.batter, trayFor(initialState.batter));

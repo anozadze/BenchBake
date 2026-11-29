@@ -1,5 +1,5 @@
 /**
- * BenchBake — game state store (M03).
+ * BenchBake — game state store (M04).
  *
  * A tiny, pure useReducer store that wires the UI to the deterministic
  * simulation core. Pure data in → pure data out: no I/O, no Date.now(),
@@ -7,9 +7,19 @@
  * module treats as a fixed API.
  *
  * This file holds NO JSX (src/game/ is JSX-free by convention). The Provider
- * element is rendered by the scene-builder in App.tsx, e.g.:
+ * element is rendered by the scene-builder in App.tsx.
  *
- *   <GameContext.Provider value={useReducer(gameReducer, initialState)}>
+ * M04 time economy (DESIGN.md core loop):
+ *   - ONE shared round clock: a time budget the three ovens draw from.
+ *   - Oven costs keep the Test : Service : Competition ≈ 1 : 3 : 7 ratio
+ *     (ROUND_TIME_RATIO) with ONE absolute unit (ROUND_UNIT_SECONDS).
+ *   - Starting a run deducts its full cost up front; the per-oven countdown
+ *     that follows is cosmetic pacing while the tray "bakes". The round
+ *     budget does NOT also drain in real time — time is the only currency,
+ *     and game outcomes stay independent of wall-clock speed.
+ *   - All three ovens are usable in parallel: each has its own countdown.
+ *   - Running the clock down has consequence: with less time left than the
+ *     cheapest oven (Test), no run can start any more (see canRunAnyOven).
  *
  * All tunables live as named constants at the top, simply commented.
  */
@@ -19,8 +29,12 @@ import type { Dispatch } from 'react';
 import {
   CELL_COMMENTS,
   IDEAL_RECIPE,
+  ROUND_BUDGET,
+  ROUND_TIME_RATIO,
+  canAfford,
   runSimulation,
   type BatterParams,
+  type OvenKind,
   type OvenSettings,
   type Tray,
 } from './simulation';
@@ -30,18 +44,42 @@ import {
  * ========================================================================== */
 
 /**
- * Countdown shown while a Test Oven run "bakes" (seconds). The Test Oven is
- * near-instant by design — the countdown is cosmetic pacing only.
- * NOTE: M03 placeholder value; M04 tunes absolute times via the round budget.
+ * Absolute size of ONE round-budget ratio unit, in seconds. The ratios live
+ * in simulation.ts (1 : 3 : 7); this constant is the M04 tuning knob that
+ * turns them into real seconds. 10s/unit → Test 10s, Service 30s,
+ * Competition 70s, full round budget 110s — sized so ≈3 rounds of playing
+ * (oven time + tuning/reading overhead) lands Phase 1 near the owner's hard
+ * constraint of ≈10 min of pure gameplay. Measured in M04; retune here.
  */
-export const TEST_RUN_SECONDS = 10;
+export const ROUND_UNIT_SECONDS = 10;
+
+/** Real duration of one oven run, per oven (also the cost deducted up front). */
+export const OVEN_RUN_SECONDS: Record<OvenKind, number> = {
+  test: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.test, // 10
+  service: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.service, // 30
+  competition: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.competition, // 70
+};
+
+/** Total round budget in seconds (110 = 1:50). */
+export const ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
 
 /**
- * Oven settings for the Test Oven run. The idealized precision oven
- * self-regulates (DESIGN.md), so heat/humidity/fan are all zero — the sim
- * ignores them for 'test' anyway; zero is the honest "nothing applied" value.
+ * The Test Oven is idealized (DESIGN.md): the precision oven self-regulates,
+ * so heat/humidity/fan are all zero — the sim ignores them for 'test' anyway;
+ * zero is the honest "nothing applied" value.
  */
 const TEST_OVEN_SETTINGS: OvenSettings = { heat: 0, humidity: 0, fan: 0 };
+
+/**
+ * Starting heat/humidity/fan for the Service and Competition ovens. Chosen
+ * mid-range so a balanced batter lands mildly imperfect (gooey center, crisp
+ * edges) — the player tunes from here with each oven's feedback.
+ */
+export const STARTING_OVEN_SETTINGS: OvenSettings = {
+  heat: 55,
+  humidity: 30,
+  fan: 50,
+};
 
 /** Evenness below which the insight text warns about patchy spreading. */
 const EVENNESS_WARN_BELOW = 50;
@@ -55,33 +93,48 @@ const VERDICT_OK_MIN = 65;
  * TYPES (public API)
  * ========================================================================== */
 
-/** Kitchen clock: pure data, reset per run (no round logic yet — M04/M05). */
-export interface GameClock {
-  running: boolean;
-  secondsLeft: number;
-  durationSeconds: number;
-}
+/** Ovens the player can adjust settings on. The Test Oven self-regulates. */
+export type AdjustableOven = Exclude<OvenKind, 'test'>;
 
 /** The whole game state — pure, serializable data (save/resume friendly). */
 export interface GameState {
   /** Batter the player is currently tuning (0–100 per knob). */
   batter: BatterParams;
-  /** Result of the latest Test Oven run, or null before the first run. */
-  lastTray: Tray | null;
-  /** Countdown clock for the run in progress. */
-  clock: GameClock;
+  /** Heat/humidity/fan for the Service and Competition ovens. */
+  ovenSettings: Record<AdjustableOven, OvenSettings>;
+  /** Latest tray per oven (a new run replaces the oven's previous tray). */
+  trays: Partial<Record<OvenKind, Tray>>;
+  /** Which oven produced the tray the Tasting Map is showing. */
+  lastOven: OvenKind | null;
+  /** Per-oven countdown (seconds left) while that oven is baking; parallel runs allowed. */
+  runs: Partial<Record<OvenKind, number>>;
+  /**
+   * THE shared round clock: the kitchen's time budget. `secondsLeft` only
+   * shrinks when a run starts (its cost is deducted up front) — it does not
+   * tick in real time between runs.
+   */
+  clock: {
+    secondsLeft: number;
+    durationSeconds: number;
+  };
 }
 
 /** All store actions. Each is a plain serializable object. */
 export type GameAction =
   /** Set one batter knob; the value is clamped to 0–100. */
   | { type: 'setBatter'; key: keyof BatterParams; value: number }
-  /** Begin a Test Oven run: starts the cosmetic countdown. */
-  | { type: 'startRun' }
-  /** Advance the countdown by one second; at 0 the tray is computed. */
+  /** Set one heat/humidity/fan knob of the Service or Competition oven. */
+  | { type: 'setOvenSetting'; oven: AdjustableOven; key: keyof OvenSettings; value: number }
+  /**
+   * Begin a run in the given oven: deducts the oven's full time cost from the
+   * round clock and starts that oven's cosmetic countdown. No-op when the run
+   * is unaffordable or the oven is already baking.
+   */
+  | { type: 'startRun'; oven: OvenKind }
+  /** Advance every in-flight countdown by one second; at 0 a tray lands. */
   | { type: 'tick' }
-  /** Forget the last tray and return the clock to idle. */
-  | { type: 'clearRun' };
+  /** Start a new round: budget reset, trays cleared; batter and settings survive. */
+  | { type: 'newRound' };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -90,8 +143,14 @@ export type GameAction =
 /** The starting kitchen: a middle-of-the-road batter, nothing baked yet. */
 export const initialState: GameState = {
   batter: { chocolate: 40, flour: 35, binder: 25, evenness: 70 },
-  lastTray: null,
-  clock: { running: false, secondsLeft: 0, durationSeconds: 0 },
+  ovenSettings: {
+    service: { ...STARTING_OVEN_SETTINGS },
+    competition: { ...STARTING_OVEN_SETTINGS },
+  },
+  trays: {},
+  lastOven: null,
+  runs: {},
+  clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
 };
 
 function clamp0to100(value: number): number {
@@ -99,17 +158,10 @@ function clamp0to100(value: number): number {
   return Math.min(100, Math.max(0, value));
 }
 
-/** Idle clock, shared by initialState and clearRun. */
-const IDLE_CLOCK: GameClock = {
-  running: false,
-  secondsLeft: 0,
-  durationSeconds: 0,
-};
-
 /**
  * The reducer. Pure: never mutates, never runs the simulation twice, and the
- * simulation call at tick-0 is fully determined by the batter (zero oven
- * settings, Test Oven's noise multiplier is 0), so the tray is reproducible.
+ * simulation call at countdown-0 is fully determined by the batter and the
+ * oven's settings, so every tray is reproducible.
  */
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
@@ -120,41 +172,68 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
-    case 'startRun': {
-      // Starts the countdown; lastTray is kept visible until the new tray
-      // lands (the old map only disappears when clearRun is dispatched).
+    case 'setOvenSetting': {
       return {
         ...state,
-        clock: {
-          running: true,
-          secondsLeft: TEST_RUN_SECONDS,
-          durationSeconds: TEST_RUN_SECONDS,
+        ovenSettings: {
+          ...state.ovenSettings,
+          [action.oven]: {
+            ...state.ovenSettings[action.oven],
+            [action.key]: clamp0to100(action.value),
+          },
         },
       };
     }
 
-    case 'tick': {
-      if (!state.clock.running) return state; // no-op when idle
-      const secondsLeft = Math.max(0, state.clock.secondsLeft - 1);
-      if (secondsLeft > 0) {
-        return { ...state, clock: { ...state.clock, secondsLeft } };
-      }
-      // Countdown hit 0: stop the clock and bake the piece. Same batter →
-      // same tray, because runSimulation is deterministic and the Test Oven
-      // has zero noise (NOISE_MULTIPLIER.test = 0) and a derived seed.
+    case 'startRun': {
+      // Round over, oven busy, or not enough budget: the action is a no-op.
+      // (Scenes disable the buttons; the reducer stays safe regardless.)
+      if (state.runs[action.oven] !== undefined) return state;
+      if (!canAfford(action.oven, spentUnits(state))) return state;
       return {
         ...state,
-        clock: { ...state.clock, secondsLeft: 0, running: false },
-        lastTray: runSimulation({
-          batter: state.batter,
-          settings: TEST_OVEN_SETTINGS,
-          oven: 'test',
-        }),
+        clock: {
+          ...state.clock,
+          secondsLeft: Math.max(0, state.clock.secondsLeft - OVEN_RUN_SECONDS[action.oven]),
+        },
+        runs: { ...state.runs, [action.oven]: OVEN_RUN_SECONDS[action.oven] },
       };
     }
 
-    case 'clearRun': {
-      return { ...state, lastTray: null, clock: { ...IDLE_CLOCK } };
+    case 'tick': {
+      if (Object.keys(state.runs).length === 0) return state; // nothing baking
+      let trays = state.trays;
+      let lastOven = state.lastOven;
+      const runs: Partial<Record<OvenKind, number>> = {};
+      for (const [ovenKey, secondsLeft] of Object.entries(state.runs)) {
+        const oven = ovenKey as OvenKind;
+        const next = (secondsLeft ?? 0) - 1;
+        if (next > 0) {
+          runs[oven] = next;
+          continue;
+        }
+        // Countdown hit 0: the tray lands. Same batter + same settings → same
+        // tray, because runSimulation is deterministic (derived seed).
+        const tray = runSimulation({
+          batter: state.batter,
+          settings:
+            oven === 'test' ? TEST_OVEN_SETTINGS : state.ovenSettings[oven],
+          oven,
+        });
+        trays = { ...trays, [oven]: tray };
+        lastOven = oven;
+      }
+      return { ...state, trays, lastOven, runs };
+    }
+
+    case 'newRound': {
+      return {
+        ...state,
+        trays: {},
+        lastOven: null,
+        runs: {},
+        clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
+      };
     }
 
     default: {
@@ -163,6 +242,34 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       throw new Error(`gameReducer: unknown action ${JSON.stringify(_never)}`);
     }
   }
+}
+
+/* ============================================================================
+ * PURE HELPERS (used by scenes and the shell)
+ * ========================================================================== */
+
+/** Round budget already spent, converted back to ratio units. */
+export function spentUnits(state: GameState): number {
+  return (state.clock.durationSeconds - state.clock.secondsLeft) / ROUND_UNIT_SECONDS;
+}
+
+/** Whether the round's budget is fully spent (the kitchen time is up). */
+export function isRoundOver(state: GameState): boolean {
+  return state.clock.secondsLeft <= 0;
+}
+
+/**
+ * Whether ANY oven can still be afforded. Below the Test Oven's cost there is
+ * nothing left to learn from — the shell offers a new round instead of a
+ * dead end. (Jury tasting takes over the round end in M05.)
+ */
+export function canRunAnyOven(state: GameState): boolean {
+  return canAfford('test', spentUnits(state));
+}
+
+/** Whether the given oven can still start a run right now. */
+export function canStartRun(state: GameState, oven: OvenKind): boolean {
+  return state.runs[oven] === undefined && canAfford(oven, spentUnits(state));
 }
 
 /* ============================================================================
