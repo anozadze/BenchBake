@@ -211,6 +211,7 @@ describe('certification: store wiring (M09)', () => {
             roundLabel: 'The Final',
             tray: ROBUST_TRAY,
             verdict: juryVerdict(ROBUST_TRAY),
+            secondsSpent: 0,
           },
         ],
       },
@@ -352,7 +353,7 @@ describe('certification: corrupt-save hardening (reviewer M09 finding 1)', () =>
           stage: 'campaignEnd',
           outcome: { kind: 'won' },
           history: [
-            { roundIndex: 2, roundLabel: 'The Final', tray: ROBUST_TRAY, verdict: juryVerdict(ROBUST_TRAY) },
+            { roundIndex: 2, roundLabel: 'The Final', tray: ROBUST_TRAY, verdict: juryVerdict(ROBUST_TRAY), secondsSpent: 0 },
           ],
         },
       },

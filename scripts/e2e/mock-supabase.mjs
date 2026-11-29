@@ -27,7 +27,8 @@ export function startMockSupabase(port) {
   let requests = 0;
 
   /** The real `scoreboard` view: best row per code (final_score desc, then
-   * earlier created_at wins the tie), as an ordered list. */
+   * certified wins an otherwise-equal tie — M09's certification repost —
+   * then earlier created_at), as an ordered list. */
   function scoreboardRows() {
     const best = new Map();
     for (const row of scoreRows) {
@@ -36,6 +37,10 @@ export function startMockSupabase(port) {
         !prev ||
         row.final_score > prev.final_score ||
         (row.final_score === prev.final_score &&
+          row.certification === true &&
+          prev.certification !== true) ||
+        (row.final_score === prev.final_score &&
+          row.certification === prev.certification &&
           row.created_at < prev.created_at)
       ) {
         best.set(row.code, row);
@@ -44,6 +49,7 @@ export function startMockSupabase(port) {
     return [...best.values()].sort(
       (a, b) =>
         b.final_score - a.final_score ||
+        (b.certification === true) - (a.certification === true) ||
         a.created_at.localeCompare(b.created_at) ||
         a.code.localeCompare(b.code),
     );

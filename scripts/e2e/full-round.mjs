@@ -43,6 +43,7 @@
 import { spawn } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import puppeteer from 'puppeteer';
+import { startMockSupabase } from './mock-supabase.mjs';
 
 /* ------------------------------------------------------------------ args */
 
@@ -103,7 +104,7 @@ function killTree(child) {
   }
 }
 
-async function startServer() {
+async function startServer(supabaseEnv = {}) {
   // Find a free port first: a leftover server must not fail the run.
   const net = await import('node:net');
   const port = await new Promise((resolve, reject) => {
@@ -118,9 +119,16 @@ async function startServer() {
     cwd: process.cwd(),
     shell: process.platform === 'win32',
     stdio: 'pipe',
-    // Force the Supabase env EMPTY: a project .env must not make harness runs
-    // depend on the owner's cloud (empty string wins over .env in Vite).
-    env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+    // Force the Supabase env EMPTY by default (a project .env must not make
+    // harness runs depend on the owner's cloud — empty string wins over .env
+    // in Vite). The franchise scenarios inject the MOCK Supabase instead, to
+    // assert the board POSTs (campaignEnd row + M09 certification repost).
+    env: {
+      ...process.env,
+      VITE_SUPABASE_URL: '',
+      VITE_SUPABASE_ANON_KEY: '',
+      ...supabaseEnv,
+    },
   });
   const started = new Promise((resolve, reject) => {
     // Vite's banner carries ANSI codes (even around the port number), so
@@ -160,6 +168,17 @@ async function waitForText(page, text, timeoutMs = 30000) {
       throw new Error(`waitForText timed out after ${timeoutMs}ms: "${text}"`);
     }
     await sleep(100);
+  }
+}
+
+/** Poll fn until it returns a truthy value (score-log assertions). */
+async function until(fn, timeoutMs = 20000, what = 'condition') {
+  const start = Date.now();
+  for (;;) {
+    const v = await fn();
+    if (v) return v;
+    if (Date.now() - start > timeoutMs) throw new Error(`until() timed out: ${what}`);
+    await sleep(150);
   }
 }
 
@@ -582,7 +601,7 @@ async function enterFranchise(page) {
  * divergence and the thin scores), then pin + compensate → certified →
  * the grand final. `handoverToCertifySeconds` is the pacing number.
  */
-async function runFranchise(page) {
+async function runFranchise(page, mock) {
   const t0 = Date.now();
   // Phase 1: the tuned win path (the recipe that gets handed over).
   for (let i = 0; i < 3; i++) await playTunedRound(page, i);
@@ -630,6 +649,27 @@ async function runFranchise(page) {
   }
   await dwell(DWELL_MODEL.readJury);
 
+  // M09 acceptance item 4, against the mock board: the campaignEnd row posts
+  // with certification false, and reaching the grand final appends the
+  // certification repost (append-only board; the view prefers it on ties).
+  if (mock) {
+    let log = null;
+    try {
+      log = await until(
+        async () => ((await mock.getScoreLog()).length === 2 ? await mock.getScoreLog() : null),
+        20000,
+        'campaignEnd row + certification repost',
+      );
+    } catch (err) {
+      throw new Error(`${err.message} — score log: ${JSON.stringify(await mock.getScoreLog())}`);
+    }
+    if (log[0].certification !== false) throw new Error('campaignEnd row must carry certification false');
+    if (log[1].certification !== true) throw new Error('grand-final repost must carry certification true');
+    if (log[0].code !== log[1].code || log[0].final_score !== log[1].final_score) {
+      throw new Error('the certification repost must be the same result under the same code');
+    }
+  }
+
   return {
     outcome: 'franchise:certified',
     iterations: [
@@ -647,7 +687,7 @@ async function runFranchise(page) {
  * cards for all three iterations. The season must end WITHOUT the stamp:
  * the fragile-recipe payoff, verified through the real UI.
  */
-async function runFranchiseFragile(page) {
+async function runFranchiseFragile(page, mock) {
   const FRAGILE_SLIDERS = [
     ['Chocolate', 40],
     ['Flour', 35],
@@ -673,6 +713,15 @@ async function runFranchiseFragile(page) {
       throw new Error('iteration 3: the honest season-end ending is missing');
     }
   }
+  // A fragile season never earns the stamp → no certification repost on the
+  // board: exactly the campaignEnd row, certification false.
+  if (mock) {
+    await sleep(2000); // any stray repost would have to land by now
+    const log = await mock.getScoreLog();
+    if (log.length !== 1 || log[0].certification !== false) {
+      throw new Error(`fragile season board rows: ${JSON.stringify(log.map((r) => r.certification))}`);
+    }
+  }
   return { outcome: 'franchise-fragile:never-certified', iterations };
 }
 
@@ -681,6 +730,7 @@ async function runFranchiseFragile(page) {
 async function main() {
   let server = null;
   let browser = null;
+  let mock = null;
   const summary = { scenario: SCENARIO, turbo: TURBO, dwell: DWELL, ok: false };
 
   try {
@@ -688,7 +738,25 @@ async function main() {
     if (BASE_URL) {
       spawned = { child: null, url: BASE_URL };
     } else {
-      spawned = await startServer();
+      // The franchise scenarios run against the MOCK Supabase so the board
+      // POSTs (campaignEnd row + M09 certification repost) are assertable.
+      if (SCENARIO.startsWith('franchise')) {
+        const net = await import('node:net');
+        const mockPort = await new Promise((resolve) => {
+          const srv = net.createServer();
+          srv.listen(0, '127.0.0.1', () => {
+            const p = srv.address().port;
+            srv.close(() => resolve(p));
+          });
+        });
+        mock = await startMockSupabase(mockPort);
+        spawned = await startServer({
+          VITE_SUPABASE_URL: `http://127.0.0.1:${mockPort}`,
+          VITE_SUPABASE_ANON_KEY: 'mock-anon-key-for-e2e',
+        });
+      } else {
+        spawned = await startServer();
+      }
     }
     server = spawned.child;
     const url = `${spawned.url}?turbo=${TURBO}`;
@@ -713,7 +781,7 @@ async function main() {
     }
 
     const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded, franchise: runFranchise, 'franchise-fragile': runFranchiseFragile }[SCENARIO];
-    const result = await runner(page);
+    const result = await runner(page, mock);
 
     Object.assign(summary, result, { ok: true });
   } catch (err) {
@@ -724,6 +792,7 @@ async function main() {
     if (errors.length > 0) summary.ok = false;
     if (browser) await browser.close();
     if (server) killTree(server);
+    if (mock) mock.server.close();
   }
 
   console.log(JSON.stringify(summary, null, 2));

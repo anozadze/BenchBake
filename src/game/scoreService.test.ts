@@ -83,6 +83,19 @@ describe('buildScoreEntry (one board row per finished campaign)', () => {
       roundsWon: 2,
       roundsLost: 1,
       durationSeconds: 380, // deterministic oven budget, not wall clock
+      certification: false, // Phase 2 hasn't run at campaignEnd
+    });
+  });
+
+  it('carries the certification stamp on the grand-final repost (M09)', () => {
+    const state = campaignWith([record(2, 90, 110)]);
+    const certified = { ...state, certified: true } as typeof state;
+    expect(buildScoreEntry(certified)?.certification).toBe(true);
+    // The uncertified campaignEnd row and the certified repost share the score
+    // context — only the flag differs (the view prefers certified on ties).
+    expect(buildScoreEntry(state)).toMatchObject({
+      finalScore: buildScoreEntry(certified)?.finalScore,
+      certification: false,
     });
   });
 

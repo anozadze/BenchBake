@@ -1209,6 +1209,10 @@ export function buildScoreEntry(state: GameState): ScoreEntry | null {
     roundsWon,
     roundsLost: history.length - roundsWon,
     durationSeconds: history.reduce((sum, r) => sum + r.secondsSpent, 0),
+    // The M07-handoff contract: the certification stamp rides the entry. At
+    // campaignEnd it is always false (Phase 2 hasn't run); the grand final
+    // reposts the same result with the stamp earned (App.tsx).
+    certification: state.certified,
   };
 }
 

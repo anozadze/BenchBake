@@ -32,12 +32,13 @@ export interface ScoreEntry {
   roundsLost: number;
   /** Deterministic oven-budget seconds consumed across the campaign. */
   durationSeconds: number;
+  /** Phase 2 certification stamp (M09): false on the campaign-end row, true on
+   * the certification repost a certified player's grand final appends. */
+  certification: boolean;
 }
 
 /** One board row: a ScoreEntry as the `scoreboard` view returns it. */
 export interface ScoreRow extends ScoreEntry {
-  /** Phase 2 certification flag — reserved, false until M09. */
-  certification: boolean;
   /** Server timestamp, display only. */
   createdAt: string;
 }
@@ -160,6 +161,7 @@ export async function submitCampaignScore(entry: ScoreEntry): Promise<CloudResul
       rounds_won: entry.roundsWon,
       rounds_lost: entry.roundsLost,
       duration_seconds: entry.durationSeconds,
+      certification: entry.certification === true,
     });
     if (error) return { ok: false, error: error.message };
     return { ok: true, data: null };
