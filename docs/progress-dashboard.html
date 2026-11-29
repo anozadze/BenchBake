@@ -32,6 +32,10 @@
   .barcell { width:34%; }
   .bar { height:10px; background:var(--panel-soft); border-radius:5px; overflow:hidden; margin-top:7px; }
   .fill { height:100%; border-radius:5px; transition:width .4s; }
+  .fill.active { background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.28) 0 8px, transparent 8px 16px);
+                 animation:slide 1.1s linear infinite; background-size:22px 100%; }
+  @keyframes slide { to { background-position:22px 0; } }
+  .fill.active.stale { animation:none; opacity:.55; }
   .tick { font-size:11.5px; color:var(--tan); margin-top:3px; }
   .pill { font-size:12.5px; font-weight:700; padding:3px 11px; border-radius:999px; white-space:nowrap; }
   .spec a { color:var(--accent-dark); text-decoration:none; font-weight:600; font-size:14px; }
@@ -100,6 +104,29 @@ async function refresh() {
     ms.done = marks.filter(s => s === '- [x]').length;
   }));
 
+  // Live git activity per milestone (for in-progress rows)
+  let commits = [];
+  try {
+    const api = await fetch('/api/progress', { cache: 'no-store' });
+    if (api.ok) commits = (await api.json()).commits || [];
+  } catch (e) { /* git endpoint optional */ }
+  const perMs = {};
+  for (const c of commits) {
+    const id = (c.subject.match(/^M\d+/) || [])[0];
+    if (!id) continue;
+    const t = Date.parse(c.time);
+    if (!perMs[id]) perMs[id] = { n: 0, last: 0 };
+    perMs[id].n++;
+    perMs[id].last = Math.max(perMs[id].last, t);
+  }
+  const ago = ms => {
+    const m = Math.round(ms / 60000);
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    const h = Math.round(m / 60);
+    return h + ' h ago';
+  };
+
   const done = milestones.filter(x => x.status === '☑').length;
   const checklistDone = milestones.reduce((s, x) => s + (x.done || 0), 0);
   const checklistTotal = milestones.reduce((s, x) => s + (x.total || 0), 0);
@@ -115,13 +142,24 @@ async function refresh() {
   document.getElementById('rows').innerHTML = milestones.map(x => {
     const meta = STATUS_META[x.status];
     const progress = x.status === '☑' ? 1 : (x.total ? (x.done / x.total) : 0);
+    const act = perMs[x.id];
+    let tick = x.total ? x.done + '/' + x.total + ' checklist' : '&nbsp;';
+    let cls = 'fill';
+    if (x.status === '◐') {
+      const age = act ? Date.now() - act.last : Infinity;
+      cls += ' active' + (age > 30 * 60000 ? ' stale' : '');
+      tick = act
+        ? act.n + ' commits · last ' + ago(age) + (age > 30 * 60000 ? ' · idle?' : ' · working')
+        : 'no commits yet · working';
+    }
     return '<tr>' +
       '<td class="id">' + x.id + '</td>' +
       '<td class="name">' + x.name +
         '<div class="deps">depends on: ' + (x.deps === '—' ? 'nothing' : x.deps) + '</div></td>' +
-      '<td class="barcell"><div class="bar"><div class="fill" style="width:' + pct(progress) +
+      '<td class="barcell"><div class="bar"><div class="' + cls + '" style="width:' +
+        Math.max(pct(progress), x.status === '◐' ? 8 : 0) +
         '%;background:' + meta.color + '"></div></div>' +
-        '<div class="tick">' + (x.total ? x.done + '/' + x.total + ' checklist' : '&nbsp;') + '</div></td>' +
+        '<div class="tick">' + tick + '</div></td>' +
       '<td><span class="pill" style="color:' + meta.color + ';background:' + meta.bg + '">' +
         meta.label + '</span></td>' +
       '<td class="spec"><a href="/docs/roadmap/' + x.spec + '">spec ↗</a></td>' +

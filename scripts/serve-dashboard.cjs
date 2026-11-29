@@ -4,6 +4,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
 
 const root = path.resolve(__dirname, '..');
 const port = Number(process.argv[2]) || 4573;
@@ -21,6 +22,19 @@ const MIME = {
 
 http.createServer((req, res) => {
   const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (urlPath === '/api/progress') {
+    // Live milestone activity: recent commit subjects + timestamps from git
+    execFile('git', ['-C', root, 'log', '--pretty=%s|%cI', '-n', '40'], (err, stdout) => {
+      if (err) { res.writeHead(500); return res.end('{"commits":[]}'); }
+      const commits = stdout.trim().split('\n').filter(Boolean).map(line => {
+        const i = line.lastIndexOf('|');
+        return { subject: line.slice(0, i), time: line.slice(i + 1) };
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ commits }));
+    });
+    return;
+  }
   // Convenience: serve the dashboard at "/" and "/progress-dashboard.html"
   const effective = (urlPath === '/' || urlPath === '/progress-dashboard.html')
     ? '/docs/progress-dashboard.html' : urlPath;
