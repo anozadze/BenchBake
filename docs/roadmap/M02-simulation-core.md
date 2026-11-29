@@ -19,12 +19,12 @@ The complete game "physics" in one pure, well-commented TypeScript module — no
 Anything rendering, state store wiring, or round logic. Pure functions + tests only.
 
 ## Acceptance checklist
-- [ ] Same inputs + seed → identical tray object (property test)
-- [ ] Each of the three failure states ("Test Oven Champion", "Competition Gambler", "Crowded Tray") is reachable and detectable from simulation outputs
-- [ ] Formulas are simple enough to read in one sitting; magic numbers named
-- [ ] Unit tests pass (`npm test` or equivalent)
-- [ ] Time costs are tunable constants driven by one pacing budget (no baked-in absolute minutes)
-- [ ] `sim-engineer` subagent used; module reviewed against DESIGN.md analogy intent (no chemistry terms in outputs)
+- [x] Same inputs + seed → identical tray object (property test)
+- [x] Each of the three failure states ("Test Oven Champion", "Competition Gambler", "Crowded Tray") is reachable and detectable from simulation outputs
+- [x] Formulas are simple enough to read in one sitting; magic numbers named
+- [x] Unit tests pass (`npm test` or equivalent)
+- [x] Time costs are tunable constants driven by one pacing budget (no baked-in absolute minutes)
+- [x] `sim-engineer` subagent used; module reviewed against DESIGN.md analogy intent (no chemistry terms in outputs)
 
 ## Session notes
 Spawn `sim-engineer`. Keep formulas tweakable — M03–M05 will require balance iterations. Do not invent science mappings; DESIGN.md is the source of truth.

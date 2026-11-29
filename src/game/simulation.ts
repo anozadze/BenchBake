@@ -132,7 +132,9 @@ export const IDEAL_RECIPE = { chocolate: 40, flour: 35, binder: 25 } as const;
 /**
  * Recipe deviation (mean absolute deviation of the three ratios from
  * IDEAL_RECIPE) that maps the recipe-quality part of the score to 0.
- * 60 ≈ worst possible single-knob extremes average out to just below this.
+ * Worst possible mean deviation is 50 (each knob at its farthest extreme),
+ * so the floor is 100 * (1 - 50/60) ≈ 16.7 — a terrible recipe still bakes
+ * something, it just scores badly everywhere else.
  */
 export const RECIPE_TOLERANCE = 60;
 
@@ -562,7 +564,6 @@ function realisticComment(
   if (soggy >= SOGGY_COMMENT_MIN) return CELL_COMMENTS.soggyBase;
   if (interiorShort >= GOOEY_COMMENT_MIN) return CELL_COMMENTS.gooeyMiddle;
   if (surfaceOver >= CRISP_COMMENT_MIN) return CELL_COMMENTS.crispEdge;
-  void batter; // kept in signature for future lean-aware comments
   return goodComment(batter, row, col);
 }
 
