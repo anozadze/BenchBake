@@ -8,7 +8,11 @@ import {
   canServeToJury,
   currentRound,
   useGame,
+  coerceGameState,
 } from './game/store';
+import { generateCode, isCloudConfigured, loadGame, normalizeCode } from './game/saveService';
+import { readLocalSave, writeLocalSave, type LocalSave } from './game/saveFile';
+import { requestCloudSave, setConflictHandler } from './game/cloudSync';
 import { TopBar } from './components/TopBar';
 import { SceneTabs } from './components/SceneTabs';
 import { ChunkyButton } from './components/ChunkyButton';
@@ -21,6 +25,7 @@ import { TastingMapScene } from './scenes/TastingMap';
 import { Jury } from './scenes/Jury';
 import { InsightScreen } from './scenes/InsightScreen';
 import type { OvenKind } from './game/simulation';
+import { StartScreen, type CodeEntryResult } from './scenes/StartScreen';
 
 /** Scenes receive navigation only; game data comes from useGame(). */
 interface SceneProps {
@@ -65,6 +70,29 @@ function GameShell() {
   const Scene = SCENES[active];
   const stage = state.campaign.stage;
   const round = currentRound(state);
+
+  // Save/resume (M06): a campaign without a continue code gets one as soon as
+  // it exists (also covers restartCampaign, which resets to saveCode null).
+  // Web Crypto unavailable → the code stays null and the game runs from the
+  // local autosave only (cloud save is a no-op without a code).
+  useEffect(() => {
+    if (state.saveCode) return;
+    try {
+      dispatch({ type: 'assignSaveCode', code: generateCode() });
+    } catch {
+      // No Web Crypto: continue-code/cloud save disabled by design (never
+      // downgraded to guessable codes); local autosave still works.
+    }
+  }, [state.saveCode, dispatch]);
+
+  // The PRIMARY save path: local autosave on EVERY state change, synchronous
+  // inside the effect. The secondary path is the debounced cloud queue, which
+  // keeps only the newest payload and retries with backoff (cloudSync.ts).
+  // Both are fire-and-forget — they never block gameplay or navigation.
+  useEffect(() => {
+    writeLocalSave(state);
+    requestCloudSave(state.saveCode, state);
+  }, [state]);
 
   // Run countdowns tick globally: an oven keeps baking wherever the player
   // navigates (all ovens usable in parallel within the round). One tick per
@@ -255,6 +283,75 @@ function GameShell() {
 /** The Provider element lives here: useReducer must be called in a component. */
 export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
+  // Read the local autosave ONCE per page load (M06 resume flow): it decides
+  // whether the start screen can offer "continue where you left off".
+  const [saved] = useState<LocalSave | null>(() => readLocalSave());
+  const [phase, setPhase] = useState<'start' | 'play'>('start');
+
+  // Cloud save is optional (env absent ⇒ offline mode); the start screen says
+  // so honestly instead of offering a code box that can never load.
+  const cloudConfigured = isCloudConfigured();
+
+  useEffect(() => {
+    // Code collision (a freak 1-in-2²⁰ duplicate): the shell generates a
+    // fresh code, the store adopts it, and the sync queue retries (§5).
+    setConflictHandler(() => {
+      try {
+        const code = generateCode();
+        dispatch({ type: 'assignSaveCode', code });
+        return code;
+      } catch {
+        return state.saveCode ?? '';
+      }
+    });
+    return () => setConflictHandler(null);
+  }, [dispatch, state.saveCode]);
+
+  async function enterCode(input: string): Promise<CodeEntryResult> {
+    const code = normalizeCode(input);
+    if (!code) {
+      return {
+        ok: false,
+        error: 'That code doesn’t look right — 4 letters or numbers after BAKE-.',
+      };
+    }
+    const res = await loadGame(code);
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: 'offline' in res
+          ? 'The cloud kitchen is unreachable right now — check the connection and try again.'
+          : res.error,
+      };
+    }
+    const loaded = coerceGameState(res.data.state);
+    if (!loaded) {
+      return { ok: false, error: 'That kitchen’s save couldn’t be read.' };
+    }
+    dispatch({ type: 'hydrateSave', state: { ...loaded, saveCode: code } });
+    setPhase('play');
+    return { ok: true };
+  }
+
+  if (phase === 'start') {
+    return (
+      <>
+        <TopBar context="Welcome to the bakery" />
+        <StartScreen
+          saved={saved}
+          cloudConfigured={cloudConfigured}
+          onContinue={() => {
+            if (!saved) return;
+            dispatch({ type: 'hydrateSave', state: saved.state });
+            setPhase('play');
+          }}
+          onStartNew={() => setPhase('play')}
+          onEnterCode={enterCode}
+        />
+      </>
+    );
+  }
+
   return (
     <GameContext.Provider value={{ state, dispatch }}>
       <GameShell />
