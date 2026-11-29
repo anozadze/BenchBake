@@ -69,7 +69,6 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
 
       {available.length > 1 && (
         <div
-          role="tablist"
           aria-label="Choose which oven's tray to show"
           style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}
         >
@@ -78,11 +77,10 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
             return (
               <button
                 key={oven}
-                role="tab"
-                aria-selected={isActive}
+                aria-pressed={isActive}
                 onClick={() => setView(oven)}
                 style={{
-                  minHeight: 36,
+                  minHeight: 44,
                   padding: '6px 14px',
                   border: 'none',
                   borderRadius: 999,

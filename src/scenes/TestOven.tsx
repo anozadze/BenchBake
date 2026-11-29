@@ -1,4 +1,4 @@
-import { useGame, testRunInsights } from '../game/store';
+import { useGame, testRunInsights, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
 import { OvenWindow } from '../components/OvenWindow';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
@@ -25,6 +25,19 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
   // The one baked piece (Test Oven bakes only the center cell (2,2)).
   const piece = tray?.cells.find((c) => c.score !== null) ?? null;
+
+  const roundOver = isRoundOver(state);
+  const canRun = canStartRun(state, 'test');
+
+  // Disabled reason, most specific first (busy → round over → budget).
+  let disabledReason: string | null = null;
+  if (running) {
+    disabledReason = 'The little oven is already baking.';
+  } else if (roundOver) {
+    disabledReason = "Time's up — the kitchen is closed for this round.";
+  } else if (!canRun) {
+    disabledReason = `Not enough time left for the Test Oven — it needs ${OVEN_RUN_SECONDS.test}s.`;
+  }
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
@@ -87,7 +100,7 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         <ChunkyButton
           onClick={() => dispatch({ type: 'startRun', oven: 'test' })}
-          disabled={running}
+          disabled={disabledReason !== null}
         >
           Bake!
         </ChunkyButton>
@@ -95,6 +108,11 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
           Tune the batter again
         </ChunkyButton>
       </div>
+      {disabledReason && (
+        <p role="status" style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--cocoa)' }}>
+          {disabledReason}
+        </p>
+      )}
 
       {done && tray && piece && (
         <>

@@ -3,8 +3,10 @@ import type { ReactNode } from 'react';
 /**
  * OvenWindow — the rounded oven door (STYLE.md §7): 8px solid --choc border,
  * radial oven glow inside. --oven-dark is the ONE sanctioned dark context in
- * the UI, so all text placed inside must use --oven-text. Used by the Test
- * Oven scene now; Service Oven and Competition Kitchen later.
+ * the UI, so all text placed inside must use --oven-text. The glow peaks in
+ * --accent (2.3:1 behind text — STYLE.md §9), so children sit on a dark
+ * inset well (--oven-dark at 65%) that keeps the glow visible around them
+ * while restoring ≥4.5:1 text contrast. Used by Test Oven and Service Oven.
  */
 export function OvenWindow({ children }: { children: ReactNode }) {
   return (
@@ -20,12 +22,24 @@ export function OvenWindow({ children }: { children: ReactNode }) {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 8,
         textAlign: 'center',
-        color: 'var(--oven-text)',
       }}
     >
-      {children}
+      <div
+        style={{
+          background: 'rgba(60, 36, 19, 0.65)',
+          borderRadius: 14,
+          padding: '14px 20px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          color: 'var(--oven-text)',
+        }}
+      >
+        {children}
+      </div>
     </div>
   );
 }

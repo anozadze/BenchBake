@@ -55,6 +55,9 @@ function GameShell() {
 
   const roundOver = isRoundOver(state);
   const outOfOptions = !roundOver && !canRunAnyOven(state);
+  // The panel waits for in-flight runs: an oven already paid for finishes and
+  // lands its tray, so the player reviews complete maps, not a missing one.
+  const showTimeUp = (roundOver || outOfOptions) && !baking;
 
   return (
     <>
@@ -67,7 +70,7 @@ function GameShell() {
         active={active}
         onSelect={(s) => setActive(s as keyof typeof SCENES)}
       />
-      {(roundOver || outOfOptions) && (
+      {showTimeUp && (
         <div
           role="status"
           style={{
