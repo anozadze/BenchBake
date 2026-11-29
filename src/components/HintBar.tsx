@@ -1,5 +1,6 @@
 import { useGame } from '../game/store';
 import { ChunkyButton } from './ChunkyButton';
+import { PixelIcon } from './pixel';
 import type { OvenKind } from '../game/simulation';
 
 const OVEN_LABELS: Record<OvenKind, string> = {
@@ -9,7 +10,7 @@ const OVEN_LABELS: Record<OvenKind, string> = {
 };
 
 interface Hint {
-  icon: string;
+  icon: 'hourglass' | 'bowl' | 'map';
   text: string;
   action: { label: string; scene: string } | null;
 }
@@ -29,7 +30,7 @@ function nextStepHint(
       .map(([oven, seconds]) => `${OVEN_LABELS[oven]}: ${seconds}s left`)
       .join(' · ');
     return {
-      icon: '⏳',
+      icon: 'hourglass',
       text: `The ovens are working — ${status}. You can keep tuning while they bake.`,
       action: null,
     };
@@ -37,19 +38,19 @@ function nextStepHint(
   if (!hasTrays) {
     if (active === 'Bakery') {
       return {
-        icon: '🥣',
+        icon: 'bowl',
         text: 'Next step: tune your mix below, then visit an oven. All three are unlocked — you can bake in several at once.',
         action: null,
       };
     }
     return {
-      icon: '🥣',
+      icon: 'bowl',
       text: 'Next step: mix your batter in the Bakery, then run an oven. All three ovens are unlocked.',
       action: { label: 'To the Bakery →', scene: 'Bakery' },
     };
   }
   return {
-    icon: '🗺️',
+    icon: 'map',
     text: 'Fresh trays are waiting on the Tasting Map — read the notes, tune the mix, bake again.',
     action:
       active === 'Tasting Map'
@@ -92,8 +93,8 @@ export function HintBar({
         gap: 10,
       }}
     >
-      <span style={{ fontSize: 22 }} aria-hidden>
-        {hint.icon}
+      <span style={{ display: 'inline-flex', alignItems: 'center' }} aria-hidden>
+        <PixelIcon name={hint.icon} size={22} />
       </span>
       <strong
         style={{

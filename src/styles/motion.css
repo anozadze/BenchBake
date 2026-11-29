@@ -1,14 +1,21 @@
 /* Ambient scene-dressing loops (sanctioned 2026-11-29, owner feedback pass:
-   "ovens and bakery should have real images and animations"). These are
-   decorative loops, not interaction transitions — they never gate input and
-   are disabled under prefers-reduced-motion. */
+   "ovens and bakery should have real images and animations"). Restyled to the
+   pixel-art direction (2026-11-29): chunky STEPPED animations — discrete
+   frames via steps(), not smooth tweens. These are decorative loops, not
+   interaction transitions — they never gate input and are disabled under
+   prefers-reduced-motion. */
 
 @keyframes bb-glow {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 0.9; }
 }
 .bb-glow {
-  animation: bb-glow 1.6s ease-in-out infinite;
+  /* stepped glow: two discrete brightness frames (pixel fire flicker) */
+  animation: bb-glow-steps 1.6s steps(2, jump-none) infinite;
+}
+@keyframes bb-glow-steps {
+  0% { opacity: 0.45; }
+  100% { opacity: 0.9; }
 }
 
 @keyframes bb-steam {
@@ -17,32 +24,44 @@
   100% { opacity: 0; transform: translateY(-8px); }
 }
 .bb-steam {
-  animation: bb-steam 2.6s ease-out infinite;
+  /* stepped steam: the puff jumps position, pixel style */
+  animation: bb-steam-steps 2.6s steps(4, jump-none) infinite;
+}
+@keyframes bb-steam-steps {
+  0% { opacity: 0; transform: translateY(4px); }
+  40% { opacity: 0.75; transform: translateY(-2px); }
+  100% { opacity: 0; transform: translateY(-8px); }
 }
 .bb-steam-2 {
   animation-delay: 1.3s;
 }
 
 @keyframes bb-stir {
-  0%, 100% { transform: rotate(-6deg); }
-  50% { transform: rotate(6deg); }
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(8deg); }
 }
 .bb-stir {
-  animation: bb-stir 3s ease-in-out infinite;
+  /* stepped stir: the spoon jumps between two frames */
+  animation: bb-stir-steps 3s steps(2, jump-none) infinite;
+}
+@keyframes bb-stir-steps {
+  0% { transform: rotate(-8deg); }
+  100% { transform: rotate(8deg); }
 }
 
 /* Oven storyboard (owner feedback 2026-11-29): door drop-open, tray slide-in,
-   browning brownies, reaching baker arm. Door/arm use transitions so the
-   open/close eases; the tray slide plays once per loading phase. */
+   browning brownies, reaching baker arm — stepped per the pixel direction.
+   Door/arm use stepped transitions so the open/close lands in discrete
+   frames; the tray slide plays once per loading phase. */
 .bb-door {
-  transition: transform 250ms ease, opacity 250ms ease;
+  transition: transform 250ms steps(3, jump-none), opacity 250ms steps(3, jump-none);
   transform-box: fill-box;
 }
 .bb-door--open {
   transform: translateY(12px) scaleY(0.3);
 }
 .bb-tray-in {
-  animation: bb-tray-in 1.9s ease-in-out both;
+  animation: bb-tray-in 1.9s steps(6, jump-none) both;
 }
 @keyframes bb-tray-in {
   from { transform: translateX(70px); }
@@ -53,14 +72,25 @@
   to { fill: var(--cocoa); }
 }
 .bb-bake-fill {
-  animation: bb-bake-fill 3.5s ease-in-out infinite alternate;
+  /* browning in discrete shade steps */
+  animation: bb-bake-fill 3.5s steps(4, jump-none) infinite alternate;
 }
 .bb-arm {
-  transition: transform 250ms ease;
+  transition: transform 250ms steps(3, jump-none);
   transform-box: view-box;
 }
 .bb-arm--reach {
   transform: rotate(-20deg);
+}
+
+/* Pixel juice pop (tray popups, milestone celebrations, 2026-11-29):
+   stepped pop-in with an overshoot frame. */
+.bb-pop-in {
+  animation: bb-pop-in 280ms steps(4, jump-none) both;
+}
+@keyframes bb-pop-in {
+  0% { opacity: 0; transform: scale(0.6); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -68,7 +98,8 @@
   .bb-steam,
   .bb-stir,
   .bb-tray-in,
-  .bb-bake-fill {
+  .bb-bake-fill,
+  .bb-pop-in {
     animation: none;
   }
   .bb-door,

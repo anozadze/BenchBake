@@ -4,6 +4,8 @@ import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { PixelIcon } from '../components/pixel';
+import { useCountUp } from '../components/useCountUp';
 
 /* ============================================================================
  * Shared pieces (render-only — all scoring already happened in src/game/)
@@ -22,6 +24,8 @@ const STAGE_STYLE: React.CSSProperties = {
 
 /** The jury's big score: Baloo 2, display-size (STYLE.md §4 map/verdict voice). */
 function BigScore({ score, testId }: { score: number; testId?: string }) {
+  // Pixel juice: the score counts up in discrete steps (reduced-motion snaps).
+  const shown = useCountUp(score);
   return (
     <span
       data-testid={testId}
@@ -34,7 +38,7 @@ function BigScore({ score, testId }: { score: number; testId?: string }) {
         fontVariantNumeric: 'tabular-nums',
       }}
     >
-      {score}
+      {shown}
     </span>
   );
 }
@@ -175,7 +179,13 @@ function CampaignEnd() {
           textAlign: 'center',
         }}
       >
-        {won ? 'You won the finals! 🎉' : 'The jury wanted more — you lost this time.'}
+        {won ? (
+          <>
+            You won the finals! <PixelIcon name="trophy" size={22} />
+          </>
+        ) : (
+          'The jury wanted more — you lost this time.'
+        )}
       </h2>
 
       <p
@@ -231,7 +241,9 @@ function CampaignEnd() {
             }}
           >
             {LOST_LESSONS.map((lesson) => (
-              <li key={lesson}>🍪 {lesson}</li>
+              <li key={lesson}>
+              <PixelIcon name="cookie" size={14} /> {lesson}
+            </li>
             ))}
           </ul>
         </Panel>

@@ -1,4 +1,4 @@
-import { useGame, OVEN_RUN_SECONDS, latestRecord } from '../game/store';
+import { useGame, latestRecord } from '../game/store';
 import { Slider } from '../components/Slider';
 import { QuantityIcons } from '../components/QuantityIcons';
 import { Panel } from '../components/Panel';
@@ -6,6 +6,7 @@ import { ChunkyButton } from '../components/ChunkyButton';
 import { BakeryIllustration } from '../components/BakeryIllustration';
 import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
+import { PixelIcon } from '../components/pixel';
 
 /** Playful lean readout, derived render-only from chocolate vs flour. */
 function leanReadout(chocolate: number, flour: number): string {
@@ -99,8 +100,8 @@ function LastRoundNotes() {
 }
 
 /**
- * Bakery — batter tuning scene. The "How a round flows" primer sits at the
- * TOP (owner feedback: it was at the end and got overlooked), followed by the
+ * Bakery — batter tuning scene. The "How a round flows" primer is the
+ * shell's persistent FlowCard (fold-in 2026-11-29); this scene holds the
  * three ingredient sliders (with physical quantity icons) and a SEPARATE
  * preparation panel for spreading evenness (owner: "not a true ingredient").
  * M05: a 'Notes from the last round' panel below the recipe card carries the
@@ -112,54 +113,12 @@ export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) 
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🥣 Bakery</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>
+        <PixelIcon name="bowl" size={20} /> Bakery
+      </h1>
       <p style={{ margin: '0 0 12px', color: 'var(--cocoa)', fontSize: 13 }}>
         Mix your brownie batter. Small nudges matter — the ovens are honest.
       </p>
-
-      {/* Owner feedback: the flow and the three ovens were not obvious —
-          spell the round loop and each oven's purpose out, with costs. */}
-      <Panel title="How a round flows">
-        <p
-          style={{
-            margin: '0 0 10px',
-            fontFamily: 'var(--font-display)',
-            fontWeight: 700,
-            fontSize: 15,
-            color: 'var(--choc)',
-          }}
-        >
-          🥣 Mix → 🔥 Bake → 🗺️ Taste → tweak and repeat
-        </p>
-        <ul
-          style={{
-            margin: 0,
-            padding: 0,
-            listStyle: 'none',
-            display: 'grid',
-            gap: 6,
-            color: 'var(--cocoa)',
-            fontSize: 14,
-          }}
-        >
-          <li>
-            🥮 <strong>Test Oven</strong> — {OVEN_RUN_SECONDS.test}s · one perfect piece that
-            tells you everything about your mix. Cheap learning.
-          </li>
-          <li>
-            🍞 <strong>Service Oven</strong> — {OVEN_RUN_SECONDS.service}s · a real tray you can
-            peek at through the window. The workhorse.
-          </li>
-          <li>
-            🏆 <strong>Competition Kitchen</strong> — {OVEN_RUN_SECONDS.competition}s · the
-            official tray the jury counts — and it never lets you peek.
-          </li>
-        </ul>
-        <p style={{ margin: '10px 0 0', color: 'var(--cocoa)', fontSize: 13 }}>
-          All three run at once — each bake costs its seconds from the shared
-          round timer, so spend them where you learn the most.
-        </p>
-      </Panel>
 
       <div style={{ height: 16 }} />
 
@@ -224,10 +183,10 @@ export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) 
             fontSize: 14,
           }}
         >
-          <li>🍫 {Math.round(batter.chocolate)} parts chocolate</li>
-          <li>🌾 {Math.round(batter.flour)} parts flour</li>
-          <li>🥚 {Math.round(batter.binder)} parts butter &amp; eggs</li>
-          <li>🥄 spreading evenness {Math.round(batter.evenness)}/100</li>
+          <li><PixelIcon name="chocolate" size={14} /> {Math.round(batter.chocolate)} parts chocolate</li>
+          <li><PixelIcon name="wheat" size={14} /> {Math.round(batter.flour)} parts flour</li>
+          <li><PixelIcon name="egg" size={14} /> {Math.round(batter.binder)} parts butter &amp; eggs</li>
+          <li><PixelIcon name="spoon" size={14} /> spreading evenness {Math.round(batter.evenness)}/100</li>
         </ul>
       </Panel>
 

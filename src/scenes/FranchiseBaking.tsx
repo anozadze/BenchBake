@@ -1,6 +1,7 @@
 import { useGame } from '../game/store';
 import { KITCHENS } from '../game/franchise';
 import { Panel } from '../components/Panel';
+import { PixelFromEmoji } from '../components/pixel';
 
 /**
  * FranchiseBaking — the short parallel-bake stage between sending the cards
@@ -43,7 +44,7 @@ export function FranchiseBaking() {
               }}
             >
               <strong style={{ fontFamily: 'var(--font-display)', fontSize: 16 }}>
-                {profile.emoji} {profile.name}
+                <PixelFromEmoji emoji={profile.emoji} size={20} /> {profile.name}
               </strong>
               <span
                 style={{

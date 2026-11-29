@@ -4,6 +4,7 @@ import { TastingMap } from '../components/TastingMap';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { CommentCard } from '../components/CommentCard';
+import { PixelIcon } from '../components/pixel';
 import type { OvenKind, Tray } from '../game/simulation';
 
 /** Unique revealed comments with counts, in tray order. */
@@ -43,7 +44,9 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
   if (!shown || shownOven === null) {
     return (
       <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-        <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🗺️ Tasting Map</h1>
+        <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>
+        <PixelIcon name="map" size={20} /> Tasting Map
+      </h1>
         <Panel title="Nothing baked yet">
           <p style={{ margin: '0 0 14px', color: 'var(--cocoa)' }}>
             Your trays are empty — nothing has come out of the ovens yet. Mix a
@@ -62,7 +65,9 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🗺️ Tasting Map</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>
+        <PixelIcon name="map" size={20} /> Tasting Map
+      </h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
         Your tray{available.length > 1 ? 's' : ''}, cut into 5×5 tasting pieces.
       </p>

@@ -1,4 +1,5 @@
 import type { OvenKind } from '../game/simulation';
+import { ChefFigure } from './BakerAvatar';
 
 /**
  * The four animation phases (owner storyboard, 2026-11-29): idle → loading
@@ -8,26 +9,36 @@ import type { OvenKind } from '../game/simulation';
  */
 export type OvenPhase = 'idle' | 'loading' | 'baking' | 'done';
 
-/** Per-oven geometry and character (viewBox 0 0 260 150, counter at y=132). */
+/**
+ * Pixel-art OvenIllustration (owner Minecraft-style direction, 2026-11-29).
+ * Drawn on a 5px pixel grid (U) — every rect lands on the grid, crispEdges,
+ * 2–3 tone shading (highlight top-left, shadow bottom-right), amber tiled
+ * wall + wood counter from the extracted pixel palette. The baker (shared
+ * ChefFigure) loads the tray, the door drops open, brownies brown behind the
+ * glass (Test/Service only — the Competition Kitchen keeps its secrets), and
+ * the finished tray steams in front. Pure presentation.
+ */
+
+const U = 5; // px per grid unit
+const W = 52; // grid width (52 × 5 = 260)
+const COUNTER = 24; // counter top row (grid units)
+
+/** Per-oven geometry and character (grid units). */
 const LAYOUT: Record<
   OvenKind,
   {
-    bodyX: number;
-    bodyW: number;
-    bodyH: number;
+    x0: number;
+    x1: number; // body left/right (exclusive)
+    top: number; // body top row
     bodyFill: string;
     glassDoor: boolean; // false = the solid, blind competition door
     knobs: number;
   }
 > = {
-  test: { bodyX: 36, bodyW: 86, bodyH: 72, bodyFill: 'var(--panel)', glassDoor: true, knobs: 2 },
-  service: { bodyX: 26, bodyW: 106, bodyH: 82, bodyFill: 'var(--panel)', glassDoor: true, knobs: 3 },
-  competition: { bodyX: 18, bodyW: 122, bodyH: 94, bodyFill: 'var(--oven-warm)', glassDoor: false, knobs: 0 },
+  test: { x0: 7, x1: 24, top: 9, bodyFill: 'var(--panel)', glassDoor: true, knobs: 2 },
+  service: { x0: 5, x1: 27, top: 7, bodyFill: 'var(--panel)', glassDoor: true, knobs: 3 },
+  competition: { x0: 3, x1: 29, top: 5, bodyFill: 'var(--oven-warm)', glassDoor: false, knobs: 0 },
 };
-
-const COUNTER_Y = 132;
-const DOOR_OPEN = 'bb-door bb-door--open';
-const DOOR_CLOSED = 'bb-door';
 
 /**
  * Derive the illustration phase from a scene's countdown state: the first
@@ -47,22 +58,66 @@ export function phaseFromCountdown(
   return done ? 'done' : 'idle';
 }
 
-/**
- * OvenIllustration — the animated oven scene (owner feedback: "tailor the
- * animations to the specific oven type"). Warm line style, palette tokens
- * only. The baker avatar loads the tray, the door opens/closes, brownies
- * brown behind the glass as they bake (Test/Service only — the Competition
- * Kitchen keeps its secrets), and the finished tray steams in front.
- * Pure presentation; phases come from the scene's countdown state.
- */
+/** One snapped pixel rect (grid units → px). */
+function P({
+  x,
+  y,
+  w = 1,
+  h = 1,
+  f,
+  o,
+  className,
+  style,
+}: {
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  f: string;
+  o?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <rect
+      x={x * U}
+      y={y * U}
+      width={w * U}
+      height={h * U}
+      fill={f}
+      opacity={o}
+      className={className}
+      style={style}
+    />
+  );
+}
+
+/** The tiled amber wall behind the counter (reference-style kitchen tiles). */
+function TiledWall({ rows }: { rows: number }) {
+  const tiles: React.JSX.Element[] = [];
+  const cols = Math.ceil(W / 4);
+  for (let ty = 0; ty < Math.ceil(rows / 4); ty++) {
+    for (let tx = 0; tx < cols; tx++) {
+      tiles.push(<P key={`${tx},${ty}`} x={tx * 4} y={ty * 4} w={3} h={3} f="var(--px-amber)" o={0.5} />);
+    }
+  }
+  return (
+    <g>
+      {/* grout field under the tiles */}
+      <rect x={0} y={0} width={W * U} height={rows * U} fill="var(--px-amber-deep)" opacity={0.3} />
+      {tiles}
+    </g>
+  );
+}
+
 export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenPhase }) {
   const L = LAYOUT[oven];
-  const bodyY = COUNTER_Y - L.bodyH;
-  // Cavity inset from the body
-  const inX = L.bodyX + 12;
-  const inW = L.bodyW - 24;
-  const inY = bodyY + 24;
-  const inH = COUNTER_Y - 10 - inY;
+  const bodyW = L.x1 - L.x0;
+  // Cavity inset from the body (grid units)
+  const inX = L.x0 + 2;
+  const inW = bodyW - 4;
+  const inY = L.top + 4;
+  const inH = COUNTER - 2 - inY;
 
   const doorOpen = phase === 'done';
   // Loading: the tray slides in from the baker's side into the cavity.
@@ -70,11 +125,14 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
   const showInterior =
     L.glassDoor || doorOpen || phase === 'loading'; // competition hides while baking
 
+  const doorCenterX = (inX + inW / 2) * U;
+  const doorBottomY = (inY + inH) * U;
+
   return (
     <svg
-      width="260"
-      height="150"
-      viewBox="0 0 260 150"
+      width="100%"
+      viewBox={`0 0 ${W * U} ${30 * U}`}
+      shapeRendering="crispEdges"
       role="img"
       aria-label={
         phase === 'baking'
@@ -85,64 +143,64 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
               ? 'The baker slides the tray into the oven'
               : 'The oven waits for a tray'
       }
+      style={{ display: 'block', maxWidth: 340, margin: '0 auto' }}
     >
-      {/* counter */}
-      <rect x="0" y={COUNTER_Y} width="260" height="8" rx="4" fill="var(--panel-soft)" stroke="var(--cocoa)" strokeWidth="3" />
+      <TiledWall rows={COUNTER} />
 
-      {/* oven body */}
-      <rect x={L.bodyX} y={bodyY} width={L.bodyW} height={L.bodyH} rx={12} fill={L.bodyFill} stroke="var(--choc)" strokeWidth="5" />
+      {/* counter: wood top + shaded front + legs */}
+      <P x={0} y={COUNTER} w={W} f="var(--px-amber)" />
+      <P x={0} y={COUNTER + 1} w={W} h={2} f="var(--px-amber-deep)" />
+      <P x={2} y={COUNTER + 3} w={2} h={2} f="var(--px-shadow)" />
+      <P x={W - 4} y={COUNTER + 3} w={2} h={2} f="var(--px-shadow)" />
+
+      {/* oven body: outline ring, fill, top-left highlight, bottom-right shade */}
+      <P x={L.x0} y={L.top} w={bodyW} h={COUNTER - L.top} f="var(--px-outline)" />
+      <P x={L.x0 + 1} y={L.top + 1} w={bodyW - 2} h={COUNTER - L.top - 2} f={L.bodyFill} />
+      <P x={L.x0 + 1} y={L.top + 1} w={bodyW - 2} f="var(--px-cream)" o={0.5} />
+      <P x={L.x1 - 2} y={L.top + 1} f="var(--tan)" o={0.5} h={COUNTER - L.top - 2} />
+      <P x={L.x0 + 2} y={COUNTER - 2} w={bodyW - 4} f="var(--tan)" o={0.4} />
 
       {/* control strip: knobs for the friendly ovens, blind vents for the
           Competition Kitchen (no gauges there) */}
       {L.knobs > 0
         ? Array.from({ length: L.knobs }, (_, i) => {
-            const cx = L.bodyX + 20 + i * 20;
+            const kx = L.x0 + 2 + i * 3;
             return (
-              <circle key={i} cx={cx} cy={bodyY + 13} r="5.5" fill="var(--panel-soft)" stroke="var(--cocoa)" strokeWidth="2.5" />
+              <g key={i}>
+                <P x={kx} y={L.top + 1} w={2} h={2} f="var(--panel-soft)" />
+                <P x={kx + 1} y={L.top + 1} f="var(--px-outline)" />
+              </g>
             );
           })
         : Array.from({ length: 5 }, (_, i) => (
-            <rect
-              key={i}
-              x={L.bodyX + 18 + i * 20}
-              y={bodyY + 8}
-              width="10"
-              height="10"
-              rx="3"
-              fill="var(--oven-dark)"
-              stroke="var(--choc)"
-              strokeWidth="2"
-            />
+            <P key={i} x={L.x0 + 3 + i * 3} y={L.top + 1} f="var(--oven-dark)" h={2} />
           ))}
 
       {/* cavity glow + browning brownies — only when visible */}
       {showInterior && (
         <>
-          <rect x={inX} y={inY} width={inW} height={inH} rx={8} fill="var(--oven-dark)" stroke="var(--choc)" strokeWidth="3" />
-          <ellipse
-            cx={inX + inW / 2}
-            cy={inY + inH / 2}
-            rx={inW / 2 - 4}
-            ry={inH / 2 - 2}
-            fill="var(--accent)"
+          <P x={inX} y={inY} w={inW} h={inH} f="var(--oven-dark)" />
+          <P
+            x={inX + 1}
+            y={inY + 1}
+            w={inW - 2}
+            h={inH - 2}
+            f="var(--accent)"
+            o={phase === 'baking' ? 0.8 : 0.3}
             className={phase === 'baking' ? 'bb-glow' : undefined}
-            opacity={phase === 'baking' ? 0.8 : 0.3}
           />
           {trayInCavity && (
             <g className={phase === 'loading' ? 'bb-tray-in' : undefined}>
-              <rect x={inX + 8} y={inY + inH - 22} width={inW - 16} height={16} rx={3} fill="var(--oven-warm)" stroke="var(--choc)" strokeWidth="2" />
+              <P x={inX + 1} y={inY + inH - 3} w={inW - 2} h={2} f="var(--oven-warm)" />
               {Array.from({ length: 3 }, (_, i) => (
-                <rect
+                <P
                   key={i}
-                  x={inX + 14 + i * ((inW - 34) / 3)}
-                  y={inY + inH - 20}
-                  width={(inW - 34) / 3 - 6}
-                  height={12}
-                  rx={3}
-                  fill={phase === 'baking' ? undefined : 'var(--cocoa)'}
+                  x={inX + Math.floor((inW - 8) / 2) + i * 3}
+                  y={inY + inH - 5}
+                  w={2}
+                  h={2}
+                  f={phase === 'baking' ? 'var(--tan)' : 'var(--cocoa)'}
                   className={phase === 'baking' ? 'bb-bake-fill' : undefined}
-                  stroke="var(--choc)"
-                  strokeWidth="1.5"
                 />
               ))}
             </g>
@@ -150,65 +208,62 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
         </>
       )}
 
-      {/* the door — drops open when the bake is done */}
-      <g className={doorOpen ? DOOR_OPEN : DOOR_CLOSED} style={{ transformOrigin: `${inX + inW / 2}px ${inY + inH}px` }}>
-        <rect
-          x={inX}
-          y={inY}
-          width={inW}
-          height={inH}
-          rx={8}
-          fill={L.glassDoor ? 'rgba(60,36,19,0.42)' : 'var(--oven-dark)'}
-          stroke="var(--choc)"
-          strokeWidth="3"
+      {/* the door — drops open when the bake is done. Frame = a 1-unit ring;
+          glass ovens get a translucent pane (the interior glows through),
+          the Competition Kitchen a solid blind pane. */}
+      <g
+        className={doorOpen ? 'bb-door bb-door--open' : 'bb-door'}
+        style={{ transformOrigin: `${doorCenterX}px ${doorBottomY}px` }}
+      >
+        <P
+          x={inX + 1}
+          y={inY + 1}
+          w={inW - 2}
+          h={inH - 2}
+          f={L.glassDoor ? 'var(--oven-dark)' : 'var(--oven-dark)'}
+          o={L.glassDoor ? 0.45 : 1}
         />
-        <rect
-          x={inX + inW / 2 - 14}
-          y={inY + inH - 10}
-          width="28"
-          height="6"
-          rx="3"
-          fill="var(--choc)"
-        />
+        {L.glassDoor && (
+          <>
+            {/* stepped glass sheen (top-left light) */}
+            <P x={inX + 2} y={inY + 2} w={2} f="var(--oven-text)" o={0.35} />
+            <P x={inX + 3} y={inY + 3} w={2} f="var(--oven-text)" o={0.25} />
+            <P x={inX + 2} y={inY + 4} f="var(--oven-text)" o={0.2} />
+          </>
+        )}
+        {/* frame ring */}
+        <P x={inX} y={inY} w={inW} f="var(--px-outline)" />
+        <P x={inX} y={inY + inH - 1} w={inW} f="var(--px-outline)" />
+        <P x={inX} y={inY} h={inH} f="var(--px-outline)" />
+        <P x={inX + inW - 1} y={inY} h={inH} f="var(--px-outline)" />
+        <P x={inX + Math.floor(inW / 2) - 2} y={inY + inH - 2} w={4} f="var(--accent-dark)" />
       </g>
 
-      {/* the finished tray, steaming on the open door */}
+      {/* the finished tray, steaming on the counter */}
       {phase === 'done' && (
         <g>
-          <rect x={L.bodyX + 14} y={COUNTER_Y - 24} width={L.bodyW - 28} height={18} rx={3} fill="var(--oven-warm)" stroke="var(--choc)" strokeWidth="2.5" />
+          <P x={L.x0 + 3} y={COUNTER - 2} w={Math.min(12, bodyW - 6)} h={2} f="var(--oven-warm)" />
           {Array.from({ length: 3 }, (_, i) => (
-            <rect
+            <P
               key={i}
-              x={L.bodyX + 20 + i * ((L.bodyW - 52) / 3)}
-              y={COUNTER_Y - 22}
-              width={(L.bodyW - 52) / 3 - 6}
-              height={14}
-              rx={3}
-              fill="var(--cocoa)"
-              stroke="var(--choc)"
-              strokeWidth="1.5"
+              x={L.x0 + 4 + i * 4}
+              y={COUNTER - 4}
+              w={3}
+              h={2}
+              f="var(--cocoa)"
             />
           ))}
-          <g stroke="var(--cocoa)" strokeWidth="3" fill="none" strokeLinecap="round">
-            <path d={`M${L.bodyX + 40} ${COUNTER_Y - 32} c4 -4 -4 -8 0 -12`} className="bb-steam" />
-            <path d={`M${L.bodyX + 80} ${COUNTER_Y - 32} c4 -4 -4 -8 0 -12`} className="bb-steam bb-steam-2" />
-          </g>
+          <P x={L.x0 + 5} y={COUNTER - 7} w={2} h={2} f="var(--cocoa)" o={0.85} className="bb-steam" />
+          <P x={L.x0 + 11} y={COUNTER - 8} w={2} h={2} f="var(--cocoa)" o={0.85} className="bb-steam bb-steam-2" />
         </g>
       )}
 
-      {/* the baker, to the right — reaches while loading */}
-      <g transform="translate(196, 44)">
-        <g>
-          <rect x="26" y="60" width="8" height="28" rx="3" fill="var(--choc)" />
-          <rect x="42" y="60" width="8" height="28" rx="3" fill="var(--choc)" />
-          <rect x="20" y="30" width="36" height="32" rx="10" fill="var(--accent)" stroke="var(--choc)" strokeWidth="3" />
-          <circle cx="38" cy="18" r="13" fill="var(--panel-soft)" stroke="var(--choc)" strokeWidth="3" />
-          <rect x="25" y="0" width="26" height="10" rx="4" fill="var(--panel)" stroke="var(--cocoa)" strokeWidth="2.5" />
-          <circle cx="38" cy="-2" r="7" fill="var(--panel)" stroke="var(--cocoa)" strokeWidth="2.5" />
-          <g className={phase === 'loading' ? 'bb-arm bb-arm--reach' : 'bb-arm'} style={{ transformOrigin: '22px 36px' }}>
-            <rect x="0" y="32" width="24" height="9" rx="4.5" fill="var(--accent-dark)" stroke="var(--choc)" strokeWidth="2" />
-          </g>
-        </g>
+      {/* the baker, to the right — reaches while loading. Sprite units are
+          scaled ×4.5 so the chef aligns with the scene's pixel grid (feet on
+          the counter top): the chef is the scene's hero figure, like the
+          inspiration image. */}
+      <g transform={`translate(165, 12) scale(4.5)`}>
+        <ChefFigure arm={phase === 'loading' ? 'reach' : 'rest'} />
       </g>
     </svg>
   );

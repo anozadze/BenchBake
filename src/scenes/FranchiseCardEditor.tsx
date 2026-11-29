@@ -10,6 +10,7 @@ import type { OvenSettings } from '../game/simulation';
 import { Slider } from '../components/Slider';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { PixelFromEmoji } from '../components/pixel';
 
 /**
  * FreedomChoice — one "exact vs. their habit" card choice, rendered as a
@@ -68,7 +69,7 @@ function KitchenCard({
     <Panel>
       <div data-kitchen={profile.id}>
         <h2 style={{ margin: '0 0 2px', fontSize: 17 }}>
-          {profile.emoji} {profile.name}
+          <PixelFromEmoji emoji={profile.emoji} size={20} /> {profile.name}
         </h2>
         <p style={{ margin: '0 0 12px', color: 'var(--cocoa)', fontSize: 13 }}>
           Card {index} · their bake will take about {bakeSeconds}s

@@ -8,6 +8,7 @@ import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { PixelFromEmoji } from '../components/pixel';
 
 const STAGE_STYLE: React.CSSProperties = {
   maxWidth: 900,
@@ -70,7 +71,7 @@ export function FranchiseComparison() {
               style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
             >
               <h3 style={{ margin: 0, fontSize: 16 }}>
-                {profile.emoji} {profile.name}
+                <PixelFromEmoji emoji={profile.emoji} size={20} /> {profile.name}
               </h3>
               <div style={{ maxWidth: 220 }}>
                 <TastingMap tray={run.tray!} />

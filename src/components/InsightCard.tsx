@@ -1,5 +1,6 @@
 import type { FailureInfo } from '../game/failures';
 import './InsightCard.css';
+import { PixelFromEmoji } from './pixel';
 
 /**
  * InsightCard — the failure-diagnostics card (STYLE.md §7 component
@@ -23,7 +24,7 @@ export function InsightCard({
   return (
     <section className="insight-card" aria-labelledby={titleTestId ?? undefined}>
       <div className="insight-card__emoji" aria-hidden="true">
-        {failure.emoji}
+        <PixelFromEmoji emoji={failure.emoji} size={44} />
       </div>
       <h1 className="insight-card__title" data-testid={titleTestId}>
         {failure.title}
