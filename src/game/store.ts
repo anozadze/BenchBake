@@ -944,8 +944,80 @@ export function coerceGameState(raw: unknown): GameState | null {
   const runCounts = asNumbers(r.runCounts);
   if (runs === null || runCounts === null) return null;
 
+  // Phase (M08): pre-M08 saves have no `phase` — they are Phase 1 campaigns.
+  const phase: GamePhase = r.phase === 'franchise' ? 'franchise' : 'campaign';
+
+  // Franchise state (M08): null throughout Phase 1; a saved Phase 2 state is
+  // validated at least as far as the franchise scenes read it — anything
+  // shallower would crash FranchiseShell, so reject the save instead.
+  let franchise: FranchiseState | null = null;
+  if (r.franchise !== null && r.franchise !== undefined) {
+    const f = asPlainObject(r.franchise);
+    const FRANCHISE_STAGES = ['handover', 'cardEditor', 'baking', 'comparison'];
+    const asCard = (value: unknown): InstructionCard | null => {
+      const c = asPlainObject(value);
+      if (typeof c.mixExact !== 'boolean' || typeof c.spreadExact !== 'boolean') return null;
+      if (c.ovenSettings === null) return { ovenSettings: null, mixExact: c.mixExact, spreadExact: c.spreadExact };
+      const s = asPlainObject(c.ovenSettings);
+      if (
+        typeof s.heat !== 'number' ||
+        typeof s.humidity !== 'number' ||
+        typeof s.fan !== 'number'
+      ) {
+        return null;
+      }
+      return { ovenSettings: s as unknown as OvenSettings, mixExact: c.mixExact, spreadExact: c.spreadExact };
+    };
+    const asRun = (value: unknown): FranchiseRun | null => {
+      const run = asPlainObject(value);
+      if (
+        !kitchenIds().includes(run.kitchen as KitchenId) ||
+        typeof run.secondsLeft !== 'number' ||
+        typeof run.durationSeconds !== 'number' ||
+        !Array.isArray(run.comments)
+      ) {
+        return null;
+      }
+      if (run.tray !== null && run.tray !== undefined && !Array.isArray(asPlainObject(run.tray).cells)) {
+        return null;
+      }
+      return run as unknown as FranchiseRun;
+    };
+    const cards: Partial<Record<KitchenId, InstructionCard>> = {};
+    const cardRaw = asPlainObject(f.cards);
+    for (const id of kitchenIds()) {
+      const card = asCard(cardRaw[id]);
+      if (card === null) return null;
+      cards[id] = card;
+    }
+    if (
+      !FRANCHISE_STAGES.includes(f.stage as string) ||
+      typeof f.iteration !== 'number' ||
+      !Number.isInteger(f.iteration) ||
+      f.iteration < 1 ||
+      f.iteration > MAX_CARD_ITERATIONS ||
+      typeof f.timeSpentSeconds !== 'number' ||
+      !Array.isArray(asPlainObject(f.playerTray).cells) ||
+      asPlainObject(f.playerBatter) === null ||
+      asPlainObject(f.playerSettings) === null ||
+      !Array.isArray(f.results)
+    ) {
+      return null;
+    }
+    const runsOut: FranchiseState['runs'] = {};
+    const runsRaw = asPlainObject(f.runs);
+    for (const [id, value] of Object.entries(runsRaw)) {
+      if (value === null || value === undefined) continue;
+      const run = asRun(value);
+      if (run === null) return null;
+      runsOut[id as KitchenId] = run;
+    }
+    franchise = { ...(f as unknown as FranchiseState), stage: f.stage as FranchiseState['stage'], iteration: f.iteration, timeSpentSeconds: f.timeSpentSeconds, cards: cards as FranchiseState['cards'], runs: runsOut, results: f.results as FranchiseState['results'] };
+  }
+
   return {
     saveCode,
+    phase,
     batter,
     ovenSettings,
     trays,
@@ -962,6 +1034,7 @@ export function coerceGameState(raw: unknown): GameState | null {
       outcome,
       history,
     },
+    franchise,
   };
 }
 

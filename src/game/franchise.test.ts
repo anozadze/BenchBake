@@ -35,6 +35,7 @@ import {
   staffComments,
 } from './franchise';
 import {
+  ROUND_UNIT_SECONDS,
   createInitialState,
   gameReducer,
   type GameAction,
@@ -314,7 +315,7 @@ describe('store: Phase 2 actions', () => {
       expect(r.tray).toBeNull();
       expect(r.secondsLeft).toBe(r.durationSeconds);
       expect(r.durationSeconds).toBe(
-        Math.round(kitchenBakeUnits(s1.franchise!.cards[id]) * 10),
+        Math.round(kitchenBakeUnits(s1.franchise!.cards[id]) * ROUND_UNIT_SECONDS),
       );
     }
     expect(s1.franchise!.timeSpentSeconds).toBe(
