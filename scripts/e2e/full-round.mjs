@@ -79,25 +79,50 @@ function dwell(seconds) {
 
 /* ----------------------------------------------------------------- server */
 
+/** Kill a spawn(...) child INCLUDING its tree (Windows spawns via cmd.exe). */
+function killTree(child) {
+  if (!child) return;
+  if (process.platform === 'win32' && child.pid) {
+    spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    child.kill('SIGTERM');
+  }
+}
+
 async function startServer() {
-  const child = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], {
+  // Find a free port first: a leftover server must not fail the run.
+  const net = await import('node:net');
+  const port = await new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.listen(0, '127.0.0.1', () => {
+      const p = srv.address().port;
+      srv.close(() => resolve(p));
+    });
+    srv.on('error', reject);
+  });
+  const child = spawn('npx', ['vite', '--port', String(port), '--strictPort'], {
     cwd: process.cwd(),
     shell: process.platform === 'win32',
     stdio: 'pipe',
   });
   const started = new Promise((resolve, reject) => {
+    // Vite's banner carries ANSI codes (even around the port number), so
+    // strip them before matching the URL the app serves under the
+    // vite.config base (/BenchBake/).
     child.stdout.on('data', (d) => {
-      if (String(d).includes('Local:')) resolve();
+      const plain = String(d).replace(/\x1b\[[0-9;]*m/g, '');
+      const m = plain.match(/http:\/\/localhost:(\d+)\//);
+      if (m) resolve(`http://localhost:${m[1]}/BenchBake/`);
     });
     child.on('exit', (code) => reject(new Error(`vite exited early (${code})`)));
   });
-  await Promise.race([
+  const url = await Promise.race([
     started,
     sleep(30000).then(() => {
       throw new Error('vite did not report ready within 30s');
     }),
   ]);
-  return child;
+  return { child, url };
 }
 
 /* ------------------------------------------------------------ page helpers */
@@ -164,16 +189,24 @@ async function gotoScene(page, scene) {
   await dwell(DWELL_MODEL.navigate);
 }
 
-/** Wait until every in-flight run has landed ("Serve to the jury" reappears). */
+/**
+ * Wait until every in-flight run has landed and the round end is up. Two
+ * possible endings: the shell's auto end-round (budget fully spent → the
+ * jury takes over by itself) or the Serve button becoming clickable.
+ * Returns 'auto' when the jury stage appeared by itself.
+ */
 async function waitForBakesToFinish(page, timeoutMs = 120000) {
   const start = Date.now();
   for (;;) {
-    const serving = await page.evaluate(() =>
-      [...document.querySelectorAll('button')].some(
+    const state = await page.evaluate(() => {
+      if (document.querySelector('[data-testid="jury-stage"]')) return 'auto';
+      if (document.querySelector('[data-testid="insight-screen"]')) return 'insight';
+      const serve = [...document.querySelectorAll('button')].find(
         (b) => b.textContent?.includes('Serve to the jury') && !b.disabled,
-      ),
-    );
-    if (serving) return;
+      );
+      return serve ? 'serve' : null;
+    });
+    if (state === 'serve' || state === 'auto') return state;
     if (Date.now() - start > timeoutMs) {
       throw new Error('waitForBakesToFinish timed out');
     }
@@ -181,10 +214,21 @@ async function waitForBakesToFinish(page, timeoutMs = 120000) {
   }
 }
 
+/** Serve to the jury unless the round already auto-ended. */
+async function serveToJury(page) {
+  const state = await waitForBakesToFinish(page);
+  if (state === 'serve') await clickButtonByText(page, 'Serve to the jury');
+}
+
 /* --------------------------------------------------------------- scenarios */
 
-const IDEAL = { chocolate: 40, flour: 35, binder: 25, evenness: 100 };
-const STARTING = { chocolate: 60, flour: 25, binder: 15, evenness: 60 };
+/** Bakery slider labels → target values for the ideal blend. */
+const IDEAL_SLIDERS = [
+  ['Chocolate', 40],
+  ['Flour', 35],
+  ['Butter & eggs', 25],
+  ['Spreading evenness', 100],
+];
 
 /**
  * One tuned round: batter to the ideal blend, quick Test run, tuned Service
@@ -194,7 +238,7 @@ const STARTING = { chocolate: 60, flour: 25, binder: 15, evenness: 60 };
 async function playTunedRound(page, roundIdx) {
   const t0 = Date.now();
   await gotoScene(page, 'Bakery');
-  for (const [label, value] of Object.entries(IDEAL)) {
+  for (const [label, value] of IDEAL_SLIDERS) {
     await setSlider(page, label, value);
   }
   await dwell(DWELL_MODEL.readEvent);
@@ -219,16 +263,16 @@ async function playTunedRound(page, roundIdx) {
   await setSlider(page, 'Fan', 100);
   await clickButtonByText(page, 'Bake the official tray');
 
-  await waitForBakesToFinish(page);
-  await clickButtonByText(page, 'Serve to the jury');
+  await serveToJury(page);
   await page.waitForSelector('[data-testid="jury-stage"]', { timeout: 30000 });
   await dwell(DWELL_MODEL.readJury);
   const score = await page.$eval('[data-testid="jury-score"]', (el) =>
     parseInt(el.textContent ?? '0', 10),
   );
-  if (roundIdx < 2) {
-    await clickButtonByText(page, 'Continue');
-  }
+  // The tasting's Continue button advances a qualifier OR reveals the
+  // final's campaign verdict.
+  await page.waitForSelector('[data-testid="jury-continue"]', { timeout: 30000 });
+  await clickButtonByText(page, 'Continue');
   return { roundIdx, juryScore: score, wallSeconds: (Date.now() - t0) / 1000 };
 }
 
@@ -249,8 +293,7 @@ async function runGambler(page) {
   const t0 = Date.now();
   await gotoScene(page, 'Competition Kitchen');
   await clickButtonByText(page, 'Bake the official tray');
-  await waitForBakesToFinish(page);
-  await clickButtonByText(page, 'Serve to the jury');
+  await serveToJury(page);
   await page.waitForSelector('[data-testid="insight-screen"]', { timeout: 30000 });
   const title = await page.$eval('[data-testid="insight-title"]', (el) =>
     (el.textContent ?? '').trim(),
@@ -266,7 +309,7 @@ async function runGambler(page) {
 async function runChampion(page) {
   const t0 = Date.now();
   await gotoScene(page, 'Bakery');
-  for (const [label, value] of Object.entries(IDEAL)) {
+  for (const [label, value] of IDEAL_SLIDERS) {
     await setSlider(page, label, value);
   }
   await gotoScene(page, 'Test Oven');
@@ -278,8 +321,7 @@ async function runChampion(page) {
   await setSlider(page, 'Humidity', 100);
   await setSlider(page, 'Fan', 0);
   await clickButtonByText(page, 'Bake the official tray');
-  await waitForBakesToFinish(page);
-  await clickButtonByText(page, 'Serve to the jury');
+  await serveToJury(page);
   await page.waitForSelector('[data-testid="insight-screen"]', { timeout: 30000 });
   const title = await page.$eval('[data-testid="insight-title"]', (el) =>
     (el.textContent ?? '').trim(),
@@ -325,8 +367,14 @@ async function main() {
   const summary = { scenario: SCENARIO, turbo: TURBO, dwell: DWELL, ok: false };
 
   try {
-    server = BASE_URL ? null : await startServer();
-    const url = BASE_URL ?? `http://localhost:${PORT}/?turbo=${TURBO}`;
+    let spawned = null;
+    if (BASE_URL) {
+      spawned = { child: null, url: BASE_URL };
+    } else {
+      spawned = await startServer();
+    }
+    server = spawned.child;
+    const url = `${spawned.url}?turbo=${TURBO}`;
 
     browser = await puppeteer.launch({
       headless: true,
@@ -352,7 +400,7 @@ async function main() {
     summary.consoleErrors = errors;
     if (errors.length > 0) summary.ok = false;
     if (browser) await browser.close();
-    if (server) server.kill();
+    if (server) killTree(server);
   }
 
   console.log(JSON.stringify(summary, null, 2));
