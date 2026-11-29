@@ -312,3 +312,94 @@ describe('certification: store wiring (M09)', () => {
     expect(back!.certified).toBe(false);
   });
 });
+
+describe('certification: corrupt-save hardening (reviewer M09 finding 1)', () => {
+  const ROBUST: BatterParams = { ...IDEAL_RECIPE, evenness: 100 };
+  const ROBUST_TRAY = winningTray(ROBUST);
+
+  function run(base: GameState, ...actions: GameAction[]): GameState {
+    return actions.reduce(gameReducer, base);
+  }
+
+  function compensate(kitchen: KitchenId, settings: OvenSettings): GameAction[] {
+    return [
+      { type: 'setCardOvenPinned', kitchen, pinned: true },
+      { type: 'setCardOvenSetting', kitchen, key: 'heat', value: settings.heat },
+      { type: 'setCardOvenSetting', kitchen, key: 'humidity', value: settings.humidity },
+      { type: 'setCardOvenSetting', kitchen, key: 'fan', value: settings.fan },
+      { type: 'setCardMixExact', kitchen, exact: true },
+      { type: 'setCardSpreadExact', kitchen, exact: true },
+    ];
+  }
+
+  function bakeUntilComparison(state: GameState): GameState {
+    let s = run(state, { type: 'sendCards' });
+    for (let i = 0; i < 40 && s.franchise?.stage === 'baking'; i++) {
+      s = run(s, { type: 'tick' });
+    }
+    return s;
+  }
+
+  /** A certified state standing on its scored comparison. */
+  function certifiedComparison(): GameState {
+    let s = run(
+      {
+        ...createInitialState(),
+        batter: { ...ROBUST },
+        ovenSettings: { service: { ...TUNED }, competition: { ...TUNED } },
+        campaign: {
+          roundIndex: 2,
+          stage: 'campaignEnd',
+          outcome: { kind: 'won' },
+          history: [
+            { roundIndex: 2, roundLabel: 'The Final', tray: ROBUST_TRAY, verdict: juryVerdict(ROBUST_TRAY) },
+          ],
+        },
+      },
+      { type: 'enterFranchise' },
+      { type: 'openCardEditor' },
+    );
+    s = bakeUntilComparison(s);
+    s = run(s, { type: 'refineCards' });
+    for (const profile of KITCHENS) {
+      s = run(s, ...compensate(profile.id, COMPENSATED[profile.id]));
+    }
+    return bakeUntilComparison(s);
+  }
+
+  it('a results entry missing its runs/trays is rejected, not hydrated to a crash', () => {
+    const s = certifiedComparison();
+    const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    const franchise = raw.franchise as Record<string, unknown>;
+    (franchise.results as unknown[]) = [{}];
+    expect(coerceGameState(raw)).toBeNull();
+  });
+
+  it('a comparison stage with NO filed results is rejected (blank unstuck screen)', () => {
+    const s = certifiedComparison();
+    const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    const franchise = raw.franchise as Record<string, unknown>;
+    franchise.results = [];
+    expect(coerceGameState(raw)).toBeNull();
+  });
+
+  it('garbage scores on a filed result are rejected', () => {
+    const s = certifiedComparison();
+    const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    const franchise = raw.franchise as Record<string, unknown>;
+    ((franchise.results as Record<string, unknown>[])[1] as Record<string, unknown>).reproducibility = 'high';
+    expect(coerceGameState(raw)).toBeNull();
+  });
+
+  it('a hand-edited grand final WITHOUT the stamp falls back to the comparison (no conjured stamp)', () => {
+    const s = certifiedComparison();
+    const raw = JSON.parse(JSON.stringify(s)) as Record<string, unknown>;
+    raw.certified = false;
+    const franchise = raw.franchise as Record<string, unknown>;
+    franchise.stage = 'grandFinal';
+    const back = coerceGameState(raw);
+    expect(back).not.toBeNull();
+    expect(back!.certified).toBe(false);
+    expect(back!.franchise?.stage).toBe('comparison');
+  });
+});

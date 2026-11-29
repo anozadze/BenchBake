@@ -35,11 +35,14 @@ function ScoreNumber({
   hint,
   value,
   threshold,
+  certified,
 }: {
   label: string;
   hint: string;
   value: number;
   threshold: number;
+  /** Once the stamp is earned it STICKS — a later, weaker round must not read "needs 70" beside it. */
+  certified: boolean;
 }) {
   const passes = value >= threshold;
   return (
@@ -62,10 +65,10 @@ function ScoreNumber({
             fontWeight: 700,
             /* §9 numeric audit: --good as small text is ≈2.5:1 on cream —
                pass state is carried by the WORD, not the color. */
-            color: passes ? 'var(--choc)' : 'var(--cocoa)',
+            color: passes || certified ? 'var(--choc)' : 'var(--cocoa)',
           }}
         >
-          {passes ? 'over the line ✓' : `needs ${threshold}`}
+          {passes ? 'over the line ✓' : certified ? 'stamp earned earlier ✓' : `needs ${threshold}`}
         </span>
       </div>
       <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--choc)' }}>{label}</div>
@@ -149,12 +152,14 @@ export function FranchiseComparison() {
             hint="How closely the four kitchens' maps match each other, piece by piece."
             value={repro}
             threshold={CERTIFICATION_THRESHOLDS.reproducibility}
+            certified={certified}
           />
           <ScoreNumber
             label="Fidelity"
             hint="How closely their average tray matches yours, piece by piece."
             value={fidelity}
             threshold={CERTIFICATION_THRESHOLDS.fidelity}
+            certified={certified}
           />
         </div>
         <div style={{ marginTop: 12, maxWidth: 360 }}>

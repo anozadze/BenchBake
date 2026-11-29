@@ -1046,7 +1046,65 @@ export function coerceGameState(raw: unknown): GameState | null {
       if (run === null) return null;
       runsOut[id as KitchenId] = run;
     }
-    franchise = { ...(f as unknown as FranchiseState), stage: f.stage as FranchiseState['stage'], iteration: f.iteration, timeSpentSeconds: f.timeSpentSeconds, cards: cards as FranchiseState['cards'], runs: runsOut, results: f.results as FranchiseState['results'] };
+    // Scored iteration history (M09): every filed result must be complete —
+    // all four cards, all four LANDED runs, a wall time — or the comparison
+    // and grand-final scenes would crash or hang on a corrupt save.
+    const asIteration = (value: unknown): FranchiseIteration | null => {
+      const it = asPlainObject(value);
+      if (
+        typeof it.index !== 'number' ||
+        !Number.isInteger(it.index) ||
+        it.index < 1 ||
+        it.index > MAX_CARD_ITERATIONS ||
+        typeof it.wallSeconds !== 'number' ||
+        !Number.isFinite(it.wallSeconds) ||
+        it.wallSeconds < 0
+      ) {
+        return null;
+      }
+      const itCards: Partial<Record<KitchenId, InstructionCard>> = {};
+      const itCardsRaw = asPlainObject(it.cards);
+      for (const id of kitchenIds()) {
+        const card = asCard(itCardsRaw[id]);
+        if (card === null) return null;
+        itCards[id] = card;
+      }
+      const itRuns: Partial<Record<KitchenId, FranchiseRun>> = {};
+      const itRunsRaw = asPlainObject(it.runs);
+      for (const id of kitchenIds()) {
+        const run = asRun(itRunsRaw[id]);
+        if (run === null || !run.tray) return null; // a filed iteration's trays have landed
+        itRuns[id] = run;
+      }
+      // The scores are optional (M08 saves predate scoring) but never garbage.
+      const scoreOk = (v: unknown) => v === undefined || (typeof v === 'number' && Number.isFinite(v));
+      if (!scoreOk(it.reproducibility) || !scoreOk(it.fidelity)) return null;
+      return {
+        index: it.index,
+        cards: itCards as FranchiseIteration['cards'],
+        runs: itRuns as FranchiseIteration['runs'],
+        wallSeconds: it.wallSeconds,
+        ...(it.reproducibility !== undefined && { reproducibility: it.reproducibility as number }),
+        ...(it.fidelity !== undefined && { fidelity: it.fidelity as number }),
+      };
+    };
+    const results: FranchiseIteration[] = [];
+    for (const entry of f.results) {
+      const filed = asIteration(entry);
+      if (filed === null) return null;
+      results.push(filed);
+    }
+    // A comparison/grand-final stage with NO filed result is a blank, stuck
+    // screen; and the grand final without the stamp is unreachable state —
+    // both corrupt (hand-edit only), so fall back honestly.
+    const rawStage = f.stage as string;
+    if ((rawStage === 'comparison' || rawStage === 'grandFinal') && results.length === 0) {
+      return null;
+    }
+    const franchiseStage = (
+      rawStage === 'grandFinal' && !certified ? 'comparison' : rawStage
+    ) as FranchiseState['stage'];
+    franchise = { ...(f as unknown as FranchiseState), stage: franchiseStage, iteration: f.iteration, timeSpentSeconds: f.timeSpentSeconds, cards: cards as FranchiseState['cards'], runs: runsOut, results };
   }
 
   return {
