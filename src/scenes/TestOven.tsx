@@ -1,10 +1,132 @@
-import { ScenePlaceholder } from '../components/ScenePlaceholder';
+import { useGame, testRunInsights } from '../game/store';
+import { OvenWindow } from '../components/OvenWindow';
+import { Panel } from '../components/Panel';
+import { ChunkyButton } from '../components/ChunkyButton';
+import { CommentCard } from '../components/CommentCard';
 
-export function TestOven() {
+function mmss(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * TestOven — the quick idealized run (M03). Bakes ONE ramekin piece (the
+ * tray's center cell — that is correct, the Test Oven has a single slot).
+ * The countdown ticks from App's GameShell (dispatch('tick') every second
+ * while clock.running), so the clock runs on every scene.
+ */
+export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }) {
+  const { state, dispatch } = useGame();
+  const { clock, lastTray, batter } = state;
+  const running = clock.running;
+  const done = !running && lastTray !== null;
+
+  // The one baked piece (Test Oven bakes only the center cell (2,2)).
+  const piece = lastTray?.cells.find((c) => c.score !== null) ?? null;
+
   return (
-    <ScenePlaceholder
-      title="Test Oven"
-      note="The idealized single-cell test bake — built in M03/M04. Cheapest oven: Test : Service : Competition ≈ 1 : 3 : 7."
-    />
+    <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Test Oven</h1>
+      <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
+        The little precision oven bakes one ramekin piece and tells you everything.
+      </p>
+
+      <Panel title="Your mix right now">
+        <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 14 }}>
+          🍫 {Math.round(batter.chocolate)} chocolate · 🌾 {Math.round(batter.flour)} flour ·
+          🥚 {Math.round(batter.binder)} butter &amp; eggs · 🥄 evenness {Math.round(batter.evenness)}
+        </p>
+      </Panel>
+
+      <div style={{ height: 16 }} />
+
+      <OvenWindow>
+        {running ? (
+          <>
+            <span style={{ fontSize: 40 }}>🔥</span>
+            <span
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: 34,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {mmss(clock.secondsLeft)}
+            </span>
+            <span style={{ fontSize: 14 }}>Baking your piece…</span>
+          </>
+        ) : done && piece ? (
+          <>
+            <span style={{ fontSize: 40 }}>🧁</span>
+            <span
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontWeight: 800,
+                fontSize: 34,
+              }}
+            >
+              {Math.round(piece.score!)}
+            </span>
+            <span style={{ fontSize: 14 }}>Fresh from the little oven</span>
+          </>
+        ) : (
+          <>
+            <span style={{ fontSize: 40 }}>🧁</span>
+            <span style={{ fontSize: 14 }}>
+              The little oven is warm and ready.
+            </span>
+          </>
+        )}
+      </OvenWindow>
+
+      <div style={{ height: 16 }} />
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        <ChunkyButton
+          onClick={() => dispatch({ type: 'startRun' })}
+          disabled={running}
+        >
+          Bake!
+        </ChunkyButton>
+        <ChunkyButton ghost onClick={() => onNavigate('Bakery')}>
+          Tune the batter again
+        </ChunkyButton>
+      </div>
+
+      {done && lastTray && piece && (
+        <>
+          <div style={{ height: 20 }} />
+          <Panel title="Why it turned out this way">
+            {piece.comment && (
+              <div style={{ marginBottom: 10 }}>
+                <CommentCard title={`Score ${Math.round(piece.score!)}`}>
+                  {piece.comment}
+                </CommentCard>
+              </div>
+            )}
+            <ul
+              style={{
+                margin: 0,
+                paddingLeft: 18,
+                display: 'grid',
+                gap: 6,
+                color: 'var(--cocoa)',
+                fontSize: 14,
+              }}
+            >
+              {testRunInsights(batter, lastTray).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </Panel>
+          <div style={{ height: 16 }} />
+          <ChunkyButton onClick={() => onNavigate('Tasting Map')}>
+            See the tasting map →
+          </ChunkyButton>
+        </>
+      )}
+    </div>
   );
 }

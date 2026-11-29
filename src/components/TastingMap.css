@@ -1,0 +1,47 @@
+/* TastingMap — shared map styles (STYLE.md §5/§6). One stagger wave per
+   render: cells pop in diagonally (delay by row+col), total ≤ 400ms. */
+
+.tasting-map__cell.pop-in {
+  animation: tasting-map-pop 180ms ease both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes tasting-map-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Hover/tap affordance only on comment-revealed cells. */
+.tasting-map__hit {
+  cursor: pointer;
+  transition: opacity 150ms ease;
+}
+.tasting-map__cell:hover .tasting-map__hit,
+.tasting-map__cell:focus-visible .tasting-map__hit {
+  opacity: 0.88;
+}
+
+.tasting-map__cell:focus {
+  outline: none; /* focus shown via the 3px --choc selected outline */
+}
+
+.tasting-map__score {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 18px;
+  fill: #fff; /* white per STYLE.md §5 — the only white in the UI */
+  pointer-events: none;
+}
+
+.tasting-map__hint {
+  margin: 10px 2px 0;
+  font-size: 13px;
+  color: var(--cocoa); /* §9: hint is body copy — --tan is 2.9:1 on cream */
+}

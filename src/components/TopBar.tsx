@@ -1,8 +1,15 @@
 import { TimerPill } from './TimerPill';
 
 /** Top bar on every scene: wordmark left, round context center-left,
- *  timer pill right (STYLE.md §2). */
-export function TopBar({ context }: { context: string }) {
+ *  kitchen timer pill right (STYLE.md §2). `timerLabel` is the LIVE clock
+ *  readout ("00:07" while a run counts down, "--:--" when idle). */
+export function TopBar({
+  context,
+  timerLabel = '--:--',
+}: {
+  context: string;
+  timerLabel?: string;
+}) {
   return (
     <header
       style={{
@@ -34,7 +41,7 @@ export function TopBar({ context }: { context: string }) {
       >
         {context}
       </span>
-      <TimerPill label="05:00" />
+      <TimerPill label={timerLabel} />
     </header>
   );
 }
