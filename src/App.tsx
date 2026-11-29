@@ -212,6 +212,34 @@ function FranchiseShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
  * queue in scoreService; a persisted marker (saveFile) keeps a reload at
  * the campaign-end screen from posting a second copy.
  */
+/**
+ * Always-mounted save sync (M06 + M14 routing fix): the local autosave and the
+ * debounced cloud queue must run in EVERY phase — GameShell unmounts during
+ * Phase 2 (FranchiseShell replaces it), which silently stopped all saving
+ * mid-franchise. Same pattern as ScorePoster: mount once under the Provider.
+ * The PRIMARY save path: local autosave on EVERY state change, synchronous
+ * inside the effect. The secondary path is the debounced cloud queue, which
+ * keeps only the newest payload and retries with backoff (cloudSync.ts).
+ * Both are fire-and-forget — they never block gameplay or navigation.
+ */
+function SaveSync() {
+  const { state, dispatch } = useGame();
+  useEffect(() => {
+    if (state.saveCode) return;
+    try {
+      dispatch({ type: 'assignSaveCode', code: generateCode() });
+    } catch {
+      // No Web Crypto: continue-code/cloud save disabled by design (never
+      // downgraded to guessable codes); local autosave still works.
+    }
+  }, [state.saveCode, dispatch]);
+  useEffect(() => {
+    writeLocalSave(state);
+    requestCloudSave(state.saveCode, state);
+  }, [state]);
+  return null;
+}
+
 function ScorePoster() {
   const { state } = useGame();
   const heldScore = useRef<ScoreEntry | null>(null);
@@ -280,29 +308,9 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   // Save/resume (M06): a campaign without a continue code gets one as soon as
   // it exists (also covers restartCampaign, which resets to saveCode null).
   // Web Crypto unavailable → the code stays null and the game runs from the
-  // local autosave only (cloud save is a no-op without a code).
-  useEffect(() => {
-    if (state.saveCode) return;
-    try {
-      dispatch({ type: 'assignSaveCode', code: generateCode() });
-    } catch {
-      // No Web Crypto: continue-code/cloud save disabled by design (never
-      // downgraded to guessable codes); local autosave still works.
-    }
-  }, [state.saveCode, dispatch]);
-
-  // The PRIMARY save path: local autosave on EVERY state change, synchronous
-  // inside the effect. The secondary path is the debounced cloud queue, which
-  // keeps only the newest payload and retries with backoff (cloudSync.ts).
-  // Both are fire-and-forget — they never block gameplay or navigation.
-  useEffect(() => {
-    writeLocalSave(state);
-    requestCloudSave(state.saveCode, state);
-  }, [state]);
-
+  // local autosave only (cloud save is a no-op without a code). Lives in the
+  // always-mounted SaveSync (below) — GameShell unmounts during Phase 2.
   // Run countdowns tick globally: an oven keeps baking wherever the player
-  // navigates (all ovens usable in parallel within the round). One tick per
-  // second while any run is in flight; cleaned up on stop/unmount.
   const baking = Object.keys(state.runs).length > 0;
   useEffect(() => {
     if (!baking) return;
@@ -765,6 +773,7 @@ export function App() {
 
   return (
     <GameContext.Provider value={{ state, dispatch }}>
+      <SaveSync />
       <ScorePoster />
       {state.phase === 'franchise' ? (
         <FranchiseShell

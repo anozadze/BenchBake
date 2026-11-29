@@ -221,7 +221,15 @@ async function setSlider(page, label, value) {
   await dwell(DWELL_MODEL.tuneSlider);
 }
 
+/** Scenes grouped under the Ovens tab (owner feedback fold-in): reaching them
+ *  needs the parent tab click first, then the sub-tab. */
+const OVEN_SCENES = ['Test Oven', 'Service Oven', 'Competition Kitchen'];
+
 async function gotoScene(page, scene) {
+  if (OVEN_SCENES.includes(scene)) {
+    await clickButtonByText(page, 'Ovens');
+    await dwell(DWELL_MODEL.navigate);
+  }
   await clickButtonByText(page, scene);
   await dwell(DWELL_MODEL.navigate);
 }
@@ -345,9 +353,17 @@ async function playTunedRound(page, roundIdx, sliders = IDEAL_SLIDERS) {
   await serveToJury(page);
   await page.waitForSelector('[data-testid="jury-stage"]', { timeout: 30000 });
   await dwell(DWELL_MODEL.readJury);
-  const score = await page.$eval('[data-testid="jury-score"]', (el) =>
-    parseInt(el.textContent ?? '0', 10),
-  );
+  // The jury score counts up over ~1s (M14 juice): read only when it has
+  // stopped changing, so we never catch an intermediate frame.
+  let score = 0;
+  for (let i = 0; i < 30; i++) {
+    const current = await page.$eval('[data-testid="jury-score"]', (el) =>
+      parseInt(el.textContent ?? '0', 10),
+    );
+    if (current === score && current > 0) break;
+    score = current;
+    await new Promise((r) => setTimeout(r, 200));
+  }
   // The tasting's Continue button advances a qualifier OR reveals the
   // final's campaign verdict.
   await page.waitForSelector('[data-testid="jury-continue"]', { timeout: 30000 });
