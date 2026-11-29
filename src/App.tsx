@@ -30,6 +30,7 @@ import { FranchiseHandover } from './scenes/FranchiseHandover';
 import { FranchiseCardEditor } from './scenes/FranchiseCardEditor';
 import { FranchiseBaking } from './scenes/FranchiseBaking';
 import { FranchiseComparison } from './scenes/FranchiseComparison';
+import { GrandFinal } from './scenes/GrandFinal';
 import { MAX_CARD_ITERATIONS } from './game/franchise';
 
 /** Scenes receive navigation only; game data comes from useGame(). */
@@ -92,7 +93,9 @@ function FranchiseShell() {
         ? FranchiseCardEditor
         : franchise.stage === 'baking'
           ? FranchiseBaking
-          : FranchiseComparison;
+          : franchise.stage === 'grandFinal'
+            ? GrandFinal
+            : FranchiseComparison;
 
   return (
     <>
