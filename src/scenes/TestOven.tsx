@@ -4,6 +4,8 @@ import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustra
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { CommentCard } from '../components/CommentCard';
+import { PixelIcon } from '../components/pixel';
+import { useCountUp } from '../components/useCountUp';
 
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -26,6 +28,9 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
   // The one baked piece (Test Oven bakes only the center cell (2,2)).
   const piece = tray?.cells.find((c) => c.score !== null) ?? null;
+  // Pixel juice: the big score counts up in discrete steps (reduced-motion
+  // snaps straight to the value).
+  const shownScore = useCountUp(piece ? Math.round(piece.score!) : 0);
 
   const roundOver = isRoundOver(state);
   const canRun = canStartRun(state, 'test');
@@ -42,7 +47,9 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🥮 Test Oven</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>
+        <PixelIcon name="ovensmall" size={20} /> Test Oven
+      </h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
         The little precision oven bakes one ramekin piece and tells you
         everything. It costs only {OVEN_RUN_SECONDS.test}s — use it to learn
@@ -51,8 +58,10 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
       <Panel title="Your mix right now">
         <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 14 }}>
-          🍫 {Math.round(batter.chocolate)} chocolate · 🌾 {Math.round(batter.flour)} flour ·
-          🥚 {Math.round(batter.binder)} butter &amp; eggs · 🥄 evenness {Math.round(batter.evenness)}
+          <PixelIcon name="chocolate" size={14} /> {Math.round(batter.chocolate)} chocolate ·{' '}
+          <PixelIcon name="wheat" size={14} /> {Math.round(batter.flour)} flour ·{' '}
+          <PixelIcon name="egg" size={14} /> {Math.round(batter.binder)} butter &amp; eggs ·{' '}
+          <PixelIcon name="spoon" size={14} /> evenness {Math.round(batter.evenness)}
         </p>
       </Panel>
 
@@ -86,7 +95,7 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
                 fontSize: 34,
               }}
             >
-              {Math.round(piece.score!)}
+              {shownScore}
             </span>
             <span style={{ fontSize: 14 }}>Fresh from the little oven</span>
           </>

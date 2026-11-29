@@ -1,73 +1,123 @@
-import type { ReactNode } from 'react';
+import { ChefFigure } from './BakerAvatar';
 
 /**
- * BakeryIllustration — cozy inline-SVG counter scene for the Bakery
- * (STYLE.md §8: warm line style, brown ink, palette tokens only). A mixing
- * bowl of batter with a gently stirring spoon, rising steam, a chocolate bar
- * and a flour sack — and the baker avatar (owner: "include the avatar in all
- * animations"). Pure presentation — no game logic.
+ * BakeryIllustration — the pixel-art bakery counter (owner Minecraft-style
+ * direction 2026-11-29; STYLE.md §8 palette tokens + the documented pixel
+ * tokens). Amber tiled wall, a shelf with a potted plant and a jar, a mixing
+ * bowl of batter with a gently stirring spoon (bb-stir), rising steam
+ * (bb-steam), a chocolate bar and a flour sack — and the baker avatar as the
+ * scene's hero figure (owner: "include the avatar in all animations").
+ * Drawn on a 5px pixel grid (U), every rect on-grid, crispEdges, 2–3 tone
+ * shading. Pure presentation.
  */
-export function BakeryIllustration() {
+
+const U = 5; // px per grid unit
+const W = 44; // grid width (44 × 5 = 220)
+const COUNTER = 18; // counter top row
+
+/** One snapped pixel rect (grid units → px). */
+function P({
+  x,
+  y,
+  w = 1,
+  h = 1,
+  f,
+  o,
+  className,
+}: {
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  f: string;
+  o?: number;
+  className?: string;
+}) {
   return (
-    <svg
-      width="100%"
-      viewBox="0 0 220 130"
-      role="img"
-      aria-label="Your baker stirring brownie batter at the bakery counter"
-      style={{ display: 'block', maxWidth: 320, margin: '0 auto' }}
-    >
-      {/* counter top + legs */}
-      <rect x="0" y="98" width="220" height="10" rx="5" fill="var(--panel-soft)" stroke="var(--cocoa)" strokeWidth="3" />
-      <rect x="20" y="108" width="8" height="16" rx="3" fill="var(--cocoa)" />
-      <rect x="192" y="108" width="8" height="16" rx="3" fill="var(--cocoa)" />
-
-      {/* chocolate bar */}
-      <g>
-        <rect x="14" y="76" width="36" height="22" rx="3" fill="var(--cocoa)" stroke="var(--choc)" strokeWidth="3" />
-        <line x1="26" y1="76" x2="26" y2="98" stroke="var(--choc)" strokeWidth="2" />
-        <line x1="38" y1="76" x2="38" y2="98" stroke="var(--choc)" strokeWidth="2" />
-      </g>
-
-      {/* flour sack */}
-      <path d="M52 98 q-9 -24 12 -29 q21 5 12 29 z" fill="var(--panel)" stroke="var(--cocoa)" strokeWidth="3" />
-      <rect x="58" y="78" width="11" height="5" rx="2" fill="var(--panel-soft)" stroke="var(--cocoa)" strokeWidth="2" />
-
-      {/* bowl (lower half-ellipse) */}
-      <path d="M80 62 A40 28 0 0 0 160 62 Z" fill="var(--panel)" stroke="var(--choc)" strokeWidth="4" />
-      {/* batter surface */}
-      <ellipse cx="120" cy="62" rx="40" ry="8" fill="var(--cocoa)" />
-
-      {/* spoon — gently stirring */}
-      <g className="bb-stir" style={{ transformOrigin: '120px 8px' }}>
-        <rect x="117" y="4" width="6" height="52" rx="3" fill="var(--accent-dark)" />
-        <ellipse cx="120" cy="60" rx="10" ry="7" fill="var(--accent-dark)" stroke="var(--choc)" strokeWidth="2" />
-      </g>
-
-      {/* steam wisps */}
-      <g stroke="var(--cocoa)" strokeWidth="3" fill="none" strokeLinecap="round">
-        <path d="M102 48 c4 -4 -4 -8 0 -12" className="bb-steam" />
-        <path d="M138 48 c4 -4 -4 -8 0 -12" className="bb-steam bb-steam-2" />
-      </g>
-
-      {/* the baker, to the right, arm resting toward the bowl */}
-      <g transform="translate(152, 16)">{bakerFigure(false)}</g>
-    </svg>
+    <rect x={x * U} y={y * U} width={w * U} height={h * U} fill={f} opacity={o} className={className} />
   );
 }
 
-/** Shared baker figure (facing left); `reaching` lifts the arm. */
-function bakerFigure(reaching: boolean): ReactNode {
+export function BakeryIllustration() {
+  const tiles: React.JSX.Element[] = [];
+  for (let ty = 0; ty < Math.ceil(COUNTER / 4); ty++) {
+    for (let tx = 0; tx < Math.ceil(W / 4); tx++) {
+      tiles.push(<P key={`${tx},${ty}`} x={tx * 4} y={ty * 4} w={3} h={3} f="var(--px-amber)" o={0.5} />);
+    }
+  }
+
   return (
-    <g>
-      <rect x="26" y="60" width="8" height="26" rx="3" fill="var(--choc)" />
-      <rect x="42" y="60" width="8" height="26" rx="3" fill="var(--choc)" />
-      <rect x="20" y="30" width="36" height="32" rx="10" fill="var(--accent)" stroke="var(--choc)" strokeWidth="3" />
-      <circle cx="38" cy="18" r="13" fill="var(--panel-soft)" stroke="var(--choc)" strokeWidth="3" />
-      <rect x="25" y="0" width="26" height="10" rx="4" fill="var(--panel)" stroke="var(--cocoa)" strokeWidth="2.5" />
-      <circle cx="38" cy="-2" r="7" fill="var(--panel)" stroke="var(--cocoa)" strokeWidth="2.5" />
-      <g className={reaching ? 'bb-arm bb-arm--reach' : 'bb-arm'} style={{ transformOrigin: '22px 36px' }}>
-        <rect x="0" y="32" width="24" height="9" rx="4.5" fill="var(--accent-dark)" stroke="var(--choc)" strokeWidth="2" />
+    <svg
+      width="100%"
+      viewBox={`0 0 ${W * U} ${26 * U}`}
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label="Your pixel baker stirring brownie batter at the bakery counter"
+      style={{ display: 'block', maxWidth: 340, margin: '0 auto' }}
+    >
+      {/* tiled amber wall */}
+      <rect x={0} y={0} width={W * U} height={COUNTER * U} fill="var(--px-amber-deep)" opacity={0.3} />
+      {tiles}
+
+      {/* shelf with a potted plant and a jar */}
+      <P x={2} y={4} w={12} h={1} f="var(--px-shadow)" />
+      <P x={3} y={5} f="var(--px-shadow)" />
+      <P x={12} y={5} f="var(--px-shadow)" />
+      {/* potted plant (top-left light: highlight leaf left) */}
+      <P x={4} y={1} w={3} h={2} f="var(--good)" />
+      <P x={3} y={2} w={2} h={1} f="var(--good)" />
+      <P x={6} y={2} w={2} h={1} f="var(--good)" />
+      <P x={4} y={0} f="var(--good)" />
+      <P x={3} y={3} w={3} h={1} f="var(--accent-dark)" />
+      <P x={3} y={4} w={3} h={1} f="var(--accent)" />
+      {/* jar of flour */}
+      <P x={9} y={2} w={3} h={1} f="var(--tan)" />
+      <P x={9} y={3} w={3} h={2} f="var(--panel-soft)" />
+
+      {/* counter: wood top + shaded front + legs */}
+      <P x={0} y={COUNTER} w={W} f="var(--px-amber)" />
+      <P x={0} y={COUNTER + 1} w={W} h={3} f="var(--px-amber-deep)" />
+      <P x={2} y={COUNTER + 4} w={2} h={3} f="var(--px-shadow)" />
+      <P x={W - 4} y={COUNTER + 4} w={2} h={3} f="var(--px-shadow)" />
+
+      {/* chocolate bar (k outline, k seams) */}
+      <P x={0} y={COUNTER - 3} w={6} h={3} f="var(--px-outline)" />
+      <P x={1} y={COUNTER - 2} w={4} h={1} f="var(--cocoa)" />
+      <P x={3} y={COUNTER - 2} f="var(--px-outline)" />
+
+      {/* flour sack (pinched top, highlight left) */}
+      <P x={6} y={COUNTER - 7} w={6} h={7} f="var(--px-outline)" />
+      <P x={7} y={COUNTER - 6} w={4} h={5} f="var(--panel)" />
+      <P x={7} y={COUNTER - 6} h={4} f="var(--px-cream)" o={0.7} />
+      <P x={9} y={COUNTER - 4} w={2} h={2} f="var(--panel-soft)" />
+
+      {/* mixing bowl (sits on the counter) */}
+      <P x={13} y={COUNTER - 6} w={12} f="var(--px-outline)" />
+      <P x={12} y={COUNTER - 5} w={14} h={5} f="var(--px-outline)" />
+      <P x={13} y={COUNTER - 5} w={12} h={4} f="var(--panel)" />
+      {/* batter surface + bowl inner shadow */}
+      <P x={14} y={COUNTER - 5} w={10} f="var(--cocoa)" />
+      <P x={13} y={COUNTER - 2} w={12} f="var(--tan)" o={0.5} />
+      <P x={13} y={COUNTER - 5} w={2} f="var(--px-cream)" o={0.6} />
+
+      {/* steam wisps (pixel puffs) */}
+      <P x={15} y={COUNTER - 10} w={2} h={2} f="var(--px-cream-soft)" o={0.9} className="bb-steam" />
+      <P x={21} y={COUNTER - 11} w={2} h={2} f="var(--px-cream-soft)" o={0.9} className="bb-steam bb-steam-2" />
+
+      {/* spoon — gently stirring (pivot at the handle top) */}
+      <g className="bb-stir" style={{ transformOrigin: `${18.5 * U}px ${3 * U}px` }}>
+        <P x={18} y={3} w={1} h={9} f="var(--accent-dark)" />
+        <P x={17} y={COUNTER - 6} w={3} h={2} f="var(--accent-dark)" />
+        <P x={17} y={COUNTER - 6} w={3} f="var(--px-outline)" o={0.35} />
       </g>
-    </g>
+
+      {/* the baker, right of the bowl, arm toward the batter. Sprite units
+          scaled ×3.75 so the chef aligns with the scene's pixel grid, feet
+          on the counter top — the chef is the hero figure (inspiration
+          image). */}
+      <g transform={`translate(145, 0) scale(3.75)`}>
+        <ChefFigure arm="rest" />
+      </g>
+    </svg>
   );
 }

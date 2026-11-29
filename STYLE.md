@@ -111,3 +111,56 @@ Added M09 (same token language, no new colors/fonts): `OverlapMap` — the five 
 - Accent-colored **text** on light backgrounds must use `--accent-dark` (`#b9612a`, ≈3.6:1 on cream); raw `--accent` (`#e8833a`) is only 2.25:1 on cream and is reserved for fills, shadows and non-text decoration (found by M01 playtest review, 2026-11-29). Known open item: primary button label (`--panel` on `--accent` ≈ 2.6:1) — decide a sanctioned treatment before the M12 polish gate.
 - All interactive elements keyboard-reachable; map cells focusable.
 - Never encode game meaning in color alone — the map keeps score numbers visible for this reason.
+
+---
+
+## 10. Pixel-art direction — "Blocky Bakery" (owner Minecraft-style pass, 2026-11-29)
+
+**Owner decision (interview, one round):** the app's graphics were too simple. New direction:
+Minecraft-like pixel art per `docs/style-inspiration-minecraft.png` (warm chunky pixel kitchen,
+blocky baker with hat + apron, tiled warm background, limited palette, soft 2–3 tone shading).
+Binding rules live in `.vibe/skills/benchbake-pixelart/SKILL.md`; this section amends (does not
+replace) §§1–9.
+
+**Scope (owner-confirmed):**
+- **Illustrations + icons only** — `BakerAvatar`, `BakeryIllustration`, `OvenIllustration`,
+  `OvenWindow` (chrome of the window), `QuantityIcons`, and every UI-owned icon (scene tabs,
+  titles, hint bar, dial icons, list bullets). The UI chrome (ChunkyButton, Panel, SceneTabs,
+  TimerPill, TopBar, sliders) keeps its §2 look — rounded, warm, unchanged.
+- **§5 tasting map is NOT pixelated** — the continuous heat-map is the shared data language
+  (owner decision §5 stands; pixel-identical everywhere).
+- **Hand-drawn inline SVG kept in-repo** (owner-confirmed over sprite sheets): string-grid
+  sprites rendered by `src/components/pixel.tsx` (run-length merged rects,
+  `shape-rendering="crispEdges"`). No raster assets, no pipeline.
+
+**Palette:** the locked §3 palette stays for ALL text/UI. The illustration layer additionally
+uses the pixel-art tokens extracted programmatically from the inspiration image (defined in
+`src/styles/tokens.css`, used only by `pixel.tsx` + the scene illustrations — never for text,
+so the §9 floors are untouched):
+
+```css
+--px-outline: #202020;     /* sprite outlines (near-black, reference #101010/#202020) */
+--px-amber: #f0b050;       /* wall tiles, wood base */
+--px-amber-soft: #f0c070;  /* mid amber */
+--px-amber-deep: #e07000;  /* deep amber / wood shade */
+--px-shadow: #c05000;      /* deepest shade */
+--px-cream: #f0e0b0;       /* highlight */
+--px-cream-soft: #f0d0a0;  /* soft highlight */
+```
+
+Roles map onto existing tokens where one exists: browns = `--cocoa`/`--tan`, glow/orange =
+`--accent`/`--accent-dark`, oven interior = `--oven-dark`/`--oven-warm`, greenery = `--good`.
+
+**Technique & consistency:**
+- Coarse pixel grid (icons ≈ 10–16 units; scene illustrations on a 5px unit grid); every rect
+  on-grid; no anti-aliased diagonals — stepped shapes only; thick near-black outlines.
+- Blocky Minecraft proportions: big square head, chunky hat, 2–3 tone shading per object
+  (highlight top-left — one shared light source), shared `ChefFigure` for every baker.
+- Game-data emoji (franchise kitchen profiles, failure-card icons) are NOT changed in
+  `src/game/` — they render through the `PixelFromEmoji` alias table so they draw as pixel
+  icons too; unknown emoji fall back to the emoji glyph.
+- **Animation is stepped**: `steps(N)` discrete frames (glow flicker, steam puffs, spoon stir,
+  door drop, tray slide, map pop-in, popup pop-in, score count-up in 8 steps via
+  `useCountUp`). All loops remain decorative, never gate input, and are off under
+  `prefers-reduced-motion` (§6 stands).
+- Every scene shares the same grid, outline color and tokens — no half-reskinned app.

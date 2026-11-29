@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import { PixelFromEmoji } from './pixel';
 import './Slider.css';
 
 /**
@@ -34,8 +35,8 @@ export function Slider({
       <div className="slider__head">
         <label className="slider__label" htmlFor={id}>
           {icon && (
-            <span aria-hidden style={{ marginRight: 6 }}>
-              {icon}
+            <span aria-hidden style={{ marginRight: 6, display: 'inline-flex', alignItems: 'center' }}>
+              <PixelFromEmoji emoji={icon} size={16} />
             </span>
           )}
           {label}

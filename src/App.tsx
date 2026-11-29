@@ -19,6 +19,9 @@ import { TopBar } from './components/TopBar';
 import { SceneTabs } from './components/SceneTabs';
 import { ChunkyButton } from './components/ChunkyButton';
 import { HintBar } from './components/HintBar';
+import { FlowCard } from './components/FlowCard';
+import { TrayPopup, type PopupData } from './components/TrayPopup';
+import { PixelIcon, PixelFromEmoji } from './components/pixel';
 import { Bakery } from './scenes/Bakery';
 import { TestOven } from './scenes/TestOven';
 import { ServiceOven } from './scenes/ServiceOven';
@@ -52,18 +55,37 @@ const SCENES: Record<string, (props: SceneProps) => React.JSX.Element> = {
   'Tasting Map': TastingMapScene,
 };
 
-/** The tab list, Scoreboard appended (a scene, but rendered specially). */
-const TABS = [...Object.keys(SCENES), 'Scoreboard'];
+/** Per-scene pixel icon (owner feedback: recognizable icons for every
+ *  procedure; pixel-art direction 2026-11-29). */
+const SCENE_ICONS: Record<string, React.ReactNode> = {
+  Bakery: <PixelIcon name="bowl" size={16} />,
+  'Test Oven': <PixelIcon name="ovensmall" size={16} />,
+  'Service Oven': <PixelIcon name="tray" size={16} />,
+  'Competition Kitchen': <PixelIcon name="trophy" size={16} />,
+  'Tasting Map': <PixelIcon name="map" size={16} />,
+  Jury: <PixelIcon name="scales" size={16} />,
+  Scoreboard: <PixelIcon name="medal" size={16} />,
+};
 
-/** Per-scene symbol (owner feedback: recognizable icons for every procedure). */
-const SCENE_ICONS: Record<string, string> = {
-  Bakery: '🥣',
-  'Test Oven': '🥮',
-  'Service Oven': '🍞',
-  'Competition Kitchen': '🏆',
-  'Tasting Map': '🗺️',
-  Jury: '⚖️',
-  Scoreboard: '🏅',
+/** The Ovens tab groups the three ovens under one column (owner feedback
+ *  fold-in 2026-11-29); its sub-tab row keeps the per-oven icons. Scoreboard
+ *  (M07) stays a top-level tab appended after the map. */
+const OVEN_SCENES = ['Test Oven', 'Service Oven', 'Competition Kitchen'];
+const MAIN_TABS = ['Bakery', 'Ovens', 'Tasting Map', 'Scoreboard'];
+const OVEN_LABELS: Record<OvenKind, string> = {
+  test: 'Test Oven',
+  service: 'Service Oven',
+  competition: 'Competition Kitchen',
+};
+const OVEN_ICON_NAMES: Record<OvenKind, 'ovensmall' | 'tray' | 'trophy'> = {
+  test: 'ovensmall',
+  service: 'tray',
+  competition: 'trophy',
+};
+const OVEN_FIRST_LABELS: Record<OvenKind, string> = {
+  test: 'First Test Oven piece!',
+  service: 'First Service Oven tray!',
+  competition: 'First official tray!',
 };
 
 /** What the shell hands the Scoreboard scene: fetched rows + their status. */
@@ -79,12 +101,6 @@ function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-/** The little popup when a tray lands (the owner's "juice" slice). */
-interface TrayToast {
-  oven: OvenKind;
-  meanScore: number | null;
 }
 
 /** Phase 2 shell: the franchise stages, same chrome (TopBar), no scene tabs. */
@@ -206,6 +222,9 @@ function ScorePoster() {
 function GameShell() {
   const { state, dispatch } = useGame();
   const [active, setActive] = useState<keyof typeof SCENES>('Bakery');
+  // The persistent flow card (deferred feedback item): open by default —
+  // it starts on the Bakery, its natural home — collapsible everywhere.
+  const [flowOpen, setFlowOpen] = useState(true);
   const Scene = SCENES[active];
   const stage = state.campaign.stage;
   const round = currentRound(state);
@@ -243,10 +262,15 @@ function GameShell() {
     return () => clearInterval(id);
   }, [baking, dispatch]);
 
-  // Toast when a tray lands (owner feedback: no clear moment of "my bake is
-  // done"). Watches tray seeds: each newly landed tray pops one toast.
-  const [toast, setToast] = useState<TrayToast | null>(null);
+  // Popup when a tray lands (owner feedback: no clear moment of "my bake is
+  // done") — doubled as the milestone/improvement celebratory popup (pixel
+  // juice fold-in 2026-11-29): first trays and new-best trays get a special
+  // headline. Watches tray seeds: each newly landed tray pops one popup.
+  // All "already shown" bookkeeping lives in refs — never in the sim.
+  const [popup, setPopup] = useState<PopupData | null>(null);
   const seenSeeds = useRef<Set<number>>(new Set());
+  const bestMeanRef = useRef<number | null>(null);
+  const seenOvens = useRef<Set<OvenKind>>(new Set());
   useEffect(() => {
     // A fresh round empties the trays — forget the old seeds so re-baking the
     // same batter still gets its moment.
@@ -258,16 +282,34 @@ function GameShell() {
       const tray = state.trays[oven];
       if (tray && !seenSeeds.current.has(tray.seed)) {
         seenSeeds.current.add(tray.seed);
-        setToast({ oven, meanScore: tray.diagnostics.meanScore });
-        break; // one toast at a time; the next tray re-triggers this effect
+        const mean = tray.diagnostics.meanScore;
+        let milestone: string | null = null;
+        if (bestMeanRef.current === null) {
+          milestone = 'First tray in!';
+        } else if (mean !== null && mean > bestMeanRef.current + 0.5) {
+          milestone = 'New best tray!';
+        } else if (!seenOvens.current.has(oven)) {
+          milestone = OVEN_FIRST_LABELS[oven];
+        }
+        if (mean !== null && (bestMeanRef.current === null || mean > bestMeanRef.current)) {
+          bestMeanRef.current = mean;
+        }
+        seenOvens.current.add(oven);
+        setPopup({
+          milestoneTitle: milestone,
+          icon: <PixelIcon name={OVEN_ICON_NAMES[oven]} size={20} />,
+          ovenLabel: OVEN_LABELS[oven],
+          meanScore: mean,
+        });
+        break; // one popup at a time; the next tray re-triggers this effect
       }
     }
   }, [state.trays]);
   useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 6000);
+    if (!popup) return;
+    const id = setTimeout(() => setPopup(null), 6000);
     return () => clearTimeout(id);
-  }, [toast]);
+  }, [popup]);
 
   const roundOver = isRoundOver(state);
   const outOfOptions = !roundOver && !canRunAnyOven(state);
@@ -366,15 +408,38 @@ function GameShell() {
     <>
       <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
       <SceneTabs
-        scenes={TABS}
-        active={active}
-        onSelect={(s) => setActive(s as keyof typeof SCENES)}
-        icons={SCENE_ICONS}
+        scenes={MAIN_TABS}
+        active={OVEN_SCENES.includes(active) ? 'Ovens' : active}
+        onSelect={(s) => {
+          if (s === 'Ovens') {
+            // The Ovens tab opens on the last oven visited (Test by default).
+            setActive((prev) =>
+              OVEN_SCENES.includes(prev) ? prev : ('Test Oven' as keyof typeof SCENES),
+            );
+          } else {
+            setActive(s as keyof typeof SCENES);
+          }
+        }}
+        icons={{
+          Bakery: SCENE_ICONS.Bakery,
+          Ovens: <PixelIcon name="flame" size={16} />,
+          'Tasting Map': SCENE_ICONS['Tasting Map'],
+          Scoreboard: SCENE_ICONS.Scoreboard,
+        }}
       />
+      {OVEN_SCENES.includes(active) && (
+        <SceneTabs
+          scenes={OVEN_SCENES}
+          active={active}
+          onSelect={(s) => setActive(s as keyof typeof SCENES)}
+          icons={SCENE_ICONS}
+        />
+      )}
       <HintBar
         active={active}
         onNavigate={(scene) => setActive(scene as keyof typeof SCENES)}
       />
+      <FlowCard open={flowOpen} onToggle={() => setFlowOpen((o) => !o)} />
 
       {/* Round event line: the round's story + stress badge, and — once the
           player is ready to stop — serving the tray to the jury early. */}
@@ -392,8 +457,8 @@ function GameShell() {
           gap: 12,
         }}
       >
-        <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15 }}>
-          {round.stressWord === 'Calm' ? '🌤️' : '🧑‍🍳'} {round.event}
+        <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <PixelFromEmoji emoji={round.stressWord === 'Calm' ? '🌤️' : '🧑‍🍳'} size={16} /> {round.event}
         </strong>
         <span
           style={{
@@ -436,44 +501,15 @@ function GameShell() {
           <Scene onNavigate={(scene) => setActive(scene as keyof typeof SCENES)} />
         )}
       </main>
-      {toast && (
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            right: 16,
-            bottom: 16,
-            zIndex: 20,
-            maxWidth: 320,
-            padding: '12px 14px',
-            background: 'var(--panel)',
-            borderRadius: 'var(--radius)',
-            border: '2px solid var(--choc)',
-            boxShadow: 'var(--shadow-panel)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            animation: 'scene-in 200ms ease',
+      {popup && (
+        <TrayPopup
+          popup={popup}
+          onOpenMap={() => {
+            setPopup(null);
+            setActive('Tasting Map');
           }}
-        >
-          <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15 }}>
-            {toast.oven === 'competition' ? '🏆' : toast.oven === 'service' ? '🍞' : '🥮'}{' '}
-            Tray out of the {toast.oven === 'competition' ? 'Competition Kitchen' : `${toast.oven} oven`}
-          </strong>
-          <span style={{ fontSize: 14, color: 'var(--cocoa)' }}>
-            {toast.meanScore !== null
-              ? `Average score: ${Math.round(toast.meanScore)}/100.`
-              : 'The tray landed.'}
-          </span>
-          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-            <ChunkyButton ghost onClick={() => setToast(null)}>
-              Later
-            </ChunkyButton>
-            <ChunkyButton onClick={() => { setToast(null); setActive('Tasting Map'); }}>
-              Open the Tasting Map →
-            </ChunkyButton>
-          </div>
-        </div>
+          onLater={() => setPopup(null)}
+        />
       )}
       <style>{`@keyframes scene-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
     </>

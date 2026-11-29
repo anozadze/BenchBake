@@ -41,6 +41,18 @@
   --oven-warm: #5d3d24;
   --oven-text: #ffe9d2;
 
+  /* pixel-art palette (owner Minecraft-style direction 2026-11-29). Extracted
+     programmatically from docs/style-inspiration-minecraft.png — used ONLY by
+     the pixel illustration layer (pixel.tsx + scene illustrations), never for
+     text/UI chrome, so WCAG floors are unaffected. */
+  --px-outline: #202020;     /* sprite outlines (near-black) */
+  --px-amber: #f0b050;       /* wall tiles, warm wood base */
+  --px-amber-soft: #f0c070;  /* mid amber, highlights on wood */
+  --px-amber-deep: #e07000;  /* deep amber, wood shade */
+  --px-shadow: #c05000;      /* deepest shade */
+  --px-cream: #f0e0b0;       /* highlight cream */
+  --px-cream-soft: #f0d0a0;  /* soft highlight cream */
+
   /* typography */
   --font-display: 'Baloo 2', system-ui, sans-serif;
   --font-body: 'Quicksand', system-ui, sans-serif;

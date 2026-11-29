@@ -3,6 +3,7 @@ import { ChunkyButton } from '../components/ChunkyButton';
 import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustration';
 import { TastingMap } from '../components/TastingMap';
 import { Slider } from '../components/Slider';
+import { PixelIcon } from '../components/pixel';
 import type { OvenSettings } from '../game/simulation';
 
 function mmss(seconds: number): string {
@@ -79,7 +80,7 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
     >
       <div style={{ maxWidth: 680, margin: '0 auto' }}>
         <h1 style={{ margin: '0 0 4px', fontSize: 20, color: 'var(--oven-text)' }}>
-          🏆 Competition Kitchen
+          <PixelIcon name="trophy" size={20} /> Competition Kitchen
         </h1>
         <p style={{ margin: '0 0 16px', color: 'var(--oven-text)', fontSize: 13 }}>
           The official oven: the jury counts only what comes out of here. Set

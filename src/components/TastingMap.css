@@ -2,7 +2,8 @@
    render: cells pop in diagonally (delay by row+col), total ≤ 400ms. */
 
 .tasting-map__cell.pop-in {
-  animation: tasting-map-pop 180ms ease both;
+  /* pixel-art juice (2026-11-29): stepped pop-in — discrete frames, no tween */
+  animation: tasting-map-pop 180ms steps(3, jump-none) both;
   transform-box: fill-box;
   transform-origin: center;
 }

@@ -6,6 +6,7 @@ import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
+import { PixelIcon } from '../components/pixel';
 import type { Tray } from '../game/simulation';
 
 function mmss(seconds: number): string {
@@ -107,7 +108,9 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
   return (
     <div style={{ maxWidth: 1280, margin: '0 auto', padding: '16px 16px 32px' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
-        <h1 style={{ margin: 0, fontSize: 20 }}>🍞 Service Oven</h1>
+        <h1 style={{ margin: 0, fontSize: 20 }}>
+          <PixelIcon name="tray" size={20} /> Service Oven
+        </h1>
         {rushed && (
           <span
             role="status"

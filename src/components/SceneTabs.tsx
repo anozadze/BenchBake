@@ -1,6 +1,6 @@
 /** Rounded scene tabs directly under the top bar; the active tab merges
  *  visually with the page background (STYLE.md §2). Tap targets ≥ 44px.
- *  `icons` maps scene names to an emoji shown before the label (owner
+ *  `icons` maps scene names to a pixel icon shown before the label (owner
  *  feedback: recognizable per-scene symbols so scenes read at a glance). */
 export function SceneTabs({
   scenes,
@@ -11,7 +11,7 @@ export function SceneTabs({
   scenes: string[];
   active: string;
   onSelect: (scene: string) => void;
-  icons?: Record<string, string>;
+  icons?: Record<string, React.ReactNode>;
 }) {
   return (
     <nav

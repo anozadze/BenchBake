@@ -1,6 +1,7 @@
 import { formatCode } from '../game/saveService';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { PixelIcon } from '../components/pixel';
 
 /* ============================================================================
  * Scoreboard — M07 "The Board". Purely presentational: the shell fetches
@@ -215,7 +216,7 @@ export function Scoreboard({
           color: 'var(--choc)',
         }}
       >
-        🏅 The Board
+        <PixelIcon name="medal" size={20} /> The Board
       </h1>
       <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 13 }}>
         Finishing a campaign puts your best tray here — your continue code is
