@@ -15,6 +15,29 @@
   color: var(--panel);
 }
 
+/* Warm-trio tones (owner request 2026-11-29): same-hue darker fills derived
+   from existing tokens via color-mix — no new palette values; --panel text
+   stays ≥ 4.5:1 on both. */
+.chunky-btn--good {
+  background: color-mix(in srgb, var(--good) 62%, var(--choc));
+  box-shadow: 0 4px 0 var(--good);
+  color: var(--panel);
+}
+
+.chunky-btn--cocoa {
+  background: color-mix(in srgb, var(--tan) 58%, var(--choc));
+  box-shadow: 0 4px 0 var(--tan);
+  color: var(--panel);
+}
+
+.chunky-btn--good:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--good);
+}
+
+.chunky-btn--cocoa:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--tan);
+}
+
 .chunky-btn--ghost {
   background: var(--panel-soft);
   box-shadow: 0 4px 0 var(--tan);

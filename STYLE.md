@@ -91,16 +91,18 @@ The map is the game's data language across Phase 1, the jury, and all Phase 2 fr
 - Prefer Framer Motion if present in the runtime; degrade to CSS transitions otherwise (per AGENT.md).
 - Sanctioned patterns: button press (translate + shadow collapse), tray/bake reveal (cells pop in with 30–50ms stagger), timer pill pulse in the last 2 minutes, jury comment cards sliding in. Nothing faster than 150ms or slower than 400ms.
 - **Ambient scene loops (sanctioned 2026-11-29, owner feedback pass):** decorative loops in the inline-SVG scene illustrations — oven-glow pulse while baking (1.6s), steam wisps on a fresh bake (2.6s), stirring spoon in the Bakery (3s). These are dressing, not interaction feedback; they never gate input and are disabled under `prefers-reduced-motion` (see `src/styles/motion.css`).
+- **Pixel story & banner loops (sanctioned 2026-11-29, owner landing-page request):** `PixelStory` (`src/components/pixelstory.css`) — kick-off story scenes ~4.2s each with a 500ms scale/fade recede, score-bubble pops (320ms), tray slide (1.4s), oven glow-in (900ms); ambient banner loops (stir 900ms, bob 1.2s, cheer 600ms, steam 2.2s, glow 2.4s, confetti 2.4s). All decorative, never gate input, all off under `prefers-reduced-motion`.
 - No screen-shake or harsh flash on failure; use a warm dim + the diagnostic insight card.
 
 ## 7. Component inventory (single source of shapes)
 
-Build these once, reuse everywhere: `TopBar`, `SceneTabs`, `TimerPill`, `Slider`, `ChunkyButton` (primary/ghost), `Panel` (card), `OvenWindow` (rounded, 8px `--choc` border, radial glow), `TastingMap`, `CommentCard`, `RecipeCard`, `InsightCard` (failure diagnostics). Oven dials/settings render as small rounded stat chips.
+Build these once, reuse everywhere: `TopBar`, `SceneTabs`, `TimerPill`, `Slider`, `ChunkyButton` (primary/ghost + warm-trio tones `good`/`cocoa`, 2026-11-29), `Panel` (card), `OvenWindow` (rounded, 8px `--choc` border, radial glow), `TastingMap`, `CommentCard`, `RecipeCard`, `InsightCard` (failure diagnostics), `PixelStory`/`PixelBakeryBanner` (warm pixel-art scenes, 2026-11-29). Oven dials/settings render as small rounded stat chips.
 
 ## 8. Icons, illustration, sound
 
 - Icons: emoji in demo/mockups; scene tabs, scene titles and the hint bar use emoji symbols per scene (🥣 Bakery, 🥮 Test Oven, 🍞 Service Oven, 🏆 Competition Kitchen, 🗺️ Tasting Map, ⚖️ Jury) — adopted 2026-11-29 after owner feedback that scenes did not "show the actual things". One icon set (e.g. Lucide, stroke style, `--cocoa`) still replaces these before the Phase 1 polish gate — track in DECISIONS.md.
 - Illustration: inline-SVG scene illustrations in a warm line style, brown ink, palette tokens only (`OvenIllustration`, `BakeryIllustration`) — sanctioned 2026-11-29 after owner feedback ("ovens and bakery should have real images and animations"). No raster/external assets.
+- **Warm pixel art (sanctioned 2026-11-29, owner pick):** the landing story + banner (`PixelStory`) are hand-built SVG pixel scenes (25×14 cell grid, `shape-rendering: crispEdges`) in BenchBake-warm token colors — the owner explicitly chose the warm palette over a classic Minecraft look. Tone fills for the warm-trio buttons derive darker same-hue values via `color-mix(... % var(--choc))` from existing tokens (no new palette entries); `--panel` text on them stays ≥ 4.5:1.
 - Sound: optional; cozy, soft. Off by default, toggle in top bar. Defer until core loop works.
 
 ## 9. Accessibility floor

@@ -28,6 +28,7 @@ import { Jury } from './scenes/Jury';
 import { InsightScreen } from './scenes/InsightScreen';
 import type { OvenKind } from './game/simulation';
 import { StartScreen, type CodeEntryResult } from './scenes/StartScreen';
+import { PixelStory } from './components/PixelStory';
 import { Scoreboard, type BoardRowView, type BoardStatus } from './scenes/Scoreboard';
 import { FranchiseHandover } from './scenes/FranchiseHandover';
 import { FranchiseCardEditor } from './scenes/FranchiseCardEditor';
@@ -452,6 +453,11 @@ export function App() {
   // whether the start screen can offer "continue where you left off".
   const [saved] = useState<LocalSave | null>(() => readLocalSave());
   const [phase, setPhase] = useState<'start' | 'play'>('start');
+  // The kickoff story (owner request 2026-11-29) plays when a NEW campaign
+  // starts; returning players go straight in. Automated e2e runs (any
+  // ?turbo=… URL) skip it so the standing harnesses stay deterministic.
+  const [storyOpen, setStoryOpen] = useState(false);
+  const skipStory = new URLSearchParams(window.location.search).has('turbo');
 
   // Cloud save is optional (env absent ⇒ offline mode); the start screen says
   // so honestly instead of offering a code box that can never load.
@@ -510,9 +516,17 @@ export function App() {
             dispatch({ type: 'hydrateSave', state: saved.state });
             setPhase('play');
           }}
-          onStartNew={() => setPhase('play')}
+          onStartNew={() => (skipStory ? setPhase('play') : setStoryOpen(true))}
           onEnterCode={enterCode}
         />
+        {storyOpen && (
+          <PixelStory
+            onDone={() => {
+              setStoryOpen(false);
+              setPhase('play');
+            }}
+          />
+        )}
       </>
     );
   }
