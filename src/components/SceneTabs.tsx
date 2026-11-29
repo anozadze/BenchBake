@@ -38,7 +38,7 @@ export function SceneTabs({
               fontWeight: 600,
               whiteSpace: 'nowrap',
               background: isActive ? 'transparent' : 'var(--panel-soft)',
-              color: isActive ? 'var(--accent)' : 'var(--cocoa)',
+              color: isActive ? 'var(--accent-dark)' : 'var(--cocoa)', /* accent-dark: contrast on cream */
               transition: 'background 200ms ease, color 200ms ease',
             }}
           >

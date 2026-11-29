@@ -17,12 +17,14 @@ A runnable Vite + React + TypeScript app whose shell is navigable on a phone, st
 Any game state, simulation, or real scene content. Placeholder stubs are fine.
 
 ## Acceptance checklist
-- [ ] `npm run dev` and `npm run build` succeed from a clean install
-- [ ] Fonts render offline (no font-related network request)
-- [ ] All palette/typography values come from the tokens file, matching `STYLE.md`
-- [ ] Scene shell navigates between all placeholder scenes with transitions
-- [ ] Checked in a phone viewport (375px) and on desktop — no overflow, tap targets ≥ 44px
-- [ ] `playtest-reviewer` run on the shell
+- [x] `npm run dev` and `npm run build` succeed from a clean install
+- [x] Fonts render offline (no font-related network request)
+- [x] All palette/typography values come from the tokens file, matching `STYLE.md`
+- [x] Scene shell navigates between all placeholder scenes with transitions
+- [x] Checked in a phone viewport (375px) and on desktop — no overflow, tap targets ≥ 44px
+- [x] `playtest-reviewer` run on the shell
 
 ## Session notes
 Load skills `benchbake-style` and `canvas-react` before any UI work. Spawn `scene-builder` for the shell and tokens. Read `STYLE.md` first — it is binding.
+
+**Done 2026-11-29.** `playtest-reviewer` verdict: PASS (all six acceptance criteria verified via CDP device emulation at 375px + production preview). 4 minor findings — favicon 404, accent-text contrast, one hardcoded token, mouse-only press feedback — all fixed in the follow-up commit except the button-label contrast (white on `--accent` ≈ 2.6:1), logged in STYLE.md §9 as an open decision for the M12 polish gate.

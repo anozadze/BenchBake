@@ -31,3 +31,11 @@
 | 2026-11-29 | **Hard pacing constraint: Phase 1 ≈ 10 min and Phase 2 ≈ 10 min of pure gameplay** (menus/insight screens extra); supersedes the old "30-min session" examples in AGENT.md/DESIGN.md | Owner hard constraint |
 | 2026-11-29 | Phase 1 shape: 2–3 qualifiers + final; round lengths and oven costs agent-tuned (M04/M05) to land ≈10 min, oven ratio Test:Service:Competition ≈ 1:3:7 | Owner pick ("agent tunes to 10 min") |
 | 2026-11-29 | Phase 2 shape: up to 3 instruction-card iterations; certification loop ≈6–7 min; two drift episodes together ≈3–4 min, both inside the Phase 2 budget | Owner picks ("up to 3 iterations", "episodes inside budget") |
+| 2026-11-29 | Interview mode adopted for all sessions: interview the owner for the real goal, small discrete specs, explicit owner verification of key decisions | Owner instruction (M01 session) |
+| 2026-11-29 | Node.js LTS v26.13.1 installed via winget (was absent on the machine); gh CLI v2.106.0 installed for GitHub access | Prerequisite for M01 build verification; owner approved both installs |
+| 2026-11-29 | Hosting target: GitHub Pages, public repo `anozadze/BenchBake`; Vite `base: '/BenchBake/'` set in vite.config.ts (one-line change if repo/host changes) | Owner pick over Vercel/Netlify; free Pages requires public repo |
+| 2026-11-29 | Git initialized (branch `main`); origin = github.com/anozadze/BenchBake; owner pre-approved commits/pushes for the session | Owner pick; 13-milestone project needs versioning |
+| 2026-11-29 | M01 shell scene set: all six STYLE.md scenes (Bakery, Test/Service/Competition Ovens, Tasting Map, Jury) as placeholder stubs, not the 4 named in the M01 spec | Owner pick; matches STYLE.md's full scene list |
+| 2026-11-29 | Accent-colored text (wordmark, active tab) uses `--accent-dark`, not `--accent` (fails 3:1 on cream); `--accent` reserved for fills/shadows. Recorded in STYLE.md §9. Open: primary button label contrast (≈2.6:1) — decide before M12 | playtest-reviewer M01 finding; a11y floor |
+| 2026-11-29 | Favicon: `public/favicon.svg` (chocolate-bar mark) via `%BASE_URL%` link — keeps the console clean on every load | playtest-reviewer M01 finding |
+| 2026-11-29 | `ChunkyButton` press state is CSS `:active` (works for mouse + keyboard) in `ChunkyButton.css`, not JS mouse handlers | playtest-reviewer M01 finding |

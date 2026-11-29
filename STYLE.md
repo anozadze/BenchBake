@@ -105,5 +105,6 @@ Build these once, reuse everywhere: `TopBar`, `SceneTabs`, `TimerPill`, `Slider`
 ## 9. Accessibility floor
 
 - Text contrast ≥ 4.5:1 for body copy (Quicksand on cream passes at `--ink`/`--cocoa`; do not use `--tan` for body copy).
+- Accent-colored **text** on light backgrounds must use `--accent-dark` (`#b9612a`, ≈3.6:1 on cream); raw `--accent` (`#e8833a`) is only 2.25:1 on cream and is reserved for fills, shadows and non-text decoration (found by M01 playtest review, 2026-11-29). Known open item: primary button label (`--panel` on `--accent` ≈ 2.6:1) — decide a sanctioned treatment before the M12 polish gate.
 - All interactive elements keyboard-reachable; map cells focusable.
 - Never encode game meaning in color alone — the map keeps score numbers visible for this reason.

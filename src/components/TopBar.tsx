@@ -18,7 +18,7 @@ export function TopBar({ context }: { context: string }) {
           fontFamily: 'var(--font-display)',
           fontWeight: 800,
           fontSize: 20,
-          color: 'var(--accent)',
+          color: 'var(--accent-dark)', /* --accent fails contrast as text on cream (2.25:1); dark variant ≥3:1 */
           letterSpacing: '0.5px',
         }}
       >
