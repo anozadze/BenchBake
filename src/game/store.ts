@@ -50,18 +50,65 @@ import {
  * Competition 70s, full round budget 110s — sized so ≈3 rounds of playing
  * (oven time + tuning/reading overhead) lands Phase 1 near the owner's hard
  * constraint of ≈10 min of pure gameplay. Measured in M04; retune here.
+ *
+ * DEV FLAG: the `?turbo=N` URL parameter divides this (and every clock value
+ * derived from it) by N, so automated e2e playthroughs run N× faster. The
+ * simulation formulas and the production default (factor 1) are untouched —
+ * see setTurboFactor/parseTurboFactor below.
  */
-export const ROUND_UNIT_SECONDS = 10;
+export let ROUND_UNIT_SECONDS = 10;
 
 /** Real duration of one oven run, per oven (also the cost deducted up front). */
-export const OVEN_RUN_SECONDS: Record<OvenKind, number> = {
-  test: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.test, // 10
-  service: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.service, // 30
-  competition: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.competition, // 70
-};
+export let OVEN_RUN_SECONDS: Record<OvenKind, number> = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
 
 /** Total round budget in seconds (110 = 1:50). */
-export const ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
+export let ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
+
+/** Current turbo factor (1 = normal speed). Mutated only by setTurboFactor. */
+let turboFactor = 1;
+
+function buildOvenRunSeconds(unitSeconds: number): Record<OvenKind, number> {
+  return {
+    test: unitSeconds * ROUND_TIME_RATIO.test,
+    service: unitSeconds * ROUND_TIME_RATIO.service,
+    competition: unitSeconds * ROUND_TIME_RATIO.competition,
+  };
+}
+
+/**
+ * Turbo-clock dev flag (DECISIONS.md, M05 speedup): divides every round-clock
+ * constant by `factor` so scripted playthroughs run N× faster. Call ONCE at
+ * app startup, before any state exists (main.tsx does it from the URL param).
+ * The simulation itself is never touched — same inputs still produce the same
+ * trays, only the countdowns and the round budget shrink.
+ */
+export function setTurboFactor(factor: number): void {
+  if (!Number.isFinite(factor) || factor < 1) {
+    throw new Error(`setTurboFactor: factor must be a finite number ≥ 1 (got ${factor})`);
+  }
+  turboFactor = factor;
+  ROUND_UNIT_SECONDS = 10 / factor;
+  OVEN_RUN_SECONDS = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
+  ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
+}
+
+/** The active turbo factor (1 outside automated runs). */
+export function getTurboFactor(): number {
+  return turboFactor;
+}
+
+/**
+ * Pure parser for the `?turbo=N` URL parameter: returns the integer factor,
+ * or 1 when the parameter is absent/invalid. Exported for unit testing —
+ * main.tsx feeds it `window.location.search`.
+ */
+export function parseTurboFactor(search: string): number {
+  const raw = new URLSearchParams(search).get('turbo');
+  if (raw === null) return 1;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 1000) return 1;
+  return value;
+}
 
 /**
  * The Test Oven is idealized (DESIGN.md): the precision oven self-regulates,
@@ -140,18 +187,24 @@ export type GameAction =
  * STATE + REDUCER (pure — same state + action → same new state, always)
  * ========================================================================== */
 
-/** The starting kitchen: a middle-of-the-road batter, nothing baked yet. */
-export const initialState: GameState = {
-  batter: { chocolate: 40, flour: 35, binder: 25, evenness: 70 },
-  ovenSettings: {
-    service: { ...STARTING_OVEN_SETTINGS },
-    competition: { ...STARTING_OVEN_SETTINGS },
-  },
-  trays: {},
-  lastOven: null,
-  runs: {},
-  clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
-};
+/**
+ * The starting kitchen: a middle-of-the-road batter, nothing baked yet.
+ * A function (not a constant) so it always reflects the active turbo factor —
+ * the clock values are module-level tunables that ?turbo=N rewrites at startup.
+ */
+export function createInitialState(): GameState {
+  return {
+    batter: { chocolate: 40, flour: 35, binder: 25, evenness: 70 },
+    ovenSettings: {
+      service: { ...STARTING_OVEN_SETTINGS },
+      competition: { ...STARTING_OVEN_SETTINGS },
+    },
+    trays: {},
+    lastOven: null,
+    runs: {},
+    clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
+  };
+}
 
 function clamp0to100(value: number): number {
   if (!Number.isFinite(value)) return 0; // defensive: NaN/Infinity → 0
@@ -248,9 +301,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
  * PURE HELPERS (used by scenes and the shell)
  * ========================================================================== */
 
-/** Round budget already spent, converted back to ratio units. */
+/**
+ * Round budget already spent, converted back to ratio units. Rounded to 6
+ * decimals purely as float hygiene: with a turbo factor like 3 the clock
+ * values are non-representable fractions, and an unrounded 9.999…≈10 would
+ * wrongly refuse the last affordable run. Normal play (factor 1) is exact.
+ */
 export function spentUnits(state: GameState): number {
-  return (state.clock.durationSeconds - state.clock.secondsLeft) / ROUND_UNIT_SECONDS;
+  const raw = (state.clock.durationSeconds - state.clock.secondsLeft) / ROUND_UNIT_SECONDS;
+  return Math.round(raw * 1e6) / 1e6;
 }
 
 /** Whether the round's budget is fully spent (the kitchen time is up). */

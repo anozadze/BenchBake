@@ -2,7 +2,7 @@ import { useState, useReducer, useEffect } from 'react';
 import {
   GameContext,
   gameReducer,
-  initialState,
+  createInitialState,
   isRoundOver,
   canRunAnyOven,
   useGame,
@@ -115,7 +115,7 @@ function GameShell() {
 
 /** The Provider element lives here: useReducer must be called in a component. */
 export function App() {
-  const [state, dispatch] = useReducer(gameReducer, initialState);
+  const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   return (
     <GameContext.Provider value={{ state, dispatch }}>
       <GameShell />
