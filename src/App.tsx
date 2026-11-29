@@ -1,7 +1,15 @@
 import { useState, useReducer, useEffect } from 'react';
-import { GameContext, gameReducer, initialState, useGame } from './game/store';
+import {
+  GameContext,
+  gameReducer,
+  initialState,
+  isRoundOver,
+  canRunAnyOven,
+  useGame,
+} from './game/store';
 import { TopBar } from './components/TopBar';
 import { SceneTabs } from './components/SceneTabs';
+import { ChunkyButton } from './components/ChunkyButton';
 import { Bakery } from './scenes/Bakery';
 import { TestOven } from './scenes/TestOven';
 import { ServiceOven } from './scenes/ServiceOven';
@@ -35,27 +43,58 @@ function GameShell() {
   const [active, setActive] = useState<keyof typeof SCENES>('Bakery');
   const Scene = SCENES[active];
 
-  // The kitchen clock ticks globally (M03 scope item 5): the countdown keeps
-  // running wherever the player navigates during a run. One tick per second,
-  // only while the clock runs; cleaned up on stop/unmount.
-  const running = state.clock.running;
+  // Run countdowns tick globally: an oven keeps baking wherever the player
+  // navigates (all ovens usable in parallel within the round). One tick per
+  // second while any run is in flight; cleaned up on stop/unmount.
+  const baking = Object.keys(state.runs).length > 0;
   useEffect(() => {
-    if (!running) return;
+    if (!baking) return;
     const id = setInterval(() => dispatch({ type: 'tick' }), 1000);
     return () => clearInterval(id);
-  }, [running, dispatch]);
+  }, [baking, dispatch]);
+
+  const roundOver = isRoundOver(state);
+  const outOfOptions = !roundOver && !canRunAnyOven(state);
 
   return (
     <>
       <TopBar
-        context="Practice bench · Test Oven unlocked"
-        timerLabel={state.clock.running ? mmss(state.clock.secondsLeft) : '--:--'}
+        context="Kitchen session · all three ovens unlocked"
+        timerLabel={mmss(state.clock.secondsLeft)}
       />
       <SceneTabs
         scenes={Object.keys(SCENES)}
         active={active}
         onSelect={(s) => setActive(s as keyof typeof SCENES)}
       />
+      {(roundOver || outOfOptions) && (
+        <div
+          role="status"
+          style={{
+            margin: '12px 16px 0',
+            padding: '12px 16px',
+            background: 'var(--panel)',
+            borderRadius: 'var(--radius)',
+            boxShadow: 'var(--shadow-panel)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <strong style={{ fontFamily: 'var(--font-display)', fontSize: 16 }}>
+            {roundOver ? "Time's up! The kitchen closes." : 'Not enough time for another run.'}
+          </strong>
+          <span style={{ flex: 1, minWidth: 180, color: 'var(--cocoa)', fontSize: 13 }}>
+            {roundOver
+              ? 'The round budget is spent. Review your tasting maps — or start a new round.'
+              : 'The remaining time is smaller than the quickest oven. Review your maps, or start fresh.'}
+          </span>
+          <ChunkyButton onClick={() => dispatch({ type: 'newRound' })}>
+            Start a new round
+          </ChunkyButton>
+        </div>
+      )}
       <main
         key={active}
         style={{

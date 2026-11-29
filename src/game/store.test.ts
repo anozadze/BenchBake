@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest';
 import {
   CELL_COMMENTS,
   IDEAL_RECIPE,
-  recipeScore,
   ROUND_TIME_RATIO,
   type BatterParams,
   type OvenKind,

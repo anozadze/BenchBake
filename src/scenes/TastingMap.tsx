@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useGame } from '../game/store';
 import { TastingMap } from '../components/TastingMap';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { CommentCard } from '../components/CommentCard';
-import type { Tray } from '../game/simulation';
+import type { OvenKind, Tray } from '../game/simulation';
 
 /** Unique revealed comments with counts, in tray order. */
 function revealedComments(tray: Tray): Array<{ comment: string; count: number }> {
@@ -16,22 +17,37 @@ function revealedComments(tray: Tray): Array<{ comment: string; count: number }>
   return [...seen.entries()].map(([comment, count]) => ({ comment, count }));
 }
 
+const OVEN_LABELS: Record<OvenKind, string> = {
+  test: 'Test Oven',
+  service: 'Service Oven',
+  competition: 'Competition Kitchen',
+};
+
 /**
- * TastingMap scene — shows the latest tray through the shared TastingMap
- * component; friendly empty state before the first run.
+ * TastingMap scene — shows trays through the shared TastingMap component.
+ * Every oven's latest tray is kept for the whole round; tabs switch between
+ * them (newest tray selected by default). The Competition Kitchen tray is
+ * marked as the official tray the jury counts.
  */
 export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) => void }) {
   const { state } = useGame();
-  const tray = state.lastTray;
+  const { trays, lastOven } = state;
+  // Local view choice; falls back to the newest tray until the player switches.
+  const [view, setView] = useState<OvenKind | null>(null);
 
-  if (!tray) {
+  const available = (Object.keys(trays) as OvenKind[]).filter((oven) => trays[oven]);
+  const shownOven: OvenKind | null =
+    view !== null && trays[view] ? view : lastOven !== null && trays[lastOven] ? lastOven : null;
+  const shown = shownOven !== null ? trays[shownOven]! : null;
+
+  if (!shown || shownOven === null) {
     return (
       <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
         <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Tasting Map</h1>
         <Panel title="Nothing baked yet">
           <p style={{ margin: '0 0 14px', color: 'var(--cocoa)' }}>
-            Your tray is empty — no tray has come out of the Test Oven yet. Mix a
-            batter and bake one little piece first.
+            Your trays are empty — nothing has come out of the ovens yet. Mix a
+            batter and run an oven first.
           </p>
           <ChunkyButton onClick={() => onNavigate('Bakery')}>
             ← To the Bakery
@@ -41,22 +57,83 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
     );
   }
 
-  const d = tray.diagnostics;
-  const comments = revealedComments(tray);
+  const d = shown.diagnostics;
+  const comments = revealedComments(shown);
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
       <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Tasting Map</h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
-        Your tray, cut into 5×5 tasting pieces.
+        Your tray{available.length > 1 ? 's' : ''}, cut into 5×5 tasting pieces.
       </p>
 
-      {/* key={tray.seed} restarts the pop-in reveal for each new tray */}
-      <TastingMap key={tray.seed} tray={tray} />
+      {available.length > 1 && (
+        <div
+          role="tablist"
+          aria-label="Choose which oven's tray to show"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}
+        >
+          {available.map((oven) => {
+            const isActive = oven === shownOven;
+            return (
+              <button
+                key={oven}
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setView(oven)}
+                style={{
+                  minHeight: 36,
+                  padding: '6px 14px',
+                  border: 'none',
+                  borderRadius: 999,
+                  cursor: 'pointer',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 13,
+                  background: isActive ? 'var(--choc)' : 'var(--panel-soft)',
+                  color: isActive ? 'var(--oven-text)' : 'var(--cocoa)',
+                }}
+              >
+                {OVEN_LABELS[oven]}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 10,
+          margin: '0 0 8px',
+        }}
+      >
+        <h2 style={{ margin: 0, fontSize: 17 }}>{OVEN_LABELS[shownOven]}</h2>
+        {shownOven === 'competition' && (
+          <span
+            style={{
+              background: 'var(--choc)',
+              color: 'var(--oven-text)',
+              borderRadius: 999,
+              padding: '3px 12px',
+              fontSize: 12,
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+            }}
+          >
+            Official tray — the jury counts this one
+          </span>
+        )}
+      </div>
+
+      {/* key={shown.seed} restarts the pop-in reveal for each new tray */}
+      <TastingMap key={shown.seed} tray={shown} />
 
       <div style={{ height: 16 }} />
 
-      <Panel title="This exact tray">
+      <Panel title="Tray report">
         <p
           style={{
             margin: '0 0 8px',
@@ -66,16 +143,12 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
             color: 'var(--choc)',
           }}
         >
-          This exact tray: seed {tray.seed}
+          {OVEN_LABELS[shownOven]} · seed {shown.seed}
         </p>
-        <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 14 }}>
-          Same batter, same tray — every time. That is the promise of this kitchen.
+        <p style={{ margin: '0 0 8px', color: 'var(--cocoa)', fontSize: 14 }}>
+          Same batter, same settings, same tray — every time. That is the promise
+          of this kitchen.
         </p>
-      </Panel>
-
-      <div style={{ height: 16 }} />
-
-      <Panel title="Tray report">
         <ul
           style={{
             margin: 0,
@@ -104,7 +177,7 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
       {comments.length > 0 && (
         <>
           <div style={{ height: 16 }} />
-          <Panel title="Jury notes">
+          <Panel title="Oven notes">
             <div style={{ display: 'grid', gap: 8 }}>
               {comments.map(({ comment, count }) => (
                 <CommentCard
@@ -122,11 +195,11 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
       <div style={{ height: 20 }} />
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-        <ChunkyButton onClick={() => onNavigate('Test Oven')}>
-          Bake again in the Test Oven
-        </ChunkyButton>
-        <ChunkyButton ghost onClick={() => onNavigate('Bakery')}>
+        <ChunkyButton onClick={() => onNavigate('Bakery')}>
           Tune the batter
+        </ChunkyButton>
+        <ChunkyButton ghost onClick={() => onNavigate('Service Oven')}>
+          To the Service Oven →
         </ChunkyButton>
       </div>
     </div>

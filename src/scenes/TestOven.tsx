@@ -18,12 +18,13 @@ function mmss(seconds: number): string {
  */
 export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }) {
   const { state, dispatch } = useGame();
-  const { clock, lastTray, batter } = state;
-  const running = clock.running;
-  const done = !running && lastTray !== null;
+  const { clock, batter } = state;
+  const tray = state.trays.test ?? null;
+  const running = state.runs.test !== undefined;
+  const done = !running && tray !== null;
 
   // The one baked piece (Test Oven bakes only the center cell (2,2)).
-  const piece = lastTray?.cells.find((c) => c.score !== null) ?? null;
+  const piece = tray?.cells.find((c) => c.score !== null) ?? null;
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
@@ -85,7 +86,7 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         <ChunkyButton
-          onClick={() => dispatch({ type: 'startRun' })}
+          onClick={() => dispatch({ type: 'startRun', oven: 'test' })}
           disabled={running}
         >
           Bake!
@@ -95,7 +96,7 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
         </ChunkyButton>
       </div>
 
-      {done && lastTray && piece && (
+      {done && tray && piece && (
         <>
           <div style={{ height: 20 }} />
           <Panel title="Why it turned out this way">
@@ -116,7 +117,7 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
                 fontSize: 14,
               }}
             >
-              {testRunInsights(batter, lastTray).map((line) => (
+              {testRunInsights(batter, tray).map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
