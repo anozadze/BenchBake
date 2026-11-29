@@ -36,6 +36,7 @@ import { FranchiseHandover } from './scenes/FranchiseHandover';
 import { FranchiseCardEditor } from './scenes/FranchiseCardEditor';
 import { FranchiseBaking } from './scenes/FranchiseBaking';
 import { FranchiseComparison } from './scenes/FranchiseComparison';
+import { GrandFinal } from './scenes/GrandFinal';
 import { MAX_CARD_ITERATIONS } from './game/franchise';
 
 /** Scenes receive navigation only; game data comes from useGame(). */
@@ -126,7 +127,9 @@ function FranchiseShell() {
         ? FranchiseCardEditor
         : franchise.stage === 'baking'
           ? FranchiseBaking
-          : FranchiseComparison;
+          : franchise.stage === 'grandFinal'
+            ? GrandFinal
+            : FranchiseComparison;
 
   return (
     <>
@@ -143,6 +146,76 @@ function FranchiseShell() {
       <style>{`@keyframes scene-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
     </>
   );
+}
+
+
+/**
+ * Board posting (M07/M09) — ALWAYS mounted, outside GameShell: Phase 2
+ * (franchise) unmounts GameShell, and both the anonymous flush on entering
+ * the franchise and the grand-final certification repost must fire there.
+ *
+ * ONE board row per finished campaign (won or lost), posted at campaignEnd —
+ * plus, for a certified player, a second certification row appended when the
+ * grand final is reached (append-only board, M09).
+ * The entry is HELD until the player makes the name decision (docs/
+ * scoreboard-design.md §2: the name step lives on the campaign-end screen);
+ * leaving the stage without deciding (restart / franchise) posts it
+ * anonymous instead of losing it. Fire-and-forget with the offline retry
+ * queue in scoreService; a persisted marker (saveFile) keeps a reload at
+ * the campaign-end screen from posting a second copy.
+ */
+function ScorePoster() {
+  const { state } = useGame();
+  const heldScore = useRef<ScoreEntry | null>(null);
+  const postedKey = useRef<string | null>(null);
+  useEffect(() => {
+    const campaignStage = state.campaign.stage;
+    const entry = buildScoreEntry(state);
+
+    const post = (e: ScoreEntry, suffix = '') => {
+      const context = `${e.finalScore}:${e.roundsWon}:${e.roundsLost}:${e.durationSeconds}${suffix}`;
+      const key = `${e.code}:${context}`;
+      if (postedKey.current === key) return;
+      if (isScorePosted(e.code, context)) {
+        postedKey.current = key; // already posted in an earlier session
+        return;
+      }
+      postedKey.current = key;
+      markScorePosted(e.code, context);
+      queueCampaignScore(e);
+    };
+
+    // The certification repost (M09) FIRST: the campaign stage stays
+    // 'campaignEnd' for the whole of Phase 2, so this must be tested before
+    // the campaignEnd branch below.
+    if (entry && state.certified && state.phase === 'franchise' && state.franchise?.stage === 'grandFinal') {
+      // The board is append-only, so the earned stamp is a SECOND row per
+      // code, appended when the grand final is reached. The scoreboard view
+      // prefers a certified row on an otherwise-equal score
+      // (20261129_scores_certification.sql).
+      post({ ...entry, certification: true }, ':certified');
+      heldScore.current = null;
+    } else if (campaignStage === 'campaignEnd') {
+      if (!entry) return; // no code (crypto-less env): no identity, no row
+      if (state.phase === 'campaign') {
+        heldScore.current = entry;
+        if (state.nameDecided) {
+          post(entry);
+          heldScore.current = null;
+        }
+      } else {
+        // Left the campaign-end decision (franchise entered, name undecided):
+        // post anonymous rather than losing the row. (The campaign stage
+        // never moves on from 'campaignEnd' inside Phase 2.)
+        post({ ...entry, name: state.nameDecided ? state.playerName : null });
+        heldScore.current = null;
+      }
+    } else if (heldScore.current) {
+      post({ ...heldScore.current, name: state.nameDecided ? state.playerName : null });
+      heldScore.current = null;
+    }
+  }, [state]);
+  return null;
 }
 
 /** Everything under the Provider — routes the campaign's stages. */
@@ -294,44 +367,6 @@ function GameShell() {
     if (active === 'Scoreboard' || boardOpen) void loadBoard();
   }, [active, boardOpen, loadBoard]);
 
-  // ONE board row per finished campaign (won or lost), posted at campaignEnd.
-  // The entry is HELD until the player makes the name decision (docs/
-  // scoreboard-design.md §2: the name step lives on the campaign-end screen);
-  // leaving the stage without deciding (restart / franchise) posts it
-  // anonymous instead of losing it. Fire-and-forget with the offline retry
-  // queue in scoreService; a persisted marker (saveFile) keeps a reload at
-  // the campaign-end screen from posting a second copy.
-  const heldScore = useRef<ScoreEntry | null>(null);
-  const postedKey = useRef<string | null>(null);
-  useEffect(() => {
-    const campaignStage = state.campaign.stage;
-    const entry = buildScoreEntry(state);
-
-    const post = (e: ScoreEntry) => {
-      const context = `${e.finalScore}:${e.roundsWon}:${e.roundsLost}:${e.durationSeconds}`;
-      const key = `${e.code}:${context}`;
-      if (postedKey.current === key) return;
-      if (isScorePosted(e.code, context)) {
-        postedKey.current = key; // already posted in an earlier session
-        return;
-      }
-      postedKey.current = key;
-      markScorePosted(e.code, context);
-      queueCampaignScore(e);
-    };
-
-    if (campaignStage === 'campaignEnd') {
-      if (!entry) return; // no code (crypto-less env): no identity, no row
-      heldScore.current = entry;
-      if (state.nameDecided) {
-        post(entry);
-        heldScore.current = null;
-      }
-    } else if (heldScore.current) {
-      post({ ...heldScore.current, name: state.nameDecided ? state.playerName : null });
-      heldScore.current = null;
-    }
-  }, [state]);
 
   // Non-kitchen stages are full screens of their own: jury tasting, the
   // failure insight, and the campaign conclusion. Same chrome, no tabs.
@@ -555,6 +590,7 @@ export function App() {
 
   return (
     <GameContext.Provider value={{ state, dispatch }}>
+      <ScorePoster />
       {state.phase === 'franchise' ? <FranchiseShell /> : <GameShell />}
     </GameContext.Provider>
   );

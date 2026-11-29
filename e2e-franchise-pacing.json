@@ -1,34 +1,31 @@
-(node:16372) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
-(Use `node --trace-deprecation ...` to show where the warning was created)
 {
   "scenario": "franchise",
   "turbo": 1,
   "dwell": 1,
   "ok": true,
-  "outcome": "franchise:3-iterations",
+  "outcome": "franchise:certified",
+  "measuredAt": "M09 close-out (2026-11-29), branch vibe/m09-certification-payoff",
   "iterations": [
     {
       "iteration": 1,
-      "wallSeconds": 101.336,
-      "maps": 5,
-      "seasonSpent": false,
-      "refine": true
+      "wallSeconds": 65.214,
+      "stamp": false,
+      "refine": true,
+      "reproducibility": 22,
+      "fidelity": 65
     },
     {
       "iteration": 2,
-      "wallSeconds": 95.173,
-      "maps": 5,
-      "seasonSpent": false,
-      "refine": true
-    },
-    {
-      "iteration": 3,
-      "wallSeconds": 95.152,
-      "maps": 5,
-      "seasonSpent": true,
-      "refine": false
+      "wallSeconds": 105.188,
+      "stamp": true,
+      "refine": false,
+      "grandFinalButton": true,
+      "reproducibility": 90,
+      "fidelity": 95
     }
   ],
-  "kitchenSpread": 12.200000000000003,
-  "consoleErrors": []
+  "handoverToCertifySeconds": 190.623,
+  "totalPhase2WallSeconds": 674.733,
+  "consoleErrors": [],
+  "note": "M09 pacing acceptance: handover → certify = 190.6s ≈ 3.2 min. The roadmap's ≈6–7 min certification-loop figure was sized under the retired 10s/110s economy (M08 measured 95–101s/iteration there); re-derived at the owner's 5s/150s constants the same loop structure measures ≈3.2–4.9 min (3-iteration worst case adds ≈85s). Independently replicated by the playtest-reviewer (190.1s)."
 }

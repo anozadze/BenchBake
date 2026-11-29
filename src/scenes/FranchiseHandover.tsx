@@ -79,6 +79,12 @@ export function FranchiseHandover() {
         and which freedoms to allow. Then their trays tell the story.
       </CommentCard>
 
+      <CommentCard title="What certification takes">
+        When the kitchens' maps match each other AND your tray, piece by
+        piece, your recipe earns the certified stamp and enters the national
+        cookbook. Three rounds of cards is all the season allows.
+      </CommentCard>
+
       <ChunkyButton
         testId="franchise-open-editor"
         onClick={() => dispatch({ type: 'openCardEditor' })}

@@ -97,6 +97,8 @@ The map is the game's data language across Phase 1, the jury, and all Phase 2 fr
 
 Build these once, reuse everywhere: `TopBar`, `SceneTabs`, `TimerPill`, `Slider`, `ChunkyButton` (primary/ghost), `Panel` (card), `OvenWindow` (rounded, 8px `--choc` border, radial glow), `TastingMap`, `CommentCard`, `RecipeCard`, `InsightCard` (failure diagnostics). Oven dials/settings render as small rounded stat chips.
 
+Added M09 (same token language, no new colors/fonts): `OverlapMap` — the five Phase 2 maps overlaid into one 5×5 grid (fill = `scoreToColor` of the per-piece average, white Baloo 2 numerals, `--choc` 3px ring where the piece's score spread exceeds 10 — divergence is never color-alone); display-only. `CertifiedStamp` — the certification stamp: `--choc` border + label, decorative `--good` check badge (§9: `--good` is 2.5–2.9:1 on light surfaces and must not carry text).
+
 ## 8. Icons, illustration, sound
 
 - Icons: emoji in demo/mockups; scene tabs, scene titles and the hint bar use emoji symbols per scene (🥣 Bakery, 🥮 Test Oven, 🍞 Service Oven, 🏆 Competition Kitchen, 🗺️ Tasting Map, ⚖️ Jury) — adopted 2026-11-29 after owner feedback that scenes did not "show the actual things". One icon set (e.g. Lucide, stroke style, `--cocoa`) still replaces these before the Phase 1 polish gate — track in DECISIONS.md.

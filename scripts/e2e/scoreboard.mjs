@@ -304,17 +304,19 @@ async function main() {
     await clickButtonByText(phone, 'Save name');
     await phone.waitForSelector('[data-testid="board-open"]', { timeout: 30000 });
 
-    // Exactly ONE row, and the payload is exactly name + code + scores.
+    // Exactly ONE row, and the payload is exactly name + code + scores + the
+    // certification flag (M09 fills it; false at campaignEnd).
     const log = await until(
       async () => ((await mock.getScoreLog()).length === 1 ? await mock.getScoreLog() : null),
       20000,
       'one score row',
     );
     const keys = Object.keys(log[0]).sort();
-    const expectedKeys = ['code', 'duration_seconds', 'final_score', 'name', 'rounds_lost', 'rounds_won'];
+    const expectedKeys = ['certification', 'code', 'duration_seconds', 'final_score', 'name', 'rounds_lost', 'rounds_won'];
     if (JSON.stringify(keys) !== JSON.stringify(expectedKeys)) {
       throw new Error(`score payload keys ${keys.join(',')} != ${expectedKeys.join(',')}`);
     }
+    if (log[0].certification !== false) throw new Error(`campaignEnd certification should be false: ${log[0].certification}`);
     if (log[0].name !== 'Flora') throw new Error(`name not stored: ${log[0].name}`);
     summary.checks.firstPost = log[0];
 
