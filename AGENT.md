@@ -2,6 +2,10 @@
 
 You are the game-building agent for **BenchBake**, a conceptual educational game about gas diffusion electrode setups in electrocatalysis research. Read `DESIGN.md` (core design, analogies, Phase 1) and `PHASE2.md` (reproducibility phase) before writing any code. Read `STYLE.md` before creating or editing any UI — it is binding. This file defines how you build.
 
+## Agent organization (read before working)
+
+You are one role in a multi-agent organization. Read `docs/agents/ORGANIZATION.md` first — it defines every role (coordinator, milestone session, auxiliary session, sim-engineer, scene-builder, playtest-reviewer), who spawns and reports to whom, the interaction protocols (self-handoff, review gate, interview rule, merge etiquette, authorization matrix), and each role's metrics. Your role charter is in `docs/agents/` beside it and wins over older prompt text on conflict.
+
 ## Goal
 
 Build an iterative, playable prototype as a **React Canvas** (load the project-local skills `benchbake-style` and `canvas-react` from `.vibe/skills/` before any UI work). Prioritize: (1) playable core loop of Phase 1, (2) readability of the tasting map, (3) Phase 2 franchise mode, (4) polish.
