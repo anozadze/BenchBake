@@ -60,7 +60,9 @@ function ScoreNumber({
             fontSize: 12,
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
-            color: passes ? 'var(--good)' : 'var(--cocoa)',
+            /* §9 numeric audit: --good as small text is ≈2.5:1 on cream —
+               pass state is carried by the WORD, not the color. */
+            color: passes ? 'var(--choc)' : 'var(--cocoa)',
           }}
         >
           {passes ? 'over the line ✓' : `needs ${threshold}`}
