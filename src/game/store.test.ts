@@ -1,7 +1,7 @@
 /**
  * M04 tests — store wiring (reducer, round clock, time economy, multi-oven).
  * Covers: setBatter/setOvenSetting clamping, per-oven run costs matching the
- * 1:3:7 ratio, budget deduction, unaffordable/busy no-ops, parallel runs,
+ * 1:3:10 ratio, budget deduction, unaffordable/busy no-ops, parallel runs,
  * tray landing per oven, comment visibility per oven (Test full / Service
  * partial / Competition none), newRound reset, and the round-state helpers.
  */
@@ -14,6 +14,7 @@ import {
   type OvenKind,
   type Tray,
 } from './simulation';
+import { ROUND_BUDGET } from './simulation';
 import {
   OVEN_RUN_SECONDS,
   ROUND_BUDGET_SECONDS,
@@ -99,14 +100,11 @@ describe('reducer: setBatter and setOvenSetting', () => {
 /* ------------------------------------------------------- time economy (M04) */
 
 describe('reducer: time economy', () => {
-  it('oven run costs keep the 1 : 3 : 7 ratio in seconds', () => {
+  it('oven run costs keep the 1 : 3 : 10 ratio in seconds', () => {
     expect(OVEN_RUN_SECONDS.test).toBe(ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.test);
     expect(OVEN_RUN_SECONDS.service).toBe(ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.service);
     expect(OVEN_RUN_SECONDS.competition).toBe(ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.competition);
-    expect(ROUND_BUDGET_SECONDS).toBe(
-      ROUND_UNIT_SECONDS *
-        (ROUND_TIME_RATIO.test + ROUND_TIME_RATIO.service + ROUND_TIME_RATIO.competition),
-    );
+    expect(ROUND_BUDGET_SECONDS).toBe(ROUND_UNIT_SECONDS * ROUND_BUDGET); // 5s × 30 = 150
     expect(createInitialState().clock).toEqual({
       secondsLeft: ROUND_BUDGET_SECONDS,
       durationSeconds: ROUND_BUDGET_SECONDS,
@@ -129,19 +127,25 @@ describe('reducer: time economy', () => {
     expect(s.runs.test).toBe(OVEN_RUN_SECONDS.test);
     expect(s.runs.service).toBe(OVEN_RUN_SECONDS.service);
     expect(s.runs.competition).toBe(OVEN_RUN_SECONDS.competition);
-    expect(s.clock.secondsLeft).toBe(0); // 10 + 30 + 70 = the whole budget
+    expect(s.clock.secondsLeft).toBe(
+      ROUND_BUDGET_SECONDS - (OVEN_RUN_SECONDS.test + OVEN_RUN_SECONDS.service + OVEN_RUN_SECONDS.competition),
+    ); // 1 Test + 2 Service + 1 Competition = 70s of the 150s budget
   });
 
   it('startRun is a no-op when the run is unaffordable or the oven is busy', () => {
-    // Competition twice would cost 140 > 110: the second start must not run…
-    const afterComp = run(createInitialState(), { type: 'startRun', oven: 'competition' });
-    const s = run(afterComp, { type: 'startRun', oven: 'competition' });
-    expect(s.clock).toBe(afterComp.clock);
-    expect(s.runs).toBe(afterComp.runs);
+    // Three finished Competition runs cost 150s = the whole budget; a fourth cannot fit.
+    const c1 = completeRun(createInitialState(), 'competition');
+    const c2 = completeRun(c1, 'competition');
+    const afterThree = completeRun(c2, 'competition');
+    expect(afterThree.clock.secondsLeft).toBe(0);
+    const s = run(afterThree, { type: 'startRun', oven: 'competition' });
+    expect(s.clock).toBe(afterThree.clock);
+    expect(s.runs).toBe(afterThree.runs);
     // …and a busy oven cannot be double-started either.
-    const s2 = run(afterComp, { type: 'startRun', oven: 'competition' });
+    const early = run(createInitialState(), { type: 'startRun', oven: 'competition' });
+    const s2 = run(early, { type: 'startRun', oven: 'competition' });
     expect(s2.runs.competition).toBe(OVEN_RUN_SECONDS.competition);
-    expect(s2.clock.secondsLeft).toBe(afterComp.clock.secondsLeft);
+    expect(s2.clock.secondsLeft).toBe(early.clock.secondsLeft);
   });
 
   it('tick advances every in-flight countdown; idle tick is a no-op', () => {
@@ -228,25 +232,22 @@ describe('round-state helpers', () => {
   it('isRoundOver is only true once the budget is fully spent', () => {
     expect(isRoundOver(createInitialState())).toBe(false);
     const s = run(createInitialState(), { type: 'startRun', oven: 'competition' });
-    expect(isRoundOver(s)).toBe(false); // 40 left
-    // test + service + competition = the whole budget, running in parallel.
-    const over = run(
-      createInitialState(),
-      { type: 'startRun', oven: 'test' },
-      { type: 'startRun', oven: 'service' },
-      { type: 'startRun', oven: 'competition' },
-    );
+    expect(isRoundOver(s)).toBe(false); // 100s left
+    // Three finished Competition runs = the whole budget, spent serially.
+    const c1 = completeRun(createInitialState(), 'competition');
+    const c2 = completeRun(c1, 'competition');
+    const over = completeRun(c2, 'competition');
     expect(over.clock.secondsLeft).toBe(0);
     expect(isRoundOver(over)).toBe(true);
   });
 
   it('canRunAnyOven tracks the cheapest oven against the remaining budget', () => {
-    expect(canRunAnyOven(createInitialState())).toBe(true); // 110 left
-    const s40 = run(createInitialState(), { type: 'startRun', oven: 'competition' }); // 40 left
-    expect(canRunAnyOven(s40)).toBe(true);
-    const s10 = run(s40, { type: 'startRun', oven: 'service' }); // 10 left
-    expect(canRunAnyOven(s10)).toBe(true); // exactly one Test run still fits
-    const s0 = run(s10, { type: 'startRun', oven: 'test' }); // 0 left
+    expect(canRunAnyOven(createInitialState())).toBe(true); // 150s left
+    const s100 = completeRun(createInitialState(), 'competition'); // 100 left, oven free again
+    expect(canRunAnyOven(s100)).toBe(true);
+    const s50 = completeRun(s100, 'competition'); // 50 left
+    expect(canRunAnyOven(s50)).toBe(true); // a Test run still fits
+    const s0 = completeRun(s50, 'competition'); // 0 left
     expect(s0.clock.secondsLeft).toBe(0);
     expect(canRunAnyOven(s0)).toBe(false); // nothing fits any more
   });
@@ -254,7 +255,7 @@ describe('round-state helpers', () => {
   it('canStartRun mirrors reducer acceptance exactly', () => {
     expect(canStartRun(createInitialState(), 'competition')).toBe(true);
     const afterComp = run(createInitialState(), { type: 'startRun', oven: 'competition' });
-    // 40 left is affordable, but the oven is BUSY (one run per oven at a time).
+    // 100s left is affordable, but the oven is BUSY (one run per oven at a time).
     expect(canStartRun(afterComp, 'competition')).toBe(false);
     expect(canStartRun(afterComp, 'service')).toBe(true);
     // Not affordable: 0 left.
@@ -391,16 +392,16 @@ describe('turbo clock (?turbo=N dev flag)', () => {
   });
 
   it('divides the round-clock constants by N (ratios and budget stay proportional)', () => {
-    setTurboFactor(10);
-    expect(getTurboFactor()).toBe(10);
+    setTurboFactor(5);
+    expect(getTurboFactor()).toBe(5);
     expect(ROUND_UNIT_SECONDS).toBe(1);
     expect(OVEN_RUN_SECONDS.test).toBe(1);
     expect(OVEN_RUN_SECONDS.service).toBe(3);
-    expect(OVEN_RUN_SECONDS.competition).toBe(7);
-    expect(ROUND_BUDGET_SECONDS).toBe(11);
+    expect(OVEN_RUN_SECONDS.competition).toBe(10);
+    expect(ROUND_BUDGET_SECONDS).toBe(30);
   });
 
-  it('turbo=10 produces byte-identical trays and outcomes as normal mode — only faster', () => {
+  it('turbo=5 produces byte-identical trays and outcomes as normal mode — only faster', () => {
     const playRound = (): { trays: Partial<Record<OvenKind, Tray>>; clock: GameState['clock'] } => {
       // Identical player behavior in both modes; ticks are "enough" so every
       // affordable run lands (extra idle ticks are no-ops).
@@ -419,20 +420,20 @@ describe('turbo clock (?turbo=N dev flag)', () => {
     };
 
     const normal = playRound();
-    setTurboFactor(10);
+    setTurboFactor(5);
     const turbo = playRound();
 
     // Byte-identical trays: the sim never saw the turbo factor.
     expect(JSON.stringify(turbo.trays.test)).toBe(JSON.stringify(normal.trays.test));
     expect(JSON.stringify(turbo.trays.service)).toBe(JSON.stringify(normal.trays.service));
 
-    // …but all clock values ran at 1/10 of the duration.
-    expect(ROUND_BUDGET_SECONDS).toBe(11);
-    expect(turbo.clock.durationSeconds).toBe(11);
-    expect(normal.clock.durationSeconds).toBe(110);
-    // test (10s→1s) + service (30s→3s) = 4 turbo-seconds spent vs 40 normal.
-    expect(turbo.clock.secondsLeft).toBe(7);
-    expect(normal.clock.secondsLeft).toBe(70);
+    // …but all clock values ran at 1/5 of the duration.
+    expect(ROUND_BUDGET_SECONDS).toBe(30);
+    expect(turbo.clock.durationSeconds).toBe(30);
+    expect(normal.clock.durationSeconds).toBe(150);
+    // test (5s→1s) + service (15s→3s) = 4 turbo-seconds spent vs 20 normal.
+    expect(turbo.clock.secondsLeft).toBe(26);
+    expect(normal.clock.secondsLeft).toBe(130);
   });
 });
 
@@ -561,9 +562,13 @@ describe('campaign flow: jury tasting and round advance', () => {
 });
 
 describe('failure states (M05 round logic)', () => {
-  it('"Competition Gambler": one big-oven run, no diagnostic runs, served early → insight', () => {
-    const s = run(createInitialState(), { type: 'startRun', oven: 'competition' });
-    const landed = run(s, ...Array.from({ length: OVEN_RUN_SECONDS.competition }, () => ({ type: 'tick' }) as GameAction));
+  it('"Competition Gambler": big-oven runs only, no diagnostic runs, served early → insight', () => {
+    // Two Competition runs = 20 of 30 budget units (≥ 60% spent, ≥ 60% of it
+    // in the big oven) with zero diagnostic runs.
+    const s1 = run(createInitialState(), { type: 'startRun', oven: 'competition' });
+    const landed1 = run(s1, ...Array.from({ length: OVEN_RUN_SECONDS.competition }, () => ({ type: 'tick' }) as GameAction));
+    const s2 = run(landed1, { type: 'startRun', oven: 'competition' });
+    const landed = run(s2, ...Array.from({ length: OVEN_RUN_SECONDS.competition }, () => ({ type: 'tick' }) as GameAction));
     const ended = run(landed, { type: 'endRound' });
     expect(ended.campaign.stage).toBe('insight');
     expect(ended.campaign.outcome).toEqual({ kind: 'lost', reason: 'competitionGambler' });

@@ -1,13 +1,17 @@
 /** Rounded scene tabs directly under the top bar; the active tab merges
- *  visually with the page background (STYLE.md §2). Tap targets ≥ 44px. */
+ *  visually with the page background (STYLE.md §2). Tap targets ≥ 44px.
+ *  `icons` maps scene names to an emoji shown before the label (owner
+ *  feedback: recognizable per-scene symbols so scenes read at a glance). */
 export function SceneTabs({
   scenes,
   active,
   onSelect,
+  icons,
 }: {
   scenes: string[];
   active: string;
   onSelect: (scene: string) => void;
+  icons?: Record<string, string>;
 }) {
   return (
     <nav
@@ -22,6 +26,7 @@ export function SceneTabs({
     >
       {scenes.map((scene) => {
         const isActive = scene === active;
+        const icon = icons?.[scene];
         return (
           <button
             key={scene}
@@ -42,6 +47,11 @@ export function SceneTabs({
               transition: 'background 200ms ease, color 200ms ease',
             }}
           >
+            {icon && (
+              <span aria-hidden style={{ marginRight: 6 }}>
+                {icon}
+              </span>
+            )}
             {scene}
           </button>
         );

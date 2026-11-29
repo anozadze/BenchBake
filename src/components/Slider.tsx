@@ -1,15 +1,21 @@
 import { useId } from 'react';
+import type { ReactNode } from 'react';
 import './Slider.css';
 
 /**
  * Slider — the universal batter-tuning input (STYLE.md §2): accent-colored
  * thumb, label + value readout, ≥44px touch target, keyboard-reachable.
+ * `icon` shows a small emoji before the label (dial/ingredient symbols,
+ * owner feedback 2026-11-29); `footer` renders extra content under the input
+ * (e.g. the quantity pictograms).
  */
 export function Slider({
   label,
   value,
   onChange,
   hint,
+  icon,
+  footer,
 }: {
   label: string;
   /** Current value 0–100. */
@@ -17,12 +23,21 @@ export function Slider({
   onChange: (value: number) => void;
   /** Optional one-line help under the label. */
   hint?: string;
+  /** Optional emoji shown before the label. */
+  icon?: string;
+  /** Optional extra content under the input. */
+  footer?: ReactNode;
 }) {
   const id = useId();
   return (
     <div className="slider">
       <div className="slider__head">
         <label className="slider__label" htmlFor={id}>
+          {icon && (
+            <span aria-hidden style={{ marginRight: 6 }}>
+              {icon}
+            </span>
+          )}
           {label}
         </label>
         <output className="slider__value" htmlFor={id} aria-live="polite">
@@ -40,6 +55,7 @@ export function Slider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />
+      {footer}
     </div>
   );
 }

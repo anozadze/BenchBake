@@ -43,7 +43,7 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
   if (!shown || shownOven === null) {
     return (
       <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-        <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Tasting Map</h1>
+        <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🗺️ Tasting Map</h1>
         <Panel title="Nothing baked yet">
           <p style={{ margin: '0 0 14px', color: 'var(--cocoa)' }}>
             Your trays are empty — nothing has come out of the ovens yet. Mix a
@@ -62,40 +62,53 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Tasting Map</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🗺️ Tasting Map</h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
         Your tray{available.length > 1 ? 's' : ''}, cut into 5×5 tasting pieces.
       </p>
 
       {available.length > 1 && (
-        <div
-          aria-label="Choose which oven's tray to show"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}
-        >
-          {available.map((oven) => {
-            const isActive = oven === shownOven;
-            return (
-              <button
-                key={oven}
-                aria-pressed={isActive}
-                onClick={() => setView(oven)}
-                style={{
-                  minHeight: 44,
-                  padding: '6px 14px',
-                  border: 'none',
-                  borderRadius: 999,
-                  cursor: 'pointer',
-                  fontFamily: 'var(--font-display)',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  background: isActive ? 'var(--choc)' : 'var(--panel-soft)',
-                  color: isActive ? 'var(--oven-text)' : 'var(--cocoa)',
-                }}
-              >
-                {OVEN_LABELS[oven]}
-              </button>
-            );
-          })}
+        <div style={{ marginBottom: 14 }}>
+          <p
+            style={{
+              margin: '0 0 6px',
+              color: 'var(--cocoa)',
+              fontSize: 13,
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+            }}
+          >
+            One tray per oven — tap to switch:
+          </p>
+          <div
+            aria-label="Choose which oven's tray to show"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
+          >
+            {available.map((oven) => {
+              const isActive = oven === shownOven;
+              return (
+                <button
+                  key={oven}
+                  aria-pressed={isActive}
+                  onClick={() => setView(oven)}
+                  style={{
+                    minHeight: 44,
+                    padding: '6px 14px',
+                    border: 'none',
+                    borderRadius: 999,
+                    cursor: 'pointer',
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    background: isActive ? 'var(--choc)' : 'var(--panel-soft)',
+                    color: isActive ? 'var(--oven-text)' : 'var(--cocoa)',
+                  }}
+                >
+                  {OVEN_LABELS[oven]}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

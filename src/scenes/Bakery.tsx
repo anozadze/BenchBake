@@ -1,7 +1,9 @@
-import { useGame, latestRecord } from '../game/store';
+import { useGame, OVEN_RUN_SECONDS, latestRecord } from '../game/store';
 import { Slider } from '../components/Slider';
+import { QuantityIcons } from '../components/QuantityIcons';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { BakeryIllustration } from '../components/BakeryIllustration';
 import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
 
@@ -13,11 +15,34 @@ function leanReadout(chocolate: number, flour: number): string {
   return 'Balanced';
 }
 
-const KNOBS: Array<{ key: 'chocolate' | 'flour' | 'binder' | 'evenness'; label: string; hint: string }> = [
-  { key: 'chocolate', label: 'Chocolate', hint: 'Richness — the star of the mix' },
-  { key: 'flour', label: 'Flour', hint: 'Structure — keeps it together' },
-  { key: 'binder', label: 'Butter & eggs', hint: 'Moisture — binds everything' },
-  { key: 'evenness', label: 'Spreading evenness', hint: 'How evenly you spread the batter' },
+const KNOBS: Array<{
+  key: 'chocolate' | 'flour' | 'binder';
+  label: string;
+  hint: string;
+  icon: string;
+  qtyIcon: string;
+}> = [
+  {
+    key: 'chocolate',
+    label: 'Chocolate',
+    hint: 'Richness — the star of the mix',
+    icon: '🍫',
+    qtyIcon: '🍫',
+  },
+  {
+    key: 'flour',
+    label: 'Flour',
+    hint: 'Structure — keeps it together',
+    icon: '🌾',
+    qtyIcon: '🌾',
+  },
+  {
+    key: 'binder',
+    label: 'Butter & eggs',
+    hint: 'Moisture & binding — wets, holds everything together',
+    icon: '🥚',
+    qtyIcon: '🥚',
+  },
 ];
 
 /**
@@ -74,8 +99,10 @@ function LastRoundNotes() {
 }
 
 /**
- * Bakery — batter tuning scene (M03). Four sliders bound to state.batter via
- * dispatch('setBatter'); a small live recipe card; navigation to the Test Oven.
+ * Bakery — batter tuning scene. The "How a round flows" primer sits at the
+ * TOP (owner feedback: it was at the end and got overlooked), followed by the
+ * three ingredient sliders (with physical quantity icons) and a SEPARATE
+ * preparation panel for spreading evenness (owner: "not a true ingredient").
  * M05: a 'Notes from the last round' panel below the recipe card carries the
  * previous round's jury feedback into the next batter.
  */
@@ -85,25 +112,91 @@ export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) 
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Bakery</h1>
-      <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🥣 Bakery</h1>
+      <p style={{ margin: '0 0 12px', color: 'var(--cocoa)', fontSize: 13 }}>
         Mix your brownie batter. Small nudges matter — the ovens are honest.
       </p>
+
+      {/* Owner feedback: the flow and the three ovens were not obvious —
+          spell the round loop and each oven's purpose out, with costs. */}
+      <Panel title="How a round flows">
+        <p
+          style={{
+            margin: '0 0 10px',
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            fontSize: 15,
+            color: 'var(--choc)',
+          }}
+        >
+          🥣 Mix → 🔥 Bake → 🗺️ Taste → tweak and repeat
+        </p>
+        <ul
+          style={{
+            margin: 0,
+            padding: 0,
+            listStyle: 'none',
+            display: 'grid',
+            gap: 6,
+            color: 'var(--cocoa)',
+            fontSize: 14,
+          }}
+        >
+          <li>
+            🥮 <strong>Test Oven</strong> — {OVEN_RUN_SECONDS.test}s · one perfect piece that
+            tells you everything about your mix. Cheap learning.
+          </li>
+          <li>
+            🍞 <strong>Service Oven</strong> — {OVEN_RUN_SECONDS.service}s · a real tray you can
+            peek at through the window. The workhorse.
+          </li>
+          <li>
+            🏆 <strong>Competition Kitchen</strong> — {OVEN_RUN_SECONDS.competition}s · the
+            official tray the jury counts — and it never lets you peek.
+          </li>
+        </ul>
+        <p style={{ margin: '10px 0 0', color: 'var(--cocoa)', fontSize: 13 }}>
+          All three run at once — each bake costs its seconds from the shared
+          round timer, so spend them where you learn the most.
+        </p>
+      </Panel>
+
+      <div style={{ height: 16 }} />
+
+      <BakeryIllustration />
+
+      <div style={{ height: 16 }} />
 
       <Panel title="Today's mix">
         <div style={{ display: 'grid', gap: 10 }}>
           {KNOBS.map((knob) => (
             <Slider
               key={knob.key}
+              icon={knob.icon}
               label={knob.label}
               hint={knob.hint}
               value={batter[knob.key]}
               onChange={(value) =>
                 dispatch({ type: 'setBatter', key: knob.key, value })
               }
+              footer={<QuantityIcons icon={knob.qtyIcon} value={batter[knob.key]} />}
             />
           ))}
         </div>
+      </Panel>
+
+      <div style={{ height: 16 }} />
+
+      {/* Owner: spreading evenness is a technique, not an ingredient — its own
+          panel, visually separate from the ingredients. */}
+      <Panel title="Preparation">
+        <Slider
+          icon="🥄"
+          label="Spreading evenness"
+          hint="Not an ingredient — how evenly you spread the batter in the tray"
+          value={batter.evenness}
+          onChange={(value) => dispatch({ type: 'setBatter', key: 'evenness', value })}
+        />
       </Panel>
 
       <div style={{ height: 16 }} />

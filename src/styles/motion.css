@@ -1,0 +1,78 @@
+/* Ambient scene-dressing loops (sanctioned 2026-11-29, owner feedback pass:
+   "ovens and bakery should have real images and animations"). These are
+   decorative loops, not interaction transitions — they never gate input and
+   are disabled under prefers-reduced-motion. */
+
+@keyframes bb-glow {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+.bb-glow {
+  animation: bb-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes bb-steam {
+  0% { opacity: 0; transform: translateY(4px); }
+  35% { opacity: 0.75; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+.bb-steam {
+  animation: bb-steam 2.6s ease-out infinite;
+}
+.bb-steam-2 {
+  animation-delay: 1.3s;
+}
+
+@keyframes bb-stir {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(6deg); }
+}
+.bb-stir {
+  animation: bb-stir 3s ease-in-out infinite;
+}
+
+/* Oven storyboard (owner feedback 2026-11-29): door drop-open, tray slide-in,
+   browning brownies, reaching baker arm. Door/arm use transitions so the
+   open/close eases; the tray slide plays once per loading phase. */
+.bb-door {
+  transition: transform 250ms ease, opacity 250ms ease;
+  transform-box: fill-box;
+}
+.bb-door--open {
+  transform: translateY(12px) scaleY(0.3);
+}
+.bb-tray-in {
+  animation: bb-tray-in 1.9s ease-in-out both;
+}
+@keyframes bb-tray-in {
+  from { transform: translateX(70px); }
+  to { transform: translateX(0); }
+}
+@keyframes bb-bake-fill {
+  from { fill: var(--tan); }
+  to { fill: var(--cocoa); }
+}
+.bb-bake-fill {
+  animation: bb-bake-fill 3.5s ease-in-out infinite alternate;
+}
+.bb-arm {
+  transition: transform 250ms ease;
+  transform-box: view-box;
+}
+.bb-arm--reach {
+  transform: rotate(-20deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bb-glow,
+  .bb-steam,
+  .bb-stir,
+  .bb-tray-in,
+  .bb-bake-fill {
+    animation: none;
+  }
+  .bb-door,
+  .bb-arm {
+    transition: none;
+  }
+}

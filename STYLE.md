@@ -90,6 +90,7 @@ The map is the game's data language across Phase 1, the jury, and all Phase 2 fr
 
 - Prefer Framer Motion if present in the runtime; degrade to CSS transitions otherwise (per AGENT.md).
 - Sanctioned patterns: button press (translate + shadow collapse), tray/bake reveal (cells pop in with 30–50ms stagger), timer pill pulse in the last 2 minutes, jury comment cards sliding in. Nothing faster than 150ms or slower than 400ms.
+- **Ambient scene loops (sanctioned 2026-11-29, owner feedback pass):** decorative loops in the inline-SVG scene illustrations — oven-glow pulse while baking (1.6s), steam wisps on a fresh bake (2.6s), stirring spoon in the Bakery (3s). These are dressing, not interaction feedback; they never gate input and are disabled under `prefers-reduced-motion` (see `src/styles/motion.css`).
 - No screen-shake or harsh flash on failure; use a warm dim + the diagnostic insight card.
 
 ## 7. Component inventory (single source of shapes)
@@ -98,8 +99,8 @@ Build these once, reuse everywhere: `TopBar`, `SceneTabs`, `TimerPill`, `Slider`
 
 ## 8. Icons, illustration, sound
 
-- Icons: emoji in demo/mockups; before Phase 1 polish, decide one icon set (e.g. Lucide, stroke style, `--cocoa`) — track in DECISIONS.md.
-- Illustration: none yet; if added later, hand-drawn warm line style, brown ink on cream. Track in DECISIONS.md first.
+- Icons: emoji in demo/mockups; scene tabs, scene titles and the hint bar use emoji symbols per scene (🥣 Bakery, 🥮 Test Oven, 🍞 Service Oven, 🏆 Competition Kitchen, 🗺️ Tasting Map, ⚖️ Jury) — adopted 2026-11-29 after owner feedback that scenes did not "show the actual things". One icon set (e.g. Lucide, stroke style, `--cocoa`) still replaces these before the Phase 1 polish gate — track in DECISIONS.md.
+- Illustration: inline-SVG scene illustrations in a warm line style, brown ink, palette tokens only (`OvenIllustration`, `BakeryIllustration`) — sanctioned 2026-11-29 after owner feedback ("ovens and bakery should have real images and animations"). No raster/external assets.
 - Sound: optional; cozy, soft. Off by default, toggle in top bar. Defer until core loop works.
 
 ## 9. Accessibility floor

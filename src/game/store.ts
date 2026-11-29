@@ -11,7 +11,7 @@
  *
  * M04 time economy (DESIGN.md core loop):
  *   - ONE shared round clock: a time budget the three ovens draw from.
- *   - Oven costs keep the Test : Service : Competition ≈ 1 : 3 : 7 ratio
+ *   - Oven costs keep the Test : Service : Competition ≈ 1 : 3 : 10 ratio
  *     (ROUND_TIME_RATIO) with ONE absolute unit (ROUND_UNIT_SECONDS).
  *   - Starting a run deducts its full cost up front; the per-oven countdown
  *     that follows is cosmetic pacing while the tray "bakes". The round
@@ -49,23 +49,23 @@ import { roundEndFailure, serviceTrayFailure, type FailureKind } from './failure
 
 /**
  * Absolute size of ONE round-budget ratio unit, in seconds. The ratios live
- * in simulation.ts (1 : 3 : 7); this constant is the M04 tuning knob that
- * turns them into real seconds. 10s/unit → Test 10s, Service 30s,
- * Competition 70s, full round budget 110s — sized so ≈3 rounds of playing
- * (oven time + tuning/reading overhead) lands Phase 1 near the owner's hard
- * constraint of ≈10 min of pure gameplay. Measured in M04; retune here.
+ * in simulation.ts (1 : 3 : 10 since the owner's 2026-11-29 feedback pass;
+ * ROUND_BUDGET = 30 units). 5s/unit → Test 5s, Service 15s, Competition 50s,
+ * full round budget 150s (02:30) — exactly 30× Test / 10× Service / 3×
+ * Competition fit into one round (owner-specified distribution, chosen over
+ * a roomier variant for the clean numbers). Retune here.
  *
  * DEV FLAG: the `?turbo=N` URL parameter divides this (and every clock value
  * derived from it) by N, so automated e2e playthroughs run N× faster. The
  * simulation formulas and the production default (factor 1) are untouched —
  * see setTurboFactor/parseTurboFactor below.
  */
-export let ROUND_UNIT_SECONDS = 10;
+export let ROUND_UNIT_SECONDS = 5;
 
 /** Real duration of one oven run, per oven (also the cost deducted up front). */
 export let OVEN_RUN_SECONDS: Record<OvenKind, number> = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
 
-/** Total round budget in seconds (110 = 1:50). */
+/** Total round budget in seconds (150 = 02:30). */
 export let ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
 
 /** Current turbo factor (1 = normal speed). Mutated only by setTurboFactor. */
@@ -91,7 +91,7 @@ export function setTurboFactor(factor: number): void {
     throw new Error(`setTurboFactor: factor must be a finite number ≥ 1 (got ${factor})`);
   }
   turboFactor = factor;
-  ROUND_UNIT_SECONDS = 10 / factor;
+  ROUND_UNIT_SECONDS = 5 / factor;
   OVEN_RUN_SECONDS = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
   ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
 }

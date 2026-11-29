@@ -58,9 +58,10 @@ if (!VALID.includes(SCENARIO)) {
 
 /**
  * Modeled human cadence (seconds), matching the M04 accepted methodology
- * (219s/round = 110s of sequential oven durations + ≈109s reading/tuning
- * dwell; DECISIONS.md M04 timing row). Reading is human time and is NOT
- * scaled by turbo; it scales with --dwell only.
+ * (≈259s/round = 150s of sequential oven durations under the owner's 2026-11-29
+ * 1:3:10 / 02:30 budget + ≈109s reading/tuning dwell; DECISIONS.md M04 timing
+ * row). Reading is human time and is NOT scaled by turbo; it scales with
+ * --dwell only.
  */
 const DWELL_MODEL = {
   tuneSlider: 2, // per slider nudge (read, drag, check)
@@ -167,7 +168,8 @@ async function setSlider(page, label, value) {
   await page.evaluate(
     ({ label: l, value: v }) => {
       const labels = [...document.querySelectorAll('label')];
-      const el = labels.find((n) => n.textContent?.trim() === l);
+      // endsWith: scene sliders may prefix an emoji icon to the label text.
+      const el = labels.find((n) => n.textContent?.trim().endsWith(l));
       if (!el) throw new Error(`slider label not found: ${l}`);
       const input = document.getElementById(el.htmlFor);
       if (!input || input.type !== 'range') throw new Error(`range input not found for ${l}`);
@@ -328,11 +330,17 @@ async function runWin(page) {
   return { rounds, outcome };
 }
 
-/** One Competition-only round → the Gambler insight. */
+/** Two Competition-only rounds' worth of blind runs → the Gambler insight. */
 async function runGambler(page) {
   const t0 = Date.now();
   await gotoScene(page, 'Competition Kitchen');
+  // Two blind runs = 20 of the 30 budget units (≥ 60% spent, ≥ 60% of it in
+  // the big oven) with zero diagnostic runs — the flag threshold under the
+  // owner's 1:3:10 / 30-unit budget (one run no longer trips it).
   await clickButtonByText(page, 'Bake the official tray');
+  await waitBakeDone(page);
+  await clickButtonByText(page, 'Bake the official tray');
+  await waitBakeDone(page);
   await serveToJury(page);
   await page.waitForSelector('[data-testid="insight-screen"]', { timeout: 30000 });
   const title = await page.$eval('[data-testid="insight-title"]', (el) =>

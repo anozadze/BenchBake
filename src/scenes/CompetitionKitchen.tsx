@@ -1,5 +1,6 @@
 import { useGame, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustration';
 import { TastingMap } from '../components/TastingMap';
 import { Slider } from '../components/Slider';
 import type { OvenSettings } from '../game/simulation';
@@ -15,21 +16,25 @@ const COMPETITION_SLIDERS: Array<{
   key: keyof OvenSettings;
   label: string;
   hint: string;
+  icon: string;
 }> = [
   {
     key: 'heat',
     label: 'Heat',
     hint: 'More heat bakes faster — and burns faster.',
+    icon: '🔥',
   },
   {
     key: 'humidity',
     label: 'Humidity',
     hint: 'Moist air slows the bake — sogginess creeps in.',
+    icon: '💧',
   },
   {
     key: 'fan',
     label: 'Fan',
     hint: 'The fan pushes hot air around — it evens things out.',
+    icon: '🌀',
   },
 ];
 
@@ -74,11 +79,13 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
     >
       <div style={{ maxWidth: 680, margin: '0 auto' }}>
         <h1 style={{ margin: '0 0 4px', fontSize: 20, color: 'var(--oven-text)' }}>
-          Competition Kitchen
+          🏆 Competition Kitchen
         </h1>
         <p style={{ margin: '0 0 16px', color: 'var(--oven-text)', fontSize: 13 }}>
-          No gauges. No window. Set the big oven blind — heat, humidity, fan —
-          then wait. You see the tray when it is done.
+          The official oven: the jury counts only what comes out of here. Set
+          the big oven blind — heat, humidity, fan — then wait. No gauges, no
+          window: you see the tray when it is done. The most expensive bake, so
+          commit to it.
         </p>
 
         {/* Dark stage — the countdown as plain text only, no diagnosis */}
@@ -96,6 +103,10 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
             textAlign: 'center',
           }}
         >
+          <OvenIllustration
+            oven="competition"
+            phase={phaseFromCountdown(running, done, state.runs.competition, OVEN_RUN_SECONDS.competition)}
+          />
           {running ? (
             <span
               style={{
@@ -137,9 +148,10 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
             nothing until the tray is out.
           </p>
           <div style={{ display: 'grid', gap: 10 }}>
-            {COMPETITION_SLIDERS.map(({ key, label, hint }) => (
+            {COMPETITION_SLIDERS.map(({ key, label, hint, icon }) => (
               <Slider
                 key={key}
+                icon={icon}
                 label={label}
                 hint={hint}
                 value={state.ovenSettings.competition[key]}

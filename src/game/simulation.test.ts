@@ -216,15 +216,15 @@ describe('oven models', () => {
 /* ------------------------------------------------------- pacing constants */
 
 describe('pacing budget (ratios only, no absolute minutes)', () => {
-  it('oven time costs follow the 1 : 3 : 7 ratio within one round', () => {
+  it('oven time costs follow the 1 : 3 : 10 ratio (owner 2026-11-29): 30/10/3 runs per round', () => {
     expect(ovenTimeCost('test')).toBe(ROUND_TIME_RATIO.test); // 1
     expect(ovenTimeCost('service')).toBe(ROUND_TIME_RATIO.service); // 3
-    expect(ovenTimeCost('competition')).toBe(ROUND_TIME_RATIO.competition); // 7
-    expect(ROUND_BUDGET).toBe(11);
-    expect(timeLeft(0)).toBe(11);
+    expect(ovenTimeCost('competition')).toBe(ROUND_TIME_RATIO.competition); // 10
+    expect(ROUND_BUDGET).toBe(30);
+    expect(timeLeft(0)).toBe(30);
     expect(timeLeft(ROUND_BUDGET + 5)).toBe(0);
-    expect(canAfford('competition', 4)).toBe(true); // 4 + 7 = 11 fits exactly
-    expect(canAfford('competition', 5)).toBe(false);
+    expect(canAfford('competition', 20)).toBe(true); // 20 + 10 = 30 fits exactly
+    expect(canAfford('competition', 21)).toBe(false);
   });
 });
 
@@ -276,15 +276,15 @@ describe('failure states are reachable and detectable', () => {
   });
 
   it('"Competition Gambler": time burned on big-oven runs, nothing learned', () => {
-    // One Competition run = 7 of 11 budget units spent (63.6% ≥ 60% spent and
-    // time share) with zero diagnostic runs — the M04 economy's real worst
-    // case, since a second Competition run never fits the 11-unit budget.
-    expect(detectCompetitionGambler({ competition: 1 })).toBe(true);
+    // Two Competition runs = 20 of 30 budget units spent (≥ 60% spent and
+    // time share) with zero diagnostic runs — the economy's real worst case
+    // under the owner's 1:3:10 / 30-unit budget.
+    expect(detectCompetitionGambler({ competition: 2 })).toBe(true);
   });
 
   it('"Competition Gambler" is not flagged when learning happened or no gamble', () => {
-    expect(detectCompetitionGambler({ competition: 1, service: 1 })).toBe(false); // diagnosed via Service
-    expect(detectCompetitionGambler({ competition: 1, test: 1 })).toBe(false); // diagnosed via Test
+    expect(detectCompetitionGambler({ competition: 2, service: 1 })).toBe(false); // diagnosed via Service
+    expect(detectCompetitionGambler({ competition: 1, test: 1 })).toBe(false); // budget mostly left
     expect(detectCompetitionGambler({ service: 3, test: 1 })).toBe(false); // no gamble at all
   });
 });
