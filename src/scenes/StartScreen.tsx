@@ -166,7 +166,9 @@ export function StartScreen({
               fontSize: 16,
               letterSpacing: 2,
               textTransform: 'uppercase',
-              outline: 'none',
+              /* NO inline outline here: an inline 'none' would beat the
+                 :focus-visible rule below (reviewer M06 finding 3). Mouse
+                 focus is suppressed by the :not(:focus-visible) rule. */
             }}
           />
           <ChunkyButton
