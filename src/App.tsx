@@ -2,9 +2,11 @@ import { useState, useReducer, useEffect, useRef } from 'react';
 import {
   GameContext,
   gameReducer,
-  initialState,
+  createInitialState,
   isRoundOver,
   canRunAnyOven,
+  canServeToJury,
+  currentRound,
   useGame,
 } from './game/store';
 import { TopBar } from './components/TopBar';
@@ -17,6 +19,7 @@ import { ServiceOven } from './scenes/ServiceOven';
 import { CompetitionKitchen } from './scenes/CompetitionKitchen';
 import { TastingMapScene } from './scenes/TastingMap';
 import { Jury } from './scenes/Jury';
+import { InsightScreen } from './scenes/InsightScreen';
 import type { OvenKind } from './game/simulation';
 
 /** Scenes receive navigation only; game data comes from useGame(). */
@@ -24,13 +27,13 @@ interface SceneProps {
   onNavigate: (scene: string) => void;
 }
 
+/** Kitchen scenes the player tabs between DURING a round. */
 const SCENES: Record<string, (props: SceneProps) => React.JSX.Element> = {
   Bakery,
   'Test Oven': TestOven,
   'Service Oven': ServiceOven,
   'Competition Kitchen': CompetitionKitchen,
   'Tasting Map': TastingMapScene,
-  Jury,
 };
 
 /** Per-scene symbol (owner feedback: recognizable icons for every procedure). */
@@ -43,15 +46,9 @@ const SCENE_ICONS: Record<string, string> = {
   Jury: '⚖️',
 };
 
-const OVEN_LABELS: Record<OvenKind, string> = {
-  test: 'Test Oven',
-  service: 'Service Oven',
-  competition: 'Competition Kitchen',
-};
-
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
+  const s = Math.floor(seconds % 60);
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
@@ -61,11 +58,13 @@ interface TrayToast {
   meanScore: number | null;
 }
 
-/** Everything under the Provider — reads the live clock for the TopBar. */
+/** Everything under the Provider — routes the campaign's stages. */
 function GameShell() {
   const { state, dispatch } = useGame();
   const [active, setActive] = useState<keyof typeof SCENES>('Bakery');
   const Scene = SCENES[active];
+  const stage = state.campaign.stage;
+  const round = currentRound(state);
 
   // Run countdowns tick globally: an oven keeps baking wherever the player
   // navigates (all ovens usable in parallel within the round). One tick per
@@ -105,56 +104,110 @@ function GameShell() {
 
   const roundOver = isRoundOver(state);
   const outOfOptions = !roundOver && !canRunAnyOven(state);
-  // The panel waits for in-flight runs: an oven already paid for finishes and
-  // lands its tray, so the player reviews complete maps, not a missing one.
-  const showTimeUp = (roundOver || outOfOptions) && !baking;
+  // Round end is automatic: once the clock is spent (or nothing is affordable
+  // any more) and every paid run has landed, the jury takes over — or a
+  // failure state fires its insight screen. The shell only dispatches.
+  useEffect(() => {
+    if (stage === 'kitchen' && !baking && (roundOver || outOfOptions)) {
+      dispatch({ type: 'endRound' });
+    }
+  }, [stage, baking, roundOver, outOfOptions, dispatch]);
+
+  // A new round opens on the Bakery: the jury's notes panel (the round-end →
+  // next-round feedback loop) lives there, so the next mix starts informed
+  // (playtest-reviewer M05 finding 4).
+  const seenRound = useRef<number>(state.campaign.roundIndex);
+  useEffect(() => {
+    if (state.campaign.roundIndex !== seenRound.current) {
+      seenRound.current = state.campaign.roundIndex;
+      setActive('Bakery');
+    }
+  }, [state.campaign.roundIndex]);
+
+  // Non-kitchen stages are full screens of their own: jury tasting, the
+  // failure insight, and the campaign conclusion. Same chrome, no tabs.
+  if (stage === 'insight') {
+    return (
+      <>
+        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+        <InsightScreen />
+      </>
+    );
+  }
+  if (stage === 'jury' || stage === 'campaignEnd') {
+    return (
+      <>
+        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+        <Jury />
+      </>
+    );
+  }
 
   return (
     <>
-      <TopBar
-        context="Kitchen session · all three ovens unlocked"
-        timerLabel={mmss(state.clock.secondsLeft)}
-      />
+      <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
       <SceneTabs
         scenes={Object.keys(SCENES)}
         active={active}
         onSelect={(s) => setActive(s as keyof typeof SCENES)}
         icons={SCENE_ICONS}
       />
-      {!showTimeUp && (
-        <HintBar
-          active={active}
-          onNavigate={(scene) => setActive(scene as keyof typeof SCENES)}
-        />
-      )}
-      {showTimeUp && (
-        <div
-          role="status"
+      <HintBar
+        active={active}
+        onNavigate={(scene) => setActive(scene as keyof typeof SCENES)}
+      />
+
+      {/* Round event line: the round's story + stress badge, and — once the
+          player is ready to stop — serving the tray to the jury early. */}
+      <div
+        role="status"
+        style={{
+          margin: '12px 16px 0',
+          padding: '10px 16px',
+          background: 'var(--panel)',
+          borderRadius: 'var(--radius)',
+          boxShadow: 'var(--shadow-panel)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15 }}>
+          {round.stressWord === 'Calm' ? '🌤️' : '🧑‍🍳'} {round.event}
+        </strong>
+        <span
           style={{
-            margin: '12px 16px 0',
-            padding: '12px 16px',
-            background: 'var(--panel)',
-            borderRadius: 'var(--radius)',
-            boxShadow: 'var(--shadow-panel)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 12,
+            background: 'var(--panel-soft)',
+            color: 'var(--choc)', /* accent-dark is 3.9:1 on panel-soft — below the 4.5:1 small-text floor (§9) */
+            borderRadius: 999,
+            padding: '2px 12px',
+            fontSize: 12,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            whiteSpace: 'nowrap',
           }}
         >
-          <strong style={{ fontFamily: 'var(--font-display)', fontSize: 16 }}>
-            {roundOver ? "Time's up! The kitchen closes." : 'Not enough time for another run.'}
-          </strong>
-          <span style={{ flex: 1, minWidth: 180, color: 'var(--cocoa)', fontSize: 13 }}>
-            {roundOver
-              ? 'The round budget is spent. Review your tasting maps — or start a new round.'
-              : 'The remaining time is smaller than the quickest oven. Review your maps, or start fresh.'}
-          </span>
-          <ChunkyButton onClick={() => dispatch({ type: 'newRound' })}>
-            Start a new round
+          {round.stressWord}
+        </span>
+        <span style={{ flex: 1 }} />
+        {canServeToJury(state) && (
+          <ChunkyButton ghost onClick={() => dispatch({ type: 'endRound' })}>
+            Serve to the jury →
           </ChunkyButton>
-        </div>
-      )}
+        )}
+      </div>
+
+      <main
+        key={active}
+        style={{
+          flex: 1,
+          animation: 'scene-in 200ms ease',
+          borderTop: '2px solid var(--panel-soft)',
+        }}
+      >
+        <Scene onNavigate={(scene) => setActive(scene as keyof typeof SCENES)} />
+      </main>
       {toast && (
         <div
           role="status"
@@ -176,40 +229,24 @@ function GameShell() {
           }}
         >
           <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15 }}>
-            🧁 Fresh tray out of the {OVEN_LABELS[toast.oven]}!
+            {toast.oven === 'competition' ? '🏆' : toast.oven === 'service' ? '🍞' : '🥮'}{' '}
+            Tray out of the {toast.oven === 'competition' ? 'Competition Kitchen' : `${toast.oven} oven`}
           </strong>
-          <span style={{ color: 'var(--cocoa)', fontSize: 13 }}>
-            Average score:{' '}
-            <strong style={{ color: 'var(--choc)' }}>
-              {toast.meanScore === null ? '—' : Math.round(toast.meanScore)}
-            </strong>{' '}
-            — cut it up and see where it went right.
+          <span style={{ fontSize: 14, color: 'var(--cocoa)' }}>
+            {toast.meanScore !== null
+              ? `Average score: ${Math.round(toast.meanScore)}/100.`
+              : 'The tray landed.'}
           </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <ChunkyButton
-              onClick={() => {
-                setToast(null);
-                setActive('Tasting Map');
-              }}
-            >
-              Open the Tasting Map →
-            </ChunkyButton>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <ChunkyButton ghost onClick={() => setToast(null)}>
               Later
+            </ChunkyButton>
+            <ChunkyButton onClick={() => { setToast(null); setActive('Tasting Map'); }}>
+              Open the Tasting Map →
             </ChunkyButton>
           </div>
         </div>
       )}
-      <main
-        key={active}
-        style={{
-          flex: 1,
-          animation: 'scene-in 200ms ease',
-          borderTop: '2px solid var(--panel-soft)',
-        }}
-      >
-        <Scene onNavigate={(scene) => setActive(scene as keyof typeof SCENES)} />
-      </main>
       <style>{`@keyframes scene-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
     </>
   );
@@ -217,7 +254,7 @@ function GameShell() {
 
 /** The Provider element lives here: useReducer must be called in a component. */
 export function App() {
-  const [state, dispatch] = useReducer(gameReducer, initialState);
+  const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   return (
     <GameContext.Provider value={{ state, dispatch }}>
       <GameShell />

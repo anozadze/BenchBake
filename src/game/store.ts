@@ -36,8 +36,12 @@ import {
   type BatterParams,
   type OvenKind,
   type OvenSettings,
+  type RunRequest,
   type Tray,
 } from './simulation';
+import { FINAL_WIN_MEAN, roundDef, type RoundDef } from './rounds';
+import { juryVerdict, type JuryVerdict } from './jury';
+import { roundEndFailure, serviceTrayFailure, type FailureKind } from './failures';
 
 /* ============================================================================
  * TUNABLES
@@ -50,18 +54,65 @@ import {
  * full round budget 150s (02:30) — exactly 30× Test / 10× Service / 3×
  * Competition fit into one round (owner-specified distribution, chosen over
  * a roomier variant for the clean numbers). Retune here.
+ *
+ * DEV FLAG: the `?turbo=N` URL parameter divides this (and every clock value
+ * derived from it) by N, so automated e2e playthroughs run N× faster. The
+ * simulation formulas and the production default (factor 1) are untouched —
+ * see setTurboFactor/parseTurboFactor below.
  */
-export const ROUND_UNIT_SECONDS = 5;
+export let ROUND_UNIT_SECONDS = 5;
 
 /** Real duration of one oven run, per oven (also the cost deducted up front). */
-export const OVEN_RUN_SECONDS: Record<OvenKind, number> = {
-  test: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.test, // 10
-  service: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.service, // 30
-  competition: ROUND_UNIT_SECONDS * ROUND_TIME_RATIO.competition, // 70
-};
+export let OVEN_RUN_SECONDS: Record<OvenKind, number> = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
 
 /** Total round budget in seconds (150 = 02:30). */
-export const ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
+export let ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
+
+/** Current turbo factor (1 = normal speed). Mutated only by setTurboFactor. */
+let turboFactor = 1;
+
+function buildOvenRunSeconds(unitSeconds: number): Record<OvenKind, number> {
+  return {
+    test: unitSeconds * ROUND_TIME_RATIO.test,
+    service: unitSeconds * ROUND_TIME_RATIO.service,
+    competition: unitSeconds * ROUND_TIME_RATIO.competition,
+  };
+}
+
+/**
+ * Turbo-clock dev flag (DECISIONS.md, M05 speedup): divides every round-clock
+ * constant by `factor` so scripted playthroughs run N× faster. Call ONCE at
+ * app startup, before any state exists (main.tsx does it from the URL param).
+ * The simulation itself is never touched — same inputs still produce the same
+ * trays, only the countdowns and the round budget shrink.
+ */
+export function setTurboFactor(factor: number): void {
+  if (!Number.isFinite(factor) || factor < 1) {
+    throw new Error(`setTurboFactor: factor must be a finite number ≥ 1 (got ${factor})`);
+  }
+  turboFactor = factor;
+  ROUND_UNIT_SECONDS = 5 / factor;
+  OVEN_RUN_SECONDS = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
+  ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
+}
+
+/** The active turbo factor (1 outside automated runs). */
+export function getTurboFactor(): number {
+  return turboFactor;
+}
+
+/**
+ * Pure parser for the `?turbo=N` URL parameter: returns the integer factor,
+ * or 1 when the parameter is absent/invalid. Exported for unit testing —
+ * main.tsx feeds it `window.location.search`.
+ */
+export function parseTurboFactor(search: string): number {
+  const raw = new URLSearchParams(search).get('turbo');
+  if (raw === null) return 1;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > 1000) return 1;
+  return value;
+}
 
 /**
  * The Test Oven is idealized (DESIGN.md): the precision oven self-regulates,
@@ -71,12 +122,17 @@ export const ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
 const TEST_OVEN_SETTINGS: OvenSettings = { heat: 0, humidity: 0, fan: 0 };
 
 /**
- * Starting heat/humidity/fan for the Service and Competition ovens. Chosen
- * mid-range so a balanced batter lands mildly imperfect (gooey center, crisp
- * edges) — the player tunes from here with each oven's feedback.
+ * Starting heat/humidity/fan for the Service and Competition ovens (M05
+ * difficulty tuning). Heat starts LOW (30): with the doneness model, untuned
+ * dials under-bake the tray (raw centers), so oven tuning has a visible,
+ * necessary effect instead of the defaults already being a winning bake.
+ * Verified in the M05 tuning pass:
+ *   - untouched dials + ANY batter stay below the final win bar (best ≈ 65),
+ *   - the untuned Qualifier-2 rush run trips "Crowded Tray" (raw 9, mean ≈ 56),
+ *   - tuned dials still reach ≈ 88 in the big oven (winnable with margin).
  */
 export const STARTING_OVEN_SETTINGS: OvenSettings = {
-  heat: 55,
+  heat: 30,
   humidity: 30,
   fan: 50,
 };
@@ -89,12 +145,67 @@ const VERDICT_GREAT_MIN = 85;
 /** Mean score above which the Test Oven verdict is encouraging. */
 const VERDICT_OK_MIN = 65;
 
+/**
+ * The starting batter (M05 difficulty tuning): deliberately off the ideal
+ * blend so the player must USE the cheap ovens' feedback to tune before the
+ * final. IDEAL_RECIPE is (40/35/25) — the jury's win bar is unreachable with
+ * this starting mix and the starting oven settings alone. Binder 12 (not 15)
+ * keeps the bar out of reach even with PERFECTLY tuned oven dials (verified:
+ * grid-best ≈ 68 < 70), so tuning the MIX, not just the dials, is mandatory.
+ */
+const STARTING_BATTER: BatterParams = {
+  chocolate: 60,
+  flour: 25,
+  binder: 12,
+  evenness: 60,
+};
+
 /* ============================================================================
  * TYPES (public API)
  * ========================================================================== */
 
 /** Ovens the player can adjust settings on. The Test Oven self-regulates. */
 export type AdjustableOven = Exclude<OvenKind, 'test'>;
+
+/** Where the campaign currently is — one full-screen stage at a time. */
+export type CampaignStage =
+  /** A kitchen round is (still) being played. */
+  | 'kitchen'
+  /** The round ended; the jury is tasting the official tray. */
+  | 'jury'
+  /** A failure state fired; its diagnostic insight screen is up. */
+  | 'insight'
+  /** The campaign is over (won or lost on the final's jury score). */
+  | 'campaignEnd';
+
+/** The jury's verdict on one round's official tray, kept for the feedback loop. */
+export interface RoundRecord {
+  roundIndex: number;
+  roundLabel: string;
+  /**
+   * The official tray the jury tasted. The round's best tray in the
+   * qualifiers (Competition, else Service, else Test); in the FINAL only the
+   * Competition Kitchen's tray counts (DESIGN.md) — null when it never ran.
+   */
+  tray: Tray | null;
+  verdict: JuryVerdict;
+}
+
+/** Why the campaign ended. 'jury' = the final tray missed the win bar. */
+export type CampaignOutcome =
+  | { kind: 'won' }
+  | { kind: 'lost'; reason: FailureKind | 'jury' };
+
+/** The whole campaign arc: which round, which stage, how it ended. */
+export interface CampaignState {
+  /** Index into ROUNDS (0 = Qualifier 1). */
+  roundIndex: number;
+  stage: CampaignStage;
+  /** Set only once the campaign has ended. */
+  outcome: CampaignOutcome | null;
+  /** The jury's verdicts, round by round — the next-round feedback loop. */
+  history: RoundRecord[];
+}
 
 /** The whole game state — pure, serializable data (save/resume friendly). */
 export interface GameState {
@@ -108,6 +219,8 @@ export interface GameState {
   lastOven: OvenKind | null;
   /** Per-oven countdown (seconds left) while that oven is baking; parallel runs allowed. */
   runs: Partial<Record<OvenKind, number>>;
+  /** Runs STARTED this round, per oven — the failure detectors' time story. */
+  runCounts: Partial<Record<OvenKind, number>>;
   /**
    * THE shared round clock: the kitchen's time budget. `secondsLeft` only
    * shrinks when a run starts (its cost is deducted up front) — it does not
@@ -117,6 +230,7 @@ export interface GameState {
     secondsLeft: number;
     durationSeconds: number;
   };
+  campaign: CampaignState;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -128,30 +242,56 @@ export type GameAction =
   /**
    * Begin a run in the given oven: deducts the oven's full time cost from the
    * round clock and starts that oven's cosmetic countdown. No-op when the run
-   * is unaffordable or the oven is already baking.
+   * is unaffordable, the oven is already baking, or the round is over.
    */
   | { type: 'startRun'; oven: OvenKind }
   /** Advance every in-flight countdown by one second; at 0 a tray lands. */
   | { type: 'tick' }
-  /** Start a new round: budget reset, trays cleared; batter and settings survive. */
-  | { type: 'newRound' };
+  /**
+   * End the round and hand the official tray to the jury. Fires when the
+   * clock runs out, when nothing is affordable any more, or when the player
+   * serves early. A failure state turns the round end into an insight screen
+   * instead; otherwise the jury tasting begins.
+   */
+  | { type: 'endRound' }
+  /** Leave the jury tasting: next round (qualifier) or campaign end (final). */
+  | { type: 'continueFromJury' }
+  /** Start the whole campaign over from Qualifier 1 (fresh kitchen). */
+  | { type: 'restartCampaign' };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
  * ========================================================================== */
 
-/** The starting kitchen: a middle-of-the-road batter, nothing baked yet. */
-export const initialState: GameState = {
-  batter: { chocolate: 40, flour: 35, binder: 25, evenness: 70 },
-  ovenSettings: {
-    service: { ...STARTING_OVEN_SETTINGS },
-    competition: { ...STARTING_OVEN_SETTINGS },
-  },
-  trays: {},
-  lastOven: null,
-  runs: {},
-  clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
-};
+/** A fresh kitchen for round `roundIndex`; batter/settings carried over. */
+function freshRound(base: GameState, roundIndex: number): GameState {
+  return {
+    ...base,
+    trays: {},
+    lastOven: null,
+    runs: {},
+    runCounts: {},
+    clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
+    campaign: { ...base.campaign, roundIndex, stage: 'kitchen' },
+  };
+}
+
+/** A brand-new campaign from Qualifier 1, with the starting mix and dials. */
+export function createInitialState(): GameState {
+  return {
+    batter: { ...STARTING_BATTER },
+    ovenSettings: {
+      service: { ...STARTING_OVEN_SETTINGS },
+      competition: { ...STARTING_OVEN_SETTINGS },
+    },
+    trays: {},
+    lastOven: null,
+    runs: {},
+    runCounts: {},
+    clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
+    campaign: { roundIndex: 0, stage: 'kitchen', outcome: null, history: [] },
+  };
+}
 
 function clamp0to100(value: number): number {
   if (!Number.isFinite(value)) return 0; // defensive: NaN/Infinity → 0
@@ -186,8 +326,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'startRun': {
-      // Round over, oven busy, or not enough budget: the action is a no-op.
-      // (Scenes disable the buttons; the reducer stays safe regardless.)
+      // Campaign not in a kitchen round, oven busy, or not enough budget:
+      // the action is a no-op. (Scenes disable the buttons; the reducer stays
+      // safe regardless.)
+      if (state.campaign.stage !== 'kitchen') return state;
       if (state.runs[action.oven] !== undefined) return state;
       if (!canAfford(action.oven, spentUnits(state))) return state;
       return {
@@ -197,6 +339,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           secondsLeft: Math.max(0, state.clock.secondsLeft - OVEN_RUN_SECONDS[action.oven]),
         },
         runs: { ...state.runs, [action.oven]: OVEN_RUN_SECONDS[action.oven] },
+        runCounts: {
+          ...state.runCounts,
+          [action.oven]: (state.runCounts[action.oven] ?? 0) + 1,
+        },
       };
     }
 
@@ -205,6 +351,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       let trays = state.trays;
       let lastOven = state.lastOven;
       const runs: Partial<Record<OvenKind, number>> = {};
+      let landedService: Tray | undefined;
       for (const [ovenKey, secondsLeft] of Object.entries(state.runs)) {
         const oven = ovenKey as OvenKind;
         const next = (secondsLeft ?? 0) - 1;
@@ -213,27 +360,122 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           continue;
         }
         // Countdown hit 0: the tray lands. Same batter + same settings → same
-        // tray, because runSimulation is deterministic (derived seed).
-        const tray = runSimulation({
+        // tray, because runSimulation is deterministic (derived seed). The
+        // Service Oven also carries the ROUND's environmental rush.
+        const stress = oven === 'service' ? roundDef(state.campaign.roundIndex).serviceStress : 0;
+        const request: RunRequest = {
           batter: state.batter,
-          settings:
-            oven === 'test' ? TEST_OVEN_SETTINGS : state.ovenSettings[oven],
+          settings: oven === 'test' ? TEST_OVEN_SETTINGS : state.ovenSettings[oven],
           oven,
-        });
+          serviceStress: stress,
+        };
+        const tray = runSimulation(request);
         trays = { ...trays, [oven]: tray };
         lastOven = oven;
+        if (oven === 'service') landedService = tray;
       }
+
+      // "Crowded Tray" fires the moment its tray lands: the rush ruined THIS
+      // tray, so the round ends on the spot with its insight screen.
+      if (landedService) {
+        const request: RunRequest = {
+          batter: state.batter,
+          settings: state.ovenSettings.service,
+          oven: 'service',
+          serviceStress: roundDef(state.campaign.roundIndex).serviceStress,
+        };
+        const failure = serviceTrayFailure(request, landedService);
+        if (failure) {
+          return {
+            ...state,
+            trays,
+            lastOven,
+            runs: {},
+            campaign: {
+              ...state.campaign,
+              stage: 'insight',
+              outcome: { kind: 'lost', reason: failure },
+            },
+          };
+        }
+      }
+
       return { ...state, trays, lastOven, runs };
     }
 
-    case 'newRound': {
+    case 'endRound': {
+      // The kitchen must be quiet: in-flight runs already paid for finish
+      // first (the shell waits for them). Only a kitchen round can end.
+      if (state.campaign.stage !== 'kitchen') return state;
+      if (Object.keys(state.runs).length > 0) return state;
+
+      // Failure states first — they preempt the jury with an insight screen.
+      const failure = roundEndFailure({
+        runCounts: state.runCounts,
+        testTray: state.trays.test,
+        competitionTray: state.trays.competition,
+      });
+      if (failure) {
+        return {
+          ...state,
+          campaign: {
+            ...state.campaign,
+            stage: 'insight',
+            outcome: { kind: 'lost', reason: failure },
+          },
+        };
+      }
+
+      // Jury tasting of the round's official tray. Qualifiers: whatever the
+      // player brought out (Competition, else Service, else Test). The final:
+      // ONLY the Competition Kitchen's tray counts (DESIGN.md) — anything
+      // else is an empty table to the jury.
+      const round = roundDef(state.campaign.roundIndex);
+      const official =
+        round.kind === 'final'
+          ? state.trays.competition
+          : (state.trays.competition ?? state.trays.service ?? state.trays.test);
+      const record: RoundRecord = {
+        roundIndex: state.campaign.roundIndex,
+        roundLabel: round.label,
+        tray: official ?? null,
+        verdict: juryVerdict(official),
+      };
       return {
         ...state,
-        trays: {},
-        lastOven: null,
-        runs: {},
-        clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
+        campaign: {
+          ...state.campaign,
+          stage: 'jury',
+          history: [...state.campaign.history, record],
+        },
       };
+    }
+
+    case 'continueFromJury': {
+      if (state.campaign.stage !== 'jury') return state;
+      const round = roundDef(state.campaign.roundIndex);
+      const lastRecord = state.campaign.history[state.campaign.history.length - 1];
+
+      if (round.kind === 'final') {
+        // The final's jury score decides the campaign (win bar: FINAL_WIN_MEAN).
+        const won = lastRecord.verdict.passed && lastRecord.verdict.score >= FINAL_WIN_MEAN;
+        return {
+          ...state,
+          campaign: {
+            ...state.campaign,
+            stage: 'campaignEnd',
+            outcome: won ? { kind: 'won' } : { kind: 'lost', reason: 'jury' },
+          },
+        };
+      }
+
+      // Qualifier: on to the next round — batter and oven settings survive,
+      // the kitchen gets a fresh budget, and the stress rises with the round.
+      return freshRound(state, state.campaign.roundIndex + 1);
+    }
+
+    case 'restartCampaign': {
+      return createInitialState();
     }
 
     default: {
@@ -248,9 +490,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
  * PURE HELPERS (used by scenes and the shell)
  * ========================================================================== */
 
-/** Round budget already spent, converted back to ratio units. */
+/**
+ * Round budget already spent, converted back to ratio units. Rounded to 6
+ * decimals purely as float hygiene: with a turbo factor like 3 the clock
+ * values are non-representable fractions, and an unrounded 9.999…≈10 would
+ * wrongly refuse the last affordable run. Normal play (factor 1) is exact.
+ */
 export function spentUnits(state: GameState): number {
-  return (state.clock.durationSeconds - state.clock.secondsLeft) / ROUND_UNIT_SECONDS;
+  const raw = (state.clock.durationSeconds - state.clock.secondsLeft) / ROUND_UNIT_SECONDS;
+  return Math.round(raw * 1e6) / 1e6;
 }
 
 /** Whether the round's budget is fully spent (the kitchen time is up). */
@@ -260,8 +508,8 @@ export function isRoundOver(state: GameState): boolean {
 
 /**
  * Whether ANY oven can still be afforded. Below the Test Oven's cost there is
- * nothing left to learn from — the shell offers a new round instead of a
- * dead end. (Jury tasting takes over the round end in M05.)
+ * nothing left to learn from — the shell hands the round to the jury instead
+ * of a dead end (endRound → jury tasting / failure state).
  */
 export function canRunAnyOven(state: GameState): boolean {
   return canAfford('test', spentUnits(state));
@@ -269,7 +517,27 @@ export function canRunAnyOven(state: GameState): boolean {
 
 /** Whether the given oven can still start a run right now. */
 export function canStartRun(state: GameState, oven: OvenKind): boolean {
-  return state.runs[oven] === undefined && canAfford(oven, spentUnits(state));
+  return (
+    state.campaign.stage === 'kitchen' &&
+    state.runs[oven] === undefined &&
+    canAfford(oven, spentUnits(state))
+  );
+}
+
+/** Whether the player may serve the current round to the jury right now. */
+export function canServeToJury(state: GameState): boolean {
+  return state.campaign.stage === 'kitchen' && Object.keys(state.runs).length === 0;
+}
+
+/** The round the campaign is currently in (Qualifier 1, 2, or The Final). */
+export function currentRound(state: GameState): RoundDef {
+  return roundDef(state.campaign.roundIndex);
+}
+
+/** The most recent jury verdict record, if any — the feedback loop's source. */
+export function latestRecord(state: GameState): RoundRecord | null {
+  const history = state.campaign.history;
+  return history.length > 0 ? history[history.length - 1] : null;
 }
 
 /* ============================================================================

@@ -1,0 +1,90 @@
+/* InsightCard — the M05 failure-diagnostics card (STYLE.md §7 inventory).
+   Warm, rounded panel — NEVER red-alarm (STYLE.md §1: failing is friendly).
+   Same card language as Panel, plus room for the big emoji + headline. */
+
+.insight-card {
+  background: var(--panel);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-panel);
+  padding: 28px 28px 26px;
+  max-width: 560px;
+  width: 100%;
+  animation: insight-card-in 250ms ease both;
+}
+
+.insight-card__emoji {
+  font-size: 44px;
+  line-height: 1;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.insight-card__title {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--choc);
+  text-align: center;
+}
+
+.insight-card__headline {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  /* Large text (≥18.66px bold) → the sanctioned accent-dark treatment meets
+     the 3:1 large-text floor on --panel (§9); at 17px it would need 4.5:1. */
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--accent-dark);
+  text-align: center;
+}
+
+.insight-card__body {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: var(--cocoa);
+  white-space: pre-line; /* the failure copy carries its own soft line breaks */
+}
+
+.insight-card__lessons-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--choc);
+}
+
+.insight-card__lessons {
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+.insight-card__lesson {
+  position: relative;
+  padding-left: 26px;
+  font-size: 14px;
+  color: var(--cocoa);
+}
+
+/* Friendly bullet: a warm oven-glow dot, not a harsh marker. */
+.insight-card__lesson::before {
+  content: '🍪';
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 14px;
+}
+
+@keyframes insight-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { useGame, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
+import { useGame, isRoundOver, canStartRun, currentRound, OVEN_RUN_SECONDS } from '../game/store';
 import { Slider } from '../components/Slider';
 import { OvenWindow } from '../components/OvenWindow';
 import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustration';
@@ -75,6 +75,11 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
   const running = state.runs.service !== undefined;
   const done = !running && tray !== null;
 
+  // The round's environmental rush (M05): perceptible as a badge + changed
+  // copy, not just a number. Calm rounds render exactly as before.
+  const round = currentRound(state);
+  const rushed = round.serviceStress > 0;
+
   const roundOver = isRoundOver(state);
   const canRun = canStartRun(state, 'service');
 
@@ -101,11 +106,31 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
 
   return (
     <div style={{ maxWidth: 1280, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🍞 Service Oven</h1>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, margin: '0 0 4px' }}>
+        <h1 style={{ margin: 0, fontSize: 20 }}>🍞 Service Oven</h1>
+        {rushed && (
+          <span
+            role="status"
+            aria-label={`Service stress: ${round.stressWord}`}
+            style={{
+              background: 'var(--panel-soft)',
+              color: 'var(--choc)', /* accent-dark is 3.9:1 on panel-soft — below the 4.5:1 small-text floor (§9) */
+              borderRadius: 999,
+              padding: '3px 12px',
+              fontSize: 12,
+              fontFamily: 'var(--font-display)',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {round.stressWord}
+          </span>
+        )}
+      </div>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
-        The big working oven of the kitchen — the middle ground: a real tray,
-        peek notes through the window, and heat/humidity/fan you control. Tune
-        it, bake, and read what went wrong.
+        {rushed
+          ? 'The kitchen is packed — the oven runs hotter and patchier than you set it. Peek through the window before you commit the round.'
+          : 'The big working oven of the kitchen — the middle ground: a real tray, peek notes through the window, and heat/humidity/fan you control. Tune it, bake, and read what went wrong.'}
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
@@ -113,9 +138,10 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
         <div style={{ ...column, maxWidth: 340 }}>
           <Panel title="Oven dials">
             <div style={{ display: 'grid', gap: 10 }}>
-              {SERVICE_SLIDERS.map(({ key, label, hint }) => (
+              {SERVICE_SLIDERS.map(({ key, label, hint, icon }) => (
                 <Slider
                   key={key}
+                  icon={icon}
                   label={label}
                   hint={hint}
                   value={settings[key]}

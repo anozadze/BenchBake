@@ -257,8 +257,14 @@ export const FAILURE_THRESHOLDS = {
   CROWDED_TRAY_MEAN_MAX: 60,
   /** "Competition Gambler": big-oven runs eat ≥ this share of the round budget... */
   COMPETITION_GAMBLER_TIME_SHARE: 0.6,
-  /** ...the budget is exhausted... */
-  COMPETITION_GAMBLER_EXHAUSTED: 1.0,
+  /**
+   * ...and the round ended with ≥ this share of the budget actually spent.
+   * 0.6, not 1.0: under the M04 up-front-cost economy a diagnostic-free round
+   * tops out at 7 of 11 units (one Competition run), so demanding a fully
+   * spent budget would make the failure unreachable. The caller only
+   * evaluates the detector once the round HAS ended (M05 round logic).
+   */
+  COMPETITION_GAMBLER_SPENT_SHARE: 0.6,
   /** ...and nothing diagnosable (Test/Service) was learned. */
   COMPETITION_GAMBLER_MIN_DIAGNOSTIC_RUNS: 1,
 } as const;
@@ -622,10 +628,11 @@ export function detectCrowdedTray(request: RunRequest, serviceTray: Tray): boole
 }
 
 /**
- * "Competition Gambler" — burned all round time on big-oven runs without a
+ * "Competition Gambler" — burned the round's time on big-oven runs without a
  * single diagnosable Test/Service run (no window, no gauges, no learning).
  * `ovenRunCounts` = runs per oven within the round; time math uses the ratio
- * budget only (absolute minutes are M04/M05 territory).
+ * budget only (absolute minutes are M04/M05 territory). Call this at ROUND
+ * END only: "spent share" presumes the round is over (M05 round logic).
  */
 export function detectCompetitionGambler(
   ovenRunCounts: Partial<Record<OvenKind, number>>,
@@ -638,9 +645,9 @@ export function detectCompetitionGambler(
   );
   const diagnosticRuns =
     (ovenRunCounts.test ?? 0) + (ovenRunCounts.service ?? 0);
-  const exhausted = totalUnits >= ROUND_BUDGET * th.COMPETITION_GAMBLER_EXHAUSTED;
+  const spentOut = totalUnits >= ROUND_BUDGET * th.COMPETITION_GAMBLER_SPENT_SHARE;
   const competitionDominated =
     competitionUnits >= ROUND_BUDGET * th.COMPETITION_GAMBLER_TIME_SHARE;
   const learnedNothing = diagnosticRuns < th.COMPETITION_GAMBLER_MIN_DIAGNOSTIC_RUNS;
-  return exhausted && competitionDominated && learnedNothing;
+  return spentOut && competitionDominated && learnedNothing;
 }

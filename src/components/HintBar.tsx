@@ -16,8 +16,8 @@ interface Hint {
 
 /**
  * Derive the plain-English "what do I do now?" hint from the game state.
- * The round-end case is handled by the Time's-up panel in App, so this
- * covers only the active round.
+ * The round-end cases are handled by the jury/insight screens in App, so
+ * this covers only the active round (kitchen stage).
  */
 function nextStepHint(
   active: string,
