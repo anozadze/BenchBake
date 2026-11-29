@@ -99,3 +99,36 @@ export function markCodeKnownExisting(code: string): void {
 export function isCodeKnownExisting(code: string): boolean {
   return readKnownCodes().includes(code);
 }
+
+/* ============================================================================
+ * "This campaign's score was already posted" — persisted across reloads (M07).
+ *
+ * The shell submits one board row per finished campaign. Without a persisted
+ * marker, resuming a save that sits at the campaignEnd stage would re-post
+ * the row on every reload (module memory is lost). Keyed per code: a new
+ * campaign gets a NEW code, so a per-code marker can never suppress a
+ * legitimate replay's row.
+ * ========================================================================== */
+
+function scorePostedKey(code: string): string {
+  return `benchbake-score-posted:${code}`;
+}
+
+/** Remember that this code's campaign-end score was posted (with its context). */
+export function markScorePosted(code: string, context: string): void {
+  try {
+    localStorage.setItem(scorePostedKey(code), context);
+  } catch {
+    // localStorage unavailable: the in-memory ref in the shell still dedupes
+    // within the session; only the cross-reload knowledge is lost.
+  }
+}
+
+/** Whether this exact campaign end (code + context) was already posted. */
+export function isScorePosted(code: string, context: string): boolean {
+  try {
+    return localStorage.getItem(scorePostedKey(code)) === context;
+  } catch {
+    return false;
+  }
+}

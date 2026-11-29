@@ -359,6 +359,19 @@ export const SPRITES = {
     '.kwwwwwwk.',
     '..kkkkkk..',
   ],
+  medal: [
+    '.kk....kk.',
+    'kddk..kddk',
+    'kddd..dddk',
+    '.kddddddk.',
+    '..kddddk..',
+    '..koooook.',
+    '.koooooook',
+    '.koohhoook.',
+    '.koooooook',
+    '..koooook.',
+    '...kkkk...',
+  ],
 } as const;
 
 export type PixelIconName = keyof typeof SPRITES;
@@ -408,6 +421,7 @@ const EMOJI_ALIAS: Record<string, PixelIconName> = {
   '🔔': 'bell',
   '🌅': 'sun',
   '🎲': 'die',
+  '🏅': 'medal',
 };
 
 /** Render a game-data emoji as its pixel icon (emoji fallback if unmapped). */

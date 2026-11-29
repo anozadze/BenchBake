@@ -113,6 +113,9 @@ async function startServer() {
     cwd: process.cwd(),
     shell: process.platform === 'win32',
     stdio: 'pipe',
+    // Force the Supabase env EMPTY: a project .env must not make harness runs
+    // depend on the owner's cloud (empty string wins over .env in Vite).
+    env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
   });
   const started = new Promise((resolve, reject) => {
     // Vite's banner carries ANSI codes (even around the port number), so
