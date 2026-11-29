@@ -42,6 +42,21 @@ import {
 import { FINAL_WIN_MEAN, ROUNDS, roundDef, type RoundDef } from './rounds';
 import { juryVerdict, type JuryVerdict } from './jury';
 import { roundEndFailure, serviceTrayFailure, type FailureKind } from './failures';
+import {
+  MAX_CARD_ITERATIONS,
+  createFranchiseState,
+  iterationWallSeconds,
+  kitchenIds,
+  kitchenProfile,
+  planRuns,
+  runFranchiseKitchen,
+  staffComments,
+  type FranchiseIteration,
+  type FranchiseRun,
+  type FranchiseState,
+  type InstructionCard,
+  type KitchenId,
+} from './franchise';
 
 /* ============================================================================
  * TUNABLES
@@ -207,6 +222,9 @@ export interface CampaignState {
   history: RoundRecord[];
 }
 
+/** The two halves of the game (DESIGN.md transition Phase 1 → Phase 2). */
+export type GamePhase = 'campaign' | 'franchise';
+
 /** The whole game state — pure, serializable data (save/resume friendly). */
 export interface GameState {
   /**
@@ -216,6 +234,8 @@ export interface GameState {
    * unavailable — the game then runs from local autosave only).
    */
   saveCode: string | null;
+  /** Which half the player is in: the Phase 1 campaign or Phase 2 franchise. */
+  phase: GamePhase;
   /** Batter the player is currently tuning (0–100 per knob). */
   batter: BatterParams;
   /** Heat/humidity/fan for the Service and Competition ovens. */
@@ -238,6 +258,11 @@ export interface GameState {
     durationSeconds: number;
   };
   campaign: CampaignState;
+  /**
+   * Phase 2 state — set once the player hands the winning recipe to the
+   * franchise kitchens; null throughout Phase 1.
+   */
+  franchise: FranchiseState | null;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -275,7 +300,34 @@ export type GameAction =
    * continue-code load, M06). The caller MUST pass it through
    * coerceGameState first and only dispatch when that returned a state.
    */
-  | { type: 'hydrateSave'; state: GameState };
+  | { type: 'hydrateSave'; state: GameState }
+  /* ------------------------------ Phase 2: The Franchise (M08) ---------- */
+  /**
+   * Hand the winning Phase 1 recipe to the four franchise kitchens: carries
+   * over the recipe card (batter + settings) and the winning tray, and opens
+   * the handover screen. Only legal after a WON campaign.
+   */
+  | { type: 'enterFranchise' }
+  /** Leave the handover screen: open the instruction-card editor. */
+  | { type: 'openCardEditor' }
+  /** Pin or free one kitchen's oven settings ("my settings" vs "their habits"). */
+  | { type: 'setCardOvenPinned'; kitchen: KitchenId; pinned: boolean }
+  /** Set one heat/humidity/fan knob on one kitchen's instruction card. */
+  | { type: 'setCardOvenSetting'; kitchen: KitchenId; key: keyof OvenSettings; value: number }
+  /** Pin or free one kitchen's mix ("follow my recipe card" vs their habit). */
+  | { type: 'setCardMixExact'; kitchen: KitchenId; exact: boolean }
+  /** Pin or free one kitchen's spreading ("like my card" vs their habit). */
+  | { type: 'setCardSpreadExact'; kitchen: KitchenId; exact: boolean }
+  /**
+   * Send the drafted cards to all four kitchens: starts the parallel bake
+   * countdowns and deducts the iteration's wall time.
+   */
+  | { type: 'sendCards' }
+  /**
+   * From the comparison screen: refine and resend (iteration+1), when the
+   * season's iteration budget allows it.
+   */
+  | { type: 'refineCards' };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -309,12 +361,93 @@ export function createInitialState(): GameState {
     runCounts: {},
     clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
     campaign: { roundIndex: 0, stage: 'kitchen', outcome: null, history: [] },
+    phase: 'campaign',
+    franchise: null,
   };
 }
 
 function clamp0to100(value: number): number {
   if (!Number.isFinite(value)) return 0; // defensive: NaN/Infinity → 0
   return Math.min(100, Math.max(0, value));
+}
+
+/* ============================================================================
+ * PHASE 2 REDUCER HELPERS (pure — franchise.ts owns the game logic)
+ * ========================================================================== */
+
+/** The franchise state, or null when the action is out of phase (a no-op). */
+function requireFranchise(state: GameState): FranchiseState | null {
+  if (state.phase !== 'franchise' || !state.franchise) return null;
+  return state.franchise;
+}
+
+/** `withFranchise` for state that may be mid-edit (franchise can't be null here). */
+function withFranchise(state: GameState, franchise: FranchiseState): GameState {
+  return { ...state, franchise };
+}
+
+/** Replace one kitchen's drafted card (card-editor actions only). */
+function withCard(
+  franchise: FranchiseState,
+  state: GameState,
+  kitchen: KitchenId,
+  card: InstructionCard,
+): GameState {
+  return withFranchise(state, {
+    ...franchise,
+    cards: { ...franchise.cards, [kitchen]: card },
+  });
+}
+
+/**
+ * One franchise tick: every in-flight kitchen counts down; at 0 its tray
+ * lands (deterministic — profile × card × recipe card decide it) and the
+ * staff comments are written. When ALL four trays have landed, the
+ * comparison screen opens and the iteration is filed into the history.
+ */
+function franchiseTick(state: GameState): GameState {
+  const franchise = requireFranchise(state);
+  if (!franchise || franchise.stage !== 'baking') return state;
+
+  let changed = false;
+  const runs: Partial<Record<KitchenId, FranchiseRun>> = {};
+  for (const id of kitchenIds()) {
+    const run = franchise.runs[id];
+    if (!run) continue;
+    if (run.tray) {
+      runs[id] = run; // already landed
+      continue;
+    }
+    const next = run.secondsLeft - 1;
+    changed = true;
+    if (next > 0) {
+      runs[id] = { ...run, secondsLeft: next };
+      continue;
+    }
+    // The kitchen's bake is done: the tray comes back with staff comments.
+    const card = franchise.cards[id];
+    const tray = runFranchiseKitchen(kitchenProfile(id), card, franchise.iteration, franchise.playerBatter);
+    runs[id] = { ...run, secondsLeft: 0, tray, comments: staffComments(kitchenProfile(id), tray) };
+  }
+  if (!changed) return state;
+
+  const allLanded = kitchenIds().every((id) => runs[id]?.tray);
+  if (!allLanded) {
+    return withFranchise(state, { ...franchise, runs });
+  }
+  // File the completed iteration and open the comparison screen.
+  const filed: FranchiseIteration = {
+    index: franchise.iteration,
+    cards: { ...franchise.cards },
+    runs: runs as Record<KitchenId, FranchiseRun>,
+    wallSeconds: iterationWallSeconds(runs as Record<KitchenId, FranchiseRun>),
+  };
+  return withFranchise(state, {
+    ...franchise,
+    stage: 'comparison',
+    runs,
+    results: [...franchise.results, filed],
+  });
 }
 
 /**
@@ -366,6 +499,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'tick': {
+      if (state.phase === 'franchise') return franchiseTick(state);
       if (Object.keys(state.runs).length === 0) return state; // nothing baking
       let trays = state.trays;
       let lastOven = state.lastOven;
@@ -506,6 +640,104 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       // The caller validated via coerceGameState; the reducer trusts the shape
       // and replaces the state wholesale (resume = continue the exact game).
       return action.state;
+    }
+
+    /* --------------------------------------------------------------------
+     * Phase 2: The Franchise (M08). All guards keep the reducer pure and
+     * total: wrong-phase or malformed requests are no-ops, never crashes.
+     * ------------------------------------------------------------------ */
+    case 'enterFranchise': {
+      if (state.phase !== 'campaign') return state;
+      if (state.campaign.stage !== 'campaignEnd') return state;
+      if (state.campaign.outcome?.kind !== 'won') return state;
+      const record = state.campaign.history[state.campaign.history.length - 1];
+      if (!record?.tray?.cells) return state; // a won final always has a tray; stay honest
+      return {
+        ...state,
+        phase: 'franchise',
+        franchise: createFranchiseState(
+          record.tray,
+          state.batter,
+          state.ovenSettings.competition,
+        ),
+      };
+    }
+
+    case 'openCardEditor': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'handover') return state;
+      return withFranchise(state, { ...franchise, stage: 'cardEditor' });
+    }
+
+    case 'setCardOvenPinned': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'cardEditor') return state;
+      const card = franchise.cards[action.kitchen];
+      return withCard(franchise, state, action.kitchen, {
+        ...card,
+        // Pinning carries the recipe card's settings in as the starting point.
+        ovenSettings: action.pinned
+          ? (card.ovenSettings ?? { ...franchise.playerSettings })
+          : null,
+      });
+    }
+
+    case 'setCardOvenSetting': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'cardEditor') return state;
+      const card = franchise.cards[action.kitchen];
+      if (!card.ovenSettings) return state; // freedom allowed: nothing to set
+      return withCard(franchise, state, action.kitchen, {
+        ...card,
+        ovenSettings: {
+          ...card.ovenSettings,
+          [action.key]: clamp0to100(action.value),
+        },
+      });
+    }
+
+    case 'setCardMixExact': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'cardEditor') return state;
+      const card = franchise.cards[action.kitchen];
+      return withCard(franchise, state, action.kitchen, { ...card, mixExact: action.exact });
+    }
+
+    case 'setCardSpreadExact': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'cardEditor') return state;
+      const card = franchise.cards[action.kitchen];
+      return withCard(franchise, state, action.kitchen, { ...card, spreadExact: action.exact });
+    }
+
+    case 'sendCards': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'cardEditor') return state;
+      const runs = planRuns(franchise.cards, ROUND_UNIT_SECONDS);
+      return withFranchise(state, {
+        ...franchise,
+        stage: 'baking',
+        runs,
+        // The iteration's wall time is booked up front: kitchens bake in
+        // parallel, so the day costs the slowest kitchen's bake.
+        timeSpentSeconds: franchise.timeSpentSeconds + iterationWallSeconds(runs),
+      });
+    }
+
+    case 'refineCards': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'comparison') return state;
+      if (franchise.iteration >= MAX_CARD_ITERATIONS) return state;
+      // The last cards become the next draft: refining builds on what the
+      // kitchens just did (the iteration loop, PHASE2.md core loop step 5).
+      const last = franchise.results[franchise.results.length - 1];
+      return withFranchise(state, {
+        ...franchise,
+        stage: 'cardEditor',
+        iteration: franchise.iteration + 1,
+        cards: last ? { ...last.cards } : franchise.cards,
+        runs: {},
+      });
     }
 
     default: {

@@ -237,7 +237,16 @@ function CampaignEnd() {
         </Panel>
       )}
 
+      {won && (
+        <ChunkyButton
+          testId="franchise-enter"
+          onClick={() => dispatch({ type: 'enterFranchise' })}
+        >
+          Send the recipe to four franchise kitchens →
+        </ChunkyButton>
+      )}
       <ChunkyButton
+        ghost
         testId="campaign-restart"
         onClick={() => dispatch({ type: 'restartCampaign' })}
       >

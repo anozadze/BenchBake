@@ -6,7 +6,8 @@
  *
  *   --turbo=N        the ?turbo=N clock speedup (default 10). turbo=1 runs
  *                    real-time durations — use it for the pacing measurement.
- *   --scenario=NAME  win | gambler | champion | crowded   (default: win)
+ *   --scenario=NAME  win | gambler | champion | crowded | franchise
+ *                                                                    (default: win)
  *   --url=URL        reuse an already-running server instead of spawning one
  *                    (default: spawn `vite --port 5199` in this repo)
  *   --dwell=F        human-cadence dwell multiplier for the pacing model
@@ -17,13 +18,17 @@
  * times, jury scores, outcome, console errors) and exit code 0/1.
  *
  * Scenarios:
- *   win      — 2 qualifiers + final, tuned toward the ideal blend, Test +
+ *   win      — 2 qualifiers + final, tuned toward the ideal blend, Test + *
  *              Service + Competition each round → campaign won.
  *   gambler  — Competition-only rounds → "Competition Gambler" insight.
  *   champion — near-perfect Test piece, then a cold/humid big oven →
  *              "Test Oven Champion" insight.
  *   crowded  — empty Qualifier 1, then a rushed, untuned Service run in
  *              Qualifier 2 → "Crowded Tray" insight.
+ *   franchise — win Phase 1, hand the recipe over, then play up to 3 full
+ *              Phase 2 card/compare iterations (write cards → kitchens bake
+ *              → comparison). Reports per-iteration wall seconds — at
+ *              turbo=1 + dwell=1 that is the pacing acceptance number.
  *
  * Examples:
  *   node scripts/e2e/full-round.mjs --turbo=10 --scenario=win
@@ -48,7 +53,7 @@ const DWELL = parseFloat(args.dwell ?? '0') || 0;
 const BASE_URL = args.url ?? null;
 const PORT = 5199;
 
-const VALID = ['win', 'gambler', 'champion', 'crowded'];
+const VALID = ['win', 'gambler', 'champion', 'crowded', 'franchise'];
 if (!VALID.includes(SCENARIO)) {
   console.error(`Unknown scenario "${SCENARIO}". Valid: ${VALID.join(', ')}`);
   process.exit(2);
@@ -70,6 +75,9 @@ const DWELL_MODEL = {
   readInsight: 20, // read a failure insight screen
   readEvent: 5, // read the round event banner
   navigate: 2, // scene tab navigation
+  readHandover: 20, // read the Phase 2 handover screen (recipe card + map)
+  writeCards: 30, // write/adjust one iteration's four instruction cards
+  readComparison: 25, // read the comparison screen (5 maps + staff comments)
 };
 
 function dwell(seconds) {
@@ -407,6 +415,155 @@ async function runCrowded(page) {
   return { outcome: 'lost:crowdedTray', wallSeconds: (Date.now() - t0) / 1000 };
 }
 
+/* --------------------------------------------------- Phase 2: franchise */
+
+const KITCHEN_IDS = ['corner', 'butter', 'mill', 'sunny'];
+
+/** Click a button by text WITHIN one kitchen's card panel. */
+async function clickInKitchen(page, kitchen, text, timeoutMs = 15000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const clicked = await page.evaluate(
+      ({ kitchen: k, text: t }) => {
+        const panel = document.querySelector(`[data-kitchen="${k}"]`);
+        if (!panel) return false;
+        const btn = [...panel.querySelectorAll('button')].find(
+          (b) => b.textContent?.trim().includes(t) && !b.disabled,
+        );
+        if (!btn) return false;
+        btn.click();
+        return true;
+      },
+      { kitchen, text },
+    );
+    if (clicked) return;
+    await sleep(100);
+  }
+  throw new Error(`clickInKitchen timed out: ${kitchen} "${text}"`);
+}
+
+/** Set a slider by label WITHIN one kitchen's card panel (React-safe). */
+async function setSliderIn(page, kitchen, label, value) {
+  await page.evaluate(
+    ({ kitchen: k, label: l, value: v }) => {
+      const panel = document.querySelector(`[data-kitchen="${k}"]`);
+      if (!panel) throw new Error(`kitchen panel not found: ${k}`);
+      const labels = [...panel.querySelectorAll('label')];
+      const el = labels.find((n) => n.textContent?.trim() === l);
+      if (!el) throw new Error(`slider label not found in ${k}: ${l}`);
+      const input = document.getElementById(el.htmlFor);
+      if (!input || input.type !== 'range') throw new Error(`range input not found for ${l}`);
+      const setter = Object.getOwnPropertyDescriptor(
+        window.HTMLInputElement.prototype,
+        'value',
+      ).set;
+      setter.call(input, String(v));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    { kitchen, label, value },
+  );
+  await dwell(DWELL_MODEL.tuneSlider);
+}
+
+/** Wait for the comparison screen; return the number of maps shown (5 expected). */
+async function waitForComparison(page, timeoutMs = 120000) {
+  await page.waitForSelector('[data-testid="franchise-comparison"]', { timeout: timeoutMs });
+  return page.evaluate(
+    () => ({
+      maps:
+        document.querySelectorAll('[data-testid^="compare-"]').length,
+      seasonSpent: document.body.innerText.includes("season's cards are spent") ||
+        document.body.innerText.includes('season’s cards are spent'),
+      refine: !!document.querySelector('[data-testid="franchise-refine"]'),
+    }),
+  );
+}
+
+/**
+ * One full Phase 2 card/compare iteration: write cards (exercise the
+ * mechanics — pin an oven + sliders + a freedom on one kitchen), send, wait
+ * for the parallel bake, read the comparison. Returns the iteration's wall
+ * seconds — at turbo=1 + dwell=1, the pacing acceptance number.
+ */
+async function playFranchiseIteration(page, iteration) {
+  const t0 = Date.now();
+  await page.waitForSelector('[data-testid="franchise-editor"]', { timeout: 30000 });
+  await dwell(DWELL_MODEL.writeCards);
+
+  if (iteration === 1) {
+    // Exercise the card mechanics: pin Butter & Bell's oven, tune it
+    // transferably, and pin the mix — the rest stay fully free.
+    await clickInKitchen(page, 'butter', 'My oven settings');
+    await setSliderIn(page, 'butter', 'Oven heat', 45);
+    await setSliderIn(page, 'butter', 'Steam', 10);
+    await setSliderIn(page, 'butter', 'Fan', 60);
+    await clickInKitchen(page, 'butter', 'Follow my recipe card');
+  }
+
+  await page.click('[data-testid="franchise-send"]');
+  await page.waitForSelector('[data-testid="franchise-baking"]', { timeout: 30000 });
+  const compare = await waitForComparison(page);
+  if (compare.maps !== 5) {
+    throw new Error(`comparison shows ${compare.maps} maps, expected 5`);
+  }
+  await dwell(DWELL_MODEL.readComparison);
+  return { wallSeconds: (Date.now() - t0) / 1000, ...compare };
+}
+
+/** Win Phase 1, then play the 3-iteration franchise season. */
+async function runFranchise(page) {
+  // Phase 1: the tuned win path (the recipe that gets handed over).
+  for (let i = 0; i < 3; i++) await playTunedRound(page, i);
+  await page.waitForSelector('[data-testid="campaign-end"]', { timeout: 30000 });
+  const outcome = await page.$eval('[data-testid="campaign-outcome"]', (el) =>
+    (el.textContent ?? '').toLowerCase().includes('won') ? 'won' : 'lost',
+  );
+  if (outcome !== 'won') throw new Error('expected to WIN the campaign before the franchise');
+
+  // The handover: recipe card + winning map carried over.
+  await page.click('[data-testid="franchise-enter"]');
+  await page.waitForSelector('[data-testid="franchise-handover"]', { timeout: 30000 });
+  await dwell(DWELL_MODEL.readHandover);
+  await page.click('[data-testid="franchise-open-editor"]');
+
+  // Up to 3 card/compare iterations (the season's hard budget).
+  const iterations = [];
+  for (let i = 1; i <= 3; i++) {
+    const result = await playFranchiseIteration(page, i);
+    iterations.push({ iteration: i, ...result });
+    if (i < 3) {
+      if (!result.refine) throw new Error(`iteration ${i}: refine button missing`);
+      await page.click('[data-testid="franchise-refine"]');
+    } else if (!result.seasonSpent) {
+      throw new Error('iteration 3: the season-end note is missing');
+    }
+  }
+
+  // Distinctness check: the four kitchens' tray means must differ under the
+  // same round of cards (read the DOM's aria-labels from the last comparison).
+  const distinct = await page.evaluate(() => {
+    const ids = ['corner', 'butter', 'mill', 'sunny'];
+    const means = ids.map((id) => {
+      const panel = document.querySelector(`[data-testid="compare-${id}"]`);
+      const scores = [...panel.querySelectorAll('text')].map((t) =>
+        parseFloat(t.textContent ?? ''),
+      );
+      return scores.reduce((a, b) => a + b, 0) / scores.length;
+    });
+    return Math.max(...means) - Math.min(...means);
+  });
+  if (distinct < 3) {
+    throw new Error(`kitchen maps too similar under identical-ish cards: spread ${distinct}`);
+  }
+
+  return {
+    outcome: 'franchise:3-iterations',
+    iterations,
+    kitchenSpread: distinct,
+  };
+}
+
 /* ------------------------------------------------------------------- main */
 
 async function main() {
@@ -443,7 +600,7 @@ async function main() {
       await clickButtonByText(page, 'Start a new campaign');
     }
 
-    const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded }[SCENARIO];
+    const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded, franchise: runFranchise }[SCENARIO];
     const result = await runner(page);
 
     Object.assign(summary, result, { ok: true });
