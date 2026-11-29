@@ -429,6 +429,12 @@ async function main() {
     await page.goto(url, { waitUntil: 'networkidle0' });
     await page.waitForSelector('button', { timeout: 30000 });
 
+    // M06: the app opens on the start screen (resume flow). A fresh harness
+    // run always starts a new campaign.
+    if (await page.$('[data-testid="start-screen"]')) {
+      await clickButtonByText(page, 'Start a new campaign');
+    }
+
     const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded }[SCENARIO];
     const result = await runner(page);
 

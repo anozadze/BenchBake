@@ -39,7 +39,7 @@ import {
   type RunRequest,
   type Tray,
 } from './simulation';
-import { FINAL_WIN_MEAN, roundDef, type RoundDef } from './rounds';
+import { FINAL_WIN_MEAN, ROUNDS, roundDef, type RoundDef } from './rounds';
 import { juryVerdict, type JuryVerdict } from './jury';
 import { roundEndFailure, serviceTrayFailure, type FailureKind } from './failures';
 
@@ -209,6 +209,13 @@ export interface CampaignState {
 
 /** The whole game state — pure, serializable data (save/resume friendly). */
 export interface GameState {
+  /**
+   * The campaign's continue code (M06), canonical 4 chars without the
+   * `BAKE-` display prefix. Assigned by the shell when a campaign starts
+   * (kept in state so it survives reloads); null until then (e.g. Web Crypto
+   * unavailable — the game then runs from local autosave only).
+   */
+  saveCode: string | null;
   /** Batter the player is currently tuning (0–100 per knob). */
   batter: BatterParams;
   /** Heat/humidity/fan for the Service and Competition ovens. */
@@ -257,7 +264,18 @@ export type GameAction =
   /** Leave the jury tasting: next round (qualifier) or campaign end (final). */
   | { type: 'continueFromJury' }
   /** Start the whole campaign over from Qualifier 1 (fresh kitchen). */
-  | { type: 'restartCampaign' };
+  | { type: 'restartCampaign' }
+  /**
+   * Give the campaign its continue code (shell-generated, M06). Keeps the
+   * reducer pure: the code arrives as data, entropy never enters the store.
+   */
+  | { type: 'assignSaveCode'; code: string }
+  /**
+   * Replace the whole state with a validated saved state (local resume or
+   * continue-code load, M06). The caller MUST pass it through
+   * coerceGameState first and only dispatch when that returned a state.
+   */
+  | { type: 'hydrateSave'; state: GameState };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -279,6 +297,7 @@ function freshRound(base: GameState, roundIndex: number): GameState {
 /** A brand-new campaign from Qualifier 1, with the starting mix and dials. */
 export function createInitialState(): GameState {
   return {
+    saveCode: null,
     batter: { ...STARTING_BATTER },
     ovenSettings: {
       service: { ...STARTING_OVEN_SETTINGS },
@@ -478,6 +497,17 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return createInitialState();
     }
 
+    case 'assignSaveCode': {
+      if (state.saveCode === action.code) return state;
+      return { ...state, saveCode: action.code };
+    }
+
+    case 'hydrateSave': {
+      // The caller validated via coerceGameState; the reducer trusts the shape
+      // and replaces the state wholesale (resume = continue the exact game).
+      return action.state;
+    }
+
     default: {
       // Exhaustiveness guard: a new action variant must be handled above.
       const _never: never = action;
@@ -538,6 +568,169 @@ export function currentRound(state: GameState): RoundDef {
 export function latestRecord(state: GameState): RoundRecord | null {
   const history = state.campaign.history;
   return history.length > 0 ? history[history.length - 1] : null;
+}
+
+/* ============================================================================
+ * SAVE/RESUME VALIDATION (M06)
+ * ========================================================================== */
+
+/** Canonical continue-code shape — mirrors CODE_PATTERN in saveService.ts. */
+const SAVE_CODE_PATTERN = /^[0-9A-HJKMNP-TV-Z]{4}$/;
+
+const OVEN_KINDS = ['test', 'service', 'competition'] as const;
+const CAMPAIGN_STAGES = ['kitchen', 'jury', 'insight', 'campaignEnd'] as const;
+
+function asClampedNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, value))
+    : fallback;
+}
+
+function asOvenSettings(value: unknown): OvenSettings {
+  const o = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
+  return {
+    heat: asClampedNumber(o.heat, 0),
+    humidity: asClampedNumber(o.humidity, 0),
+    fan: asClampedNumber(o.fan, 0),
+  };
+}
+
+function asPlainObject(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/**
+ * Validate + normalize an untrusted save payload into a GameState. Returns
+ * null when an essential piece is missing or malformed — the caller shows an
+ * honest error instead of hydrating a broken kitchen. Field-level values are
+ * clamped/normalized (0–100 knobs, known stage/oven names) so a slightly
+ * stale or hand-edited save still hydrates into a playable state; trays are
+ * the sim's own serializable output and pass through after a shape check.
+ */
+export function coerceGameState(raw: unknown): GameState | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const r = asPlainObject(raw);
+
+  const batterRaw = asPlainObject(r.batter);
+  if (
+    typeof batterRaw.chocolate !== 'number' ||
+    typeof batterRaw.flour !== 'number' ||
+    typeof batterRaw.binder !== 'number' ||
+    typeof batterRaw.evenness !== 'number'
+  ) {
+    return null;
+  }
+  const batter: BatterParams = {
+    chocolate: asClampedNumber(batterRaw.chocolate, 0),
+    flour: asClampedNumber(batterRaw.flour, 0),
+    binder: asClampedNumber(batterRaw.binder, 0),
+    evenness: asClampedNumber(batterRaw.evenness, 0),
+  };
+
+  const settingsRaw = asPlainObject(r.ovenSettings);
+  if (!settingsRaw.service || !settingsRaw.competition) return null;
+  const ovenSettings: Record<AdjustableOven, OvenSettings> = {
+    service: asOvenSettings(settingsRaw.service),
+    competition: asOvenSettings(settingsRaw.competition),
+  };
+
+  const clockRaw = asPlainObject(r.clock);
+  if (
+    typeof clockRaw.secondsLeft !== 'number' ||
+    typeof clockRaw.durationSeconds !== 'number' ||
+    clockRaw.secondsLeft < 0 ||
+    clockRaw.durationSeconds <= 0
+  ) {
+    return null;
+  }
+
+  const campaignRaw = asPlainObject(r.campaign);
+  const stage = campaignRaw.stage;
+  if (
+    typeof campaignRaw.roundIndex !== 'number' ||
+    !Number.isInteger(campaignRaw.roundIndex) ||
+    campaignRaw.roundIndex < 0 ||
+    campaignRaw.roundIndex >= ROUNDS.length ||
+    typeof stage !== 'string' ||
+    !(CAMPAIGN_STAGES as readonly string[]).includes(stage) ||
+    !Array.isArray(campaignRaw.history)
+  ) {
+    return null;
+  }
+  const outcomeRaw = campaignRaw.outcome;
+  let outcome: CampaignOutcome | null = null;
+  if (outcomeRaw !== null && outcomeRaw !== undefined) {
+    const kind = asPlainObject(outcomeRaw).kind;
+    if (kind === 'won') {
+      outcome = { kind: 'won' };
+    } else if (kind === 'lost') {
+      outcome = { kind: 'lost', reason: asPlainObject(outcomeRaw).reason as FailureKind | 'jury' };
+    } else {
+      return null;
+    }
+  }
+  const history = campaignRaw.history.map((entry) => {
+    const e = asPlainObject(entry);
+    const tray = e.tray === null || e.tray === undefined ? null : asPlainObject(e.tray).cells ? (e.tray as Tray) : null;
+    return {
+      roundIndex: typeof e.roundIndex === 'number' ? e.roundIndex : 0,
+      roundLabel: typeof e.roundLabel === 'string' ? e.roundLabel : '',
+      tray,
+      verdict: e.verdict as JuryVerdict,
+    } satisfies RoundRecord;
+  });
+
+  const lastOven =
+    typeof r.lastOven === 'string' && (OVEN_KINDS as readonly string[]).includes(r.lastOven)
+      ? (r.lastOven as OvenKind)
+      : null;
+  const saveCode =
+    typeof r.saveCode === 'string' && SAVE_CODE_PATTERN.test(r.saveCode) ? r.saveCode : null;
+
+  // Trays must at least be { cells: array } (the sim's serializable output);
+  // countdowns/counts must be numbers. Anything else = corrupt save → reject
+  // rather than hydrate something the map/jury scenes would crash on.
+  const traysRaw = asPlainObject(r.trays);
+  const trays: GameState['trays'] = {};
+  for (const oven of OVEN_KINDS) {
+    const tray = traysRaw[oven];
+    if (tray === undefined || tray === null) continue;
+    if (!Array.isArray(asPlainObject(tray).cells)) return null;
+    trays[oven] = tray as GameState['trays'][OvenKind];
+  }
+  const asNumbers = (value: unknown): Record<string, number> | null => {
+    const out: Record<string, number> = {};
+    for (const [key, num] of Object.entries(asPlainObject(value))) {
+      if (typeof num !== 'number' || !Number.isFinite(num) || num < 0) return null;
+      out[key] = num;
+    }
+    return out;
+  };
+  const runs = asNumbers(r.runs);
+  const runCounts = asNumbers(r.runCounts);
+  if (runs === null || runCounts === null) return null;
+
+  return {
+    saveCode,
+    batter,
+    ovenSettings,
+    trays,
+    lastOven,
+    runs: runs as GameState['runs'],
+    runCounts: runCounts as GameState['runCounts'],
+    clock: {
+      secondsLeft: clockRaw.secondsLeft,
+      durationSeconds: clockRaw.durationSeconds,
+    },
+    campaign: {
+      roundIndex: campaignRaw.roundIndex,
+      stage: stage as CampaignStage,
+      outcome,
+      history,
+    },
+  };
 }
 
 /* ============================================================================
