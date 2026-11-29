@@ -1,6 +1,6 @@
 # BenchBake — Roadmap
 
-From an empty repo to the owner's definition of "final game", in small, session-sized milestones (16 after the 2026-11-29 restructure). This index is the entry point; each milestone has its own spec in this folder.
+From an empty repo to the owner's definition of "final game", in small, session-sized milestones (order restructured 2026-11-29/30: M14–M18 slotted around the parked M10–M13). This index is the entry point; each milestone has its own spec in this folder.
 
 ## The goal (owner interview, 2026-11-29)
 
@@ -29,13 +29,14 @@ From an empty repo to the owner's definition of "final game", in small, session-
 | M09 | Certification, fidelity & fragile-recipe payoff | M08 | [M09](M09-certification-payoff.md) | ☑ |
 | M14 | Guided tour & accessibility | M09 | [M14](M14-guided-tour-accessibility.md) | ☑ |
 | M15 | Classroom live mode | M14, owner approval | *(spec pending — [RESTRUCTURE-PROPOSAL](RESTRUCTURE-PROPOSAL.md))* | ☐ |
-| M16 | Economy & the designed trap | M15, owner approval | *(spec pending — [RESTRUCTURE-PROPOSAL](RESTRUCTURE-PROPOSAL.md))* | ☐ |
-| M10 | Drift episodes "Find the drift" ×2 | M16 | [M10](M10-drift-episodes.md) | ☐ |
+| M17 | Butter/eggs split (batter model refinement) | M15 | [M17](M17-butter-eggs-split.md) | ☐ |
+| M10 | Drift episodes "Find the drift" ×2 | M17 | [M10](M10-drift-episodes.md) | ☐ |
 | M11 | Audio & SFX | M10 | [M11](M11-audio-sfx.md) | ☐ |
-| M12 | Phone & polish QA pass | M11 | [M12](M12-phone-polish-qa.md) | ☐ |
+| M18 | Competition MEA package & deeper progression | M11, owner digest | *(DRAFT — [M18](M18-mea-progression-DRAFT.md))* | ☐ |
+| M12 | Phone & polish QA pass (incl. Warm Bakery re-skin) | M18 | [M12](M12-phone-polish-qa.md) | ☐ |
 | M13 | Instructor debrief sheet & launch hardening | M12 | [M13](M13-debrief-launch.md) | ☐ |
 
-Restructured 2026-11-29 (owner decision, benchmark = self-driving greenhouse): the old linear chain is reordered to M09 → M14 → M15 → M16 → M10 → M11 → M12 → M13; M15+ start only with owner approval. See DECISIONS.md.
+Restructured 2026-11-29/30 (owner decisions, benchmark = self-driving greenhouse): M16 was retired by concept-lock v2 (no outside teaching concepts); plan v3 APPROVED — final order M14 → M15 → M17 → M10 → M11 → M18 → M12 → M13; M15+ start only with owner approval. See DECISIONS.md.
 
 Status legend: ☐ not started · ◐ in progress · ☑ done (checklist in the spec file all ticked).
 
