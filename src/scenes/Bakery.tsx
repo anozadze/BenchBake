@@ -126,37 +126,42 @@ export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) 
 
       <div style={{ height: 16 }} />
 
-      <Panel title="Today's mix">
-        <div style={{ display: 'grid', gap: 10 }}>
-          {KNOBS.map((knob) => (
-            <Slider
-              key={knob.key}
-              icon={knob.icon}
-              label={knob.label}
-              hint={knob.hint}
-              value={batter[knob.key]}
-              onChange={(value) =>
-                dispatch({ type: 'setBatter', key: knob.key, value })
-              }
-              footer={<QuantityIcons icon={knob.qtyIcon} value={batter[knob.key]} />}
-            />
-          ))}
-        </div>
-      </Panel>
+      {/* data-tour targets: the guided tour (M14) spotlights these panels. */}
+      <div data-tour="bakery-mix">
+        <Panel title="Today's mix">
+          <div style={{ display: 'grid', gap: 10 }}>
+            {KNOBS.map((knob) => (
+              <Slider
+                key={knob.key}
+                icon={knob.icon}
+                label={knob.label}
+                hint={knob.hint}
+                value={batter[knob.key]}
+                onChange={(value) =>
+                  dispatch({ type: 'setBatter', key: knob.key, value })
+                }
+                footer={<QuantityIcons icon={knob.qtyIcon} value={batter[knob.key]} />}
+              />
+            ))}
+          </div>
+        </Panel>
+      </div>
 
       <div style={{ height: 16 }} />
 
       {/* Owner: spreading evenness is a technique, not an ingredient — its own
           panel, visually separate from the ingredients. */}
-      <Panel title="Preparation">
-        <Slider
-          icon="🥄"
-          label="Spreading evenness"
-          hint="Not an ingredient — how evenly you spread the batter in the tray"
-          value={batter.evenness}
-          onChange={(value) => dispatch({ type: 'setBatter', key: 'evenness', value })}
-        />
-      </Panel>
+      <div data-tour="bakery-prep">
+        <Panel title="Preparation">
+          <Slider
+            icon="🥄"
+            label="Spreading evenness"
+            hint="Not an ingredient — how evenly you spread the batter in the tray"
+            value={batter.evenness}
+            onChange={(value) => dispatch({ type: 'setBatter', key: 'evenness', value })}
+          />
+        </Panel>
+      </div>
 
       <div style={{ height: 16 }} />
 

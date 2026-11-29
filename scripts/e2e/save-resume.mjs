@@ -156,7 +156,7 @@ async function poll(fn, timeoutMs = 45000, everyMs = 250) {
 
 /** Start a fresh campaign and land a Test Oven tray with a tuned batter. */
 async function playUntilTestTray(page, url) {
-  await page.goto(`${url}?turbo=${TURBO}`, { waitUntil: 'networkidle0' });
+  await page.goto(`${url}?turbo=${TURBO}&tour=off`, { waitUntil: "networkidle0" }); // M14: tour deterministically off
   await page.waitForSelector('[data-testid="start-screen"]', { timeout: 30000 });
   await clickButtonByText(page, 'Start a new campaign');
 
@@ -220,7 +220,7 @@ async function main() {
     pageB.on('console', (m) => m.type() === 'error' && errors.push(`B console: ${m.text()}`));
     pageB.on('pageerror', (e) => errors.push(`B pageerror: ${e.message}`));
     await pageB.setViewport({ width: 1280, height: 800 });
-    await pageB.goto(url, { waitUntil: 'networkidle0' });
+    await pageB.goto(`${url}?turbo=${TURBO}&tour=off`, { waitUntil: 'networkidle0' }); // M14: tour off
     await pageB.waitForSelector('[data-testid="start-code-input"]', { timeout: 30000 });
 
     // Invalid code → inline message, no network call.

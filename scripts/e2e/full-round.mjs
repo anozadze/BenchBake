@@ -759,7 +759,9 @@ async function main() {
       }
     }
     server = spawned.child;
-    const url = `${spawned.url}?turbo=${TURBO}`;
+    // M14: `tour=off` deterministically dismisses the guided tour on every
+    // fresh harness page (the tour would otherwise block scenario clicks).
+    const url = `${spawned.url}?turbo=${TURBO}&tour=off`;
 
     browser = await puppeteer.launch({
       headless: true,

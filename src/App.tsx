@@ -21,6 +21,9 @@ import { ChunkyButton } from './components/ChunkyButton';
 import { HintBar } from './components/HintBar';
 import { FlowCard } from './components/FlowCard';
 import { TrayPopup, type PopupData } from './components/TrayPopup';
+import { GuidedTour } from './components/GuidedTour';
+import { ReadAloudEffect, readableText } from './components/ReadAloud';
+import { cancelSpeech, speak } from './game/speech';
 import { PixelIcon, PixelFromEmoji } from './components/pixel';
 import { Bakery } from './scenes/Bakery';
 import { TestOven } from './scenes/TestOven';
@@ -38,6 +41,18 @@ import { FranchiseBaking } from './scenes/FranchiseBaking';
 import { FranchiseComparison } from './scenes/FranchiseComparison';
 import { GrandFinal } from './scenes/GrandFinal';
 import { MAX_CARD_ITERATIONS } from './game/franchise';
+import { FRANCHISE_TOUR, PHASE1_TOUR, isTourDisabled, type TourStep } from './game/tour';
+
+/**
+ * Tour plumbing the App hands its shells (M14): 'phase1' = replay the full
+ * tour from the StartScreen's "Show me around"; 'franchise' = the delta tour
+ * for a Phase 2 save. The shells consume the request once and call back.
+ */
+type TourRequest = 'phase1' | 'franchise' | null;
+interface ShellTourProps {
+  tourRequest: TourRequest;
+  onTourRequestHandled: () => void;
+}
 
 /** Scenes receive navigation only; game data comes from useGame(). */
 interface SceneProps {
@@ -104,7 +119,7 @@ function mmss(seconds: number): string {
 }
 
 /** Phase 2 shell: the franchise stages, same chrome (TopBar), no scene tabs. */
-function FranchiseShell() {
+function FranchiseShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   const { state, dispatch } = useGame();
   const franchise = state.franchise;
   if (!franchise) return null;
@@ -119,6 +134,26 @@ function FranchiseShell() {
     const id = setInterval(() => dispatch({ type: 'tick' }), 1000);
     return () => clearInterval(id);
   }, [baking, dispatch]);
+
+  // M14 delta tour (greenhouse "only the new features" pattern): opens once
+  // when the franchise unlocks (handover stage), or on a "Show me around"
+  // replay request — 3 steps over the handover scene, no navigation.
+  const [deltaTour, setDeltaTour] = useState<TourStep[] | null>(null);
+  const deltaAutoRef = useRef(false);
+  useEffect(() => {
+    if (deltaAutoRef.current || isTourDisabled()) return;
+    if (!state.franchiseTourSeen && franchise.stage === 'handover') {
+      deltaAutoRef.current = true;
+      setDeltaTour(FRANCHISE_TOUR);
+    }
+  }, [state.franchiseTourSeen, franchise.stage]);
+  useEffect(() => {
+    if (tourRequest === 'franchise') {
+      deltaAutoRef.current = true;
+      setDeltaTour(FRANCHISE_TOUR);
+      onTourRequestHandled();
+    }
+  }, [tourRequest, onTourRequestHandled]);
 
   const Scene =
     franchise.stage === 'handover'
@@ -136,13 +171,26 @@ function FranchiseShell() {
       <TopBar
         context={`The Franchise · cards ${franchise.iteration}/${MAX_CARD_ITERATIONS}`}
         timerLabel={mmss(franchise.timeSpentSeconds)}
+        readAloud={state.readAloud}
+        onToggleReadAloud={() => dispatch({ type: 'setReadAloud', on: !state.readAloud })}
       />
+      <ReadAloudEffect scopeKey={`franchise-${franchise.stage}-${franchise.iteration}`} paused={deltaTour !== null} />
       <main
         key={`${franchise.stage}-${franchise.iteration}`}
         style={{ flex: 1, animation: 'scene-in 200ms ease' }}
       >
         <Scene />
       </main>
+      {deltaTour && (
+        <GuidedTour
+          steps={deltaTour}
+          onStepChange={() => { /* delta steps stay on the current stage */ }}
+          onFinish={() => {
+            dispatch({ type: 'setFranchiseTourSeen' });
+            setDeltaTour(null);
+          }}
+        />
+      )}
       <style>{`@keyframes scene-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
     </>
   );
@@ -219,7 +267,7 @@ function ScorePoster() {
 }
 
 /** Everything under the Provider — routes the campaign's stages. */
-function GameShell() {
+function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   const { state, dispatch } = useGame();
   const [active, setActive] = useState<keyof typeof SCENES>('Bakery');
   // The persistent flow card (deferred feedback item): open by default —
@@ -333,11 +381,74 @@ function GameShell() {
     }
   }, [state.campaign.roundIndex]);
 
+  /* ---------------- Guided tour (M14, "the greenhouse standard") --------
+   * Full tour on a fresh visit (no save flag, kitchen stage, ?tour=off
+   * absent), replayable via the StartScreen's "Show me around". The tour
+   * walks the REAL scenes: each step's onStepChange navigates the tabs.
+   * Completion OR skip sets the same read-only flag — never re-shows. */
+  const [tourSteps, setTourSteps] = useState<TourStep[] | null>(null);
+  const tourAutoRef = useRef(false);
+  useEffect(() => {
+    if (tourAutoRef.current || isTourDisabled()) return;
+    if (state.tourSeen) return;
+    // Resumed mid-jury/campaign-end: never interrupt a finished round with
+    // a tour; the next fresh kitchen visit (or "Show me around") catches it.
+    if (state.campaign.stage !== 'kitchen') return;
+    tourAutoRef.current = true;
+    setTourSteps(PHASE1_TOUR);
+  }, [state.tourSeen, state.campaign.stage]);
+  useEffect(() => {
+    if (tourRequest === 'phase1') {
+      tourAutoRef.current = true;
+      setTourSteps(PHASE1_TOUR);
+      onTourRequestHandled();
+    }
+  }, [tourRequest, onTourRequestHandled]);
+
+  // The tour navigates the real tabs; the scene switch is shell-owned.
+  const handleTourStep = useCallback(
+    (step: TourStep) => {
+      if (step.scene && step.scene !== active) {
+        setActive(step.scene as keyof typeof SCENES);
+      }
+    },
+    [active],
+  );
+  const finishTour = useCallback(() => {
+    // Skip and Done land in the same place: remembered, never re-shown.
+    dispatch({ type: 'setTourSeen' });
+    setTourSteps(null);
+  }, [dispatch]);
+
   /* ---------------- Scoreboard (M07) ----------------
    * Board data + the one-per-campaign score submission. The shell owns the
    * network (scenes never touch scoreService directly). */
   const [board, setBoard] = useState<BoardState>({ status: 'loading', rows: [] });
   const [boardOpen, setBoardOpen] = useState(false); // campaign-end "See the scoreboard"
+
+  /* ---------------- Read-aloud (M14): one effect per shell --------------
+   * scopeKey names "what is on screen" for the speech engine (scene tab in
+   * the kitchen; the stage name on full screens). The tour pauses it — the
+   * tour speaks its own steps. */
+  const readAloudScope =
+    stage === 'kitchen'
+      ? `kitchen-${active}`
+      : stage === 'insight'
+        ? 'insight'
+        : stage === 'campaignEnd' && boardOpen
+          ? 'board'
+          : 'jury';
+  const toggleReadAloud = useCallback(() => {
+    const on = !state.readAloud;
+    dispatch({ type: 'setReadAloud', on });
+    // The click itself is the user action: ON reads the scene now, OFF
+    // stops — the effect only handles scope changes, never the toggle.
+    if (!on) cancelSpeech();
+    else {
+      const text = readableText();
+      if (text) speak(text);
+    }
+  }, [dispatch, state.readAloud]);
 
   const loadBoard = useCallback(async () => {
     setBoard({ status: 'loading', rows: [] });
@@ -370,11 +481,23 @@ function GameShell() {
 
   // Non-kitchen stages are full screens of their own: jury tasting, the
   // failure insight, and the campaign conclusion. Same chrome, no tabs.
+  // M14: each wraps its content in <main> — the semantic scene region the
+  // read-aloud engine reads (kitchen scenes already render one below).
   if (stage === 'insight') {
     return (
       <>
         <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
-        <InsightScreen />
+        <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
+        <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <InsightScreen />
+        </main>
+        {tourSteps && (
+          <GuidedTour
+            steps={tourSteps}
+            onStepChange={handleTourStep}
+            onFinish={finishTour}
+          />
+        )}
       </>
     );
   }
@@ -384,29 +507,52 @@ function GameShell() {
     return (
       <>
         <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
-        <Scoreboard
-          status={board.status}
-          rows={board.rows}
-          onRetry={() => void loadBoard()}
-          onBack={() => setBoardOpen(false)}
-        />
+        <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
+        <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <Scoreboard
+            status={board.status}
+            rows={board.rows}
+            onRetry={() => void loadBoard()}
+            onBack={() => setBoardOpen(false)}
+          />
+        </main>
       </>
     );
   }
   if (stage === 'jury' || stage === 'campaignEnd') {
     return (
       <>
-        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
-        <Jury
-          onSeeScoreboard={stage === 'campaignEnd' ? () => setBoardOpen(true) : undefined}
+        <TopBar
+          context={round.label}
+          timerLabel={mmss(state.clock.secondsLeft)}
+          readAloud={state.readAloud}
+          onToggleReadAloud={toggleReadAloud}
         />
+        <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
+        <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+          <Jury
+            onSeeScoreboard={stage === 'campaignEnd' ? () => setBoardOpen(true) : undefined}
+          />
+        </main>
+        {tourSteps && (
+          <GuidedTour
+            steps={tourSteps}
+            onStepChange={handleTourStep}
+            onFinish={finishTour}
+          />
+        )}
       </>
     );
   }
 
   return (
     <>
-      <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+      <TopBar
+        context={round.label}
+        timerLabel={mmss(state.clock.secondsLeft)}
+        readAloud={state.readAloud}
+        onToggleReadAloud={toggleReadAloud}
+      />
       <SceneTabs
         scenes={MAIN_TABS}
         active={OVEN_SCENES.includes(active) ? 'Ovens' : active}
@@ -439,6 +585,7 @@ function GameShell() {
         active={active}
         onNavigate={(scene) => setActive(scene as keyof typeof SCENES)}
       />
+      <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
       <FlowCard open={flowOpen} onToggle={() => setFlowOpen((o) => !o)} />
 
       {/* Round event line: the round's story + stress badge, and — once the
@@ -511,6 +658,13 @@ function GameShell() {
           onLater={() => setPopup(null)}
         />
       )}
+      {tourSteps && (
+        <GuidedTour
+          steps={tourSteps}
+          onStepChange={handleTourStep}
+          onFinish={finishTour}
+        />
+      )}
       <style>{`@keyframes scene-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
     </>
   );
@@ -523,6 +677,9 @@ export function App() {
   // whether the start screen can offer "continue where you left off".
   const [saved] = useState<LocalSave | null>(() => readLocalSave());
   const [phase, setPhase] = useState<'start' | 'play'>('start');
+  // M14: "Show me around" (StartScreen) → replay the tour over the live
+  // scenes. Flavor follows the save: a Phase 2 save gets the delta tour.
+  const [tourRequest, setTourRequest] = useState<TourRequest>(null);
 
   // Cloud save is optional (env absent ⇒ offline mode); the start screen says
   // so honestly instead of offering a code box that can never load.
@@ -583,6 +740,14 @@ export function App() {
           }}
           onStartNew={() => setPhase('play')}
           onEnterCode={enterCode}
+          onShowTour={() => {
+            // Replay the tour over the live scenes (M14: replayable from the
+            // StartScreen). A saved Phase 2 kitchen replays the delta tour;
+            // anything else walks the Phase 1 kitchen scenes.
+            if (saved) dispatch({ type: 'hydrateSave', state: saved.state });
+            setTourRequest(saved?.state.phase === 'franchise' ? 'franchise' : 'phase1');
+            setPhase('play');
+          }}
         />
       </>
     );
@@ -591,7 +756,17 @@ export function App() {
   return (
     <GameContext.Provider value={{ state, dispatch }}>
       <ScorePoster />
-      {state.phase === 'franchise' ? <FranchiseShell /> : <GameShell />}
+      {state.phase === 'franchise' ? (
+        <FranchiseShell
+          tourRequest={tourRequest}
+          onTourRequestHandled={() => setTourRequest(null)}
+        />
+      ) : (
+        <GameShell
+          tourRequest={tourRequest}
+          onTourRequestHandled={() => setTourRequest(null)}
+        />
+      )}
     </GameContext.Provider>
   );
 }

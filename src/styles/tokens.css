@@ -53,9 +53,13 @@
   --px-cream: #f0e0b0;       /* highlight cream */
   --px-cream-soft: #f0d0a0;  /* soft highlight cream */
 
-  /* typography */
+  /* typography (M14: Lexend is the UI/body font — the greenhouse benchmark's
+     dyslexia-friendly choice, loaded from Google Fonts with font-display
+     swap; self-hosted Quicksand + system-ui stay as graceful fallbacks for
+     offline loads. The Baloo 2 display face is unchanged until M12's Warm
+     Bakery pass re-skins typography.) */
   --font-display: 'Baloo 2', system-ui, sans-serif;
-  --font-body: 'Quicksand', system-ui, sans-serif;
+  --font-body: 'Lexend', 'Quicksand', system-ui, sans-serif;
 
   /* shape & shadow (chunky, tactile) */
   --radius: 18px;
@@ -98,4 +102,25 @@ h3 {
 
 button {
   font-family: inherit;
+}
+
+/* Screen-reader-only text (M14: tour announcements, glossary descriptions,
+   read-aloud labels). Standard clip pattern; visually invisible, fully read. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* M14 read-aloud toggle: explicit keyboard focus ring (accent-dark on
+   panel-soft/choc ≥ 3:1 non-text — same ring as the tour controls). */
+.read-aloud-toggle:focus-visible {
+  outline: 3px solid var(--accent-dark);
+  outline-offset: 2px;
 }

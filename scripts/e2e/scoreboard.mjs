@@ -269,7 +269,7 @@ async function main() {
       VITE_SUPABASE_ANON_KEY: 'mock-anon-key-for-e2e',
     });
     servers.push(vite.child);
-    const url = `${vite.url}?turbo=${TURBO}`;
+    const url = `${vite.url}?turbo=${TURBO}&tour=off`; // M14: tour off
 
     browser = await puppeteer.launch({
       headless: true,
@@ -398,7 +398,7 @@ async function main() {
     });
     servers.push(viteOffline.child);
     const offline = errorsFor(await browser.newPage());
-    await offline.goto(`${viteOffline.url}?turbo=${TURBO}`, { waitUntil: 'networkidle0' });
+    await offline.goto(`${viteOffline.url}?turbo=${TURBO}&tour=off`, { waitUntil: "networkidle0" }); // M14: tour off
     await offline.waitForSelector('button', { timeout: 30000 });
     if (await offline.$('[data-testid="start-screen"]')) {
       await clickButtonByText(offline, 'Start a new campaign');

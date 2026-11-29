@@ -133,7 +133,7 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
         {rushed
           ? 'The kitchen is packed — the oven runs hotter and patchier than you set it. Peek through the window before you commit the round.'
-          : 'The big working oven of the kitchen — the middle ground: a real tray, peek notes through the window, and heat/humidity/fan you control. Tune it, bake, and read what went wrong.'}
+          : 'The kitchen\'s workhorse: a real tray, dials you control, and a window to peek through. It costs more time than the Test Oven. Bake, then read what went wrong.'}
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
@@ -165,9 +165,11 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
           </Panel>
         </div>
 
-        {/* Center: the oven stage (flex) */}
+        {/* Center: the oven stage (flex). data-tour="service-window": the
+            guided tour's spotlight target (M14). */}
         <div style={{ ...column, flex: '2 1 320px' }}>
-          <OvenWindow>
+          <div data-tour="service-window">
+            <OvenWindow>
             <OvenIllustration
               oven="service"
               phase={phaseFromCountdown(running, done, state.runs.service, OVEN_RUN_SECONDS.service)}
@@ -196,6 +198,7 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
               </span>
             )}
           </OvenWindow>
+          </div>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
             <ChunkyButton

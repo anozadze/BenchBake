@@ -51,9 +51,9 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
         <PixelIcon name="ovensmall" size={20} /> Test Oven
       </h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
-        The little precision oven bakes one ramekin piece and tells you
-        everything. It costs only {OVEN_RUN_SECONDS.test}s — use it to learn
-        your mix before spending big-oven time.
+        Bakes one small piece in seconds — and tells you everything about it.
+        It costs only {OVEN_RUN_SECONDS.test}s. Learn your mix here before you
+        spend big-oven time.
       </p>
 
       <Panel title="Your mix right now">
@@ -67,44 +67,47 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
       <div style={{ height: 16 }} />
 
-      <OvenWindow>
-        <OvenIllustration
-          oven="test"
-          phase={phaseFromCountdown(running, done, state.runs.test, OVEN_RUN_SECONDS.test)}
-        />
-        {running ? (
-          <>
-            <span
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: 34,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {mmss(state.runs.test ?? 0)}
+      {/* data-tour="test-window": guided-tour spotlight target (M14). */}
+      <div data-tour="test-window">
+        <OvenWindow>
+          <OvenIllustration
+            oven="test"
+            phase={phaseFromCountdown(running, done, state.runs.test, OVEN_RUN_SECONDS.test)}
+          />
+          {running ? (
+            <>
+              <span
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 800,
+                  fontSize: 34,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {mmss(state.runs.test ?? 0)}
+              </span>
+              <span style={{ fontSize: 14 }}>Baking your piece…</span>
+            </>
+          ) : done && piece ? (
+            <>
+              <span
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 800,
+                  fontSize: 34,
+                }}
+              >
+                {shownScore}
+              </span>
+              <span style={{ fontSize: 14 }}>Fresh from the little oven</span>
+            </>
+          ) : (
+            <span style={{ fontSize: 14 }}>
+              The little oven is warm and ready.
             </span>
-            <span style={{ fontSize: 14 }}>Baking your piece…</span>
-          </>
-        ) : done && piece ? (
-          <>
-            <span
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontWeight: 800,
-                fontSize: 34,
-              }}
-            >
-              {shownScore}
-            </span>
-            <span style={{ fontSize: 14 }}>Fresh from the little oven</span>
-          </>
-        ) : (
-          <span style={{ fontSize: 14 }}>
-            The little oven is warm and ready.
-          </span>
-        )}
-      </OvenWindow>
+          )}
+        </OvenWindow>
+      </div>
 
       <div style={{ height: 16 }} />
 

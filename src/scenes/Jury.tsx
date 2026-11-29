@@ -155,6 +155,7 @@ const WIN_CLOSING_LINE =
 const LOST_LESSONS = [
   'The winning bar is a tray that bakes evenly, edge to edge — the little and mid ovens show you how to get there.',
   'Only the big oven’s tray counts, but the small ovens are where the recipe gets tuned.',
+  // Glossary tooltip (M14): "qualifier" is game vocabulary — glossed in place.
   'Every qualifier taught you something the next campaign can use.',
 ];
 
@@ -245,8 +246,15 @@ function CampaignEnd({
               fontSize: 14,
             }}
           >
-            {LOST_LESSONS.map((lesson) => (
-              <li key={lesson}>
+            {LOST_LESSONS.map((lesson, i) => (
+              <li
+                key={lesson}
+                title={
+                  i === 2
+                    ? 'Qualifier: a round before the final. Do well and you advance.'
+                    : undefined
+                }
+              >
               <PixelIcon name="cookie" size={14} /> {lesson}
             </li>
             ))}

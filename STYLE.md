@@ -76,6 +76,8 @@ Self-hosted variable fonts (owner decision: zero network dependency at runtime).
 
 Scale: scene titles 18–20px (Baloo 2, `--choc`), panel headings 16–18px, body 13–14px, map cell scores 16–18px (Baloo 2, white), timer 18–20px. System fallback stack: `'Baloo 2','Quicksand',system-ui,sans-serif`.
 
+> **M14 amendment (2026-11-29, guided tour & accessibility):** the BODY font becomes **Lexend** (the greenhouse benchmark's dyslexia-friendly choice) via `--font-body: 'Lexend','Quicksand',system-ui,sans-serif`, loaded from Google Fonts with `font-display: swap` (the one sanctioned runtime font fetch; self-hosted Quicksand remains the offline fallback). **Baloo 2 stays the display face** (headings, buttons, timer, map scores) until the M12 Warm-Bakery pass re-skins typography. All §9 floors apply unchanged to Lexend text.
+
 ## 5. The tasting map — shared visual language
 
 The map is the game's data language across Phase 1, the jury, and all Phase 2 franchise comparisons. It must be pixel-identical everywhere (owner decision: **continuous heat-map**).
@@ -164,3 +166,28 @@ Roles map onto existing tokens where one exists: browns = `--cocoa`/`--tan`, glo
   `useCountUp`). All loops remain decorative, never gate input, and are off under
   `prefers-reduced-motion` (§6 stands).
 - Every scene shares the same grid, outline color and tokens — no half-reskinned app.
+
+---
+
+## 11. Guided-tour overlay (M14, 2026-11-29)
+
+The spotlight overlay (`GuidedTour`) is sanctioned UI built ONLY from existing tokens:
+
+- Spotlight: a rounded hole (radius 14px, +6px breathing room, 4px `--choc` ring) over the
+  target element; the dim is a warm chocolate veil (`rgba(46,26,12,.62)` via the hole's
+  box-shadow) — same "warm dim" language as §6's failure backdrop, never a hard blackout.
+- Step card: `--panel` card, `--radius`, `--shadow-panel` + 3px `--choc` focus ring. Title
+  Baloo 2 800 18px `--choc`; body Lexend 14px `--choc`; step count/skip in `--cocoa`.
+- Tour buttons reuse the ChunkyButton mechanics (min-height 44px, 4px bottom edge, 3px
+  press). The primary action ("Next"/"Done") is a **`--choc` fill with `--panel` text**
+  (12.1:1) — NOT the accent fill: `--panel` on `--accent` is the §9 known-open ≈2.6:1 pair,
+  and new UI must meet the floor today. The accent fill stays untouched everywhere else
+  (the M12 polish gate owns that global decision).
+- Targets are marked with `data-tour="<name>"` attributes in the scenes; the tour never
+  restyles the spotlighted elements themselves.
+- Keyboard contract: Esc skips, ←/→ move, Tab is trapped in the card; focus sits on the
+  step card (which names the target — a focused slider would eat the arrow keys); step
+  changes announce via a visually-hidden `aria-live="polite"` region; `prefers-reduced-
+  motion` disables the glide/pulse.
+- Read-aloud toggle: a 44px round TopBar button (🔈/🔊 emoji glyph — the pixel layer is
+  intentionally NOT extended in M14; M12 owns icon consistency), state via `aria-pressed`.

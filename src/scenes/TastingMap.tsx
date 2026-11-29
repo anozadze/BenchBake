@@ -47,15 +47,19 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
         <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>
         <PixelIcon name="map" size={20} /> Tasting Map
       </h1>
-        <Panel title="Nothing baked yet">
-          <p style={{ margin: '0 0 14px', color: 'var(--cocoa)' }}>
-            Your trays are empty — nothing has come out of the ovens yet. Mix a
-            batter and run an oven first.
-          </p>
-          <ChunkyButton onClick={() => onNavigate('Bakery')}>
-            ← To the Bakery
-          </ChunkyButton>
-        </Panel>
+        {/* data-tour="tasting-map": the guided tour spotlights the map (or,
+            on a fresh campaign, this empty-state panel). */}
+        <div data-tour="tasting-map">
+          <Panel title="Nothing baked yet">
+            <p style={{ margin: '0 0 14px', color: 'var(--cocoa)' }}>
+              Your trays are empty — nothing has come out of the ovens yet. Mix a
+              batter and run an oven first.
+            </p>
+            <ChunkyButton onClick={() => onNavigate('Bakery')}>
+              ← To the Bakery
+            </ChunkyButton>
+          </Panel>
+        </div>
       </div>
     );
   }
@@ -144,12 +148,17 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
         )}
       </div>
 
-      {/* key={shown.seed} restarts the pop-in reveal for each new tray */}
-      <TastingMap key={shown.seed} tray={shown} />
+      {/* key={shown.seed} restarts the pop-in reveal for each new tray.
+          data-tour="tasting-map": the guided tour's spotlight target (M14). */}
+      <div data-tour="tasting-map">
+        <TastingMap key={shown.seed} tray={shown} />
+      </div>
 
       <div style={{ height: 16 }} />
 
       <Panel title="Tray report">
+        {/* Glossary tooltip (M14): "seed" is the one unavoidable term on
+            this screen — renamed to plain words, explained in place. */}
         <p
           style={{
             margin: '0 0 8px',
@@ -159,7 +168,17 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
             color: 'var(--choc)',
           }}
         >
-          {OVEN_LABELS[shownOven]} · seed {shown.seed}
+          {OVEN_LABELS[shownOven]} ·{' '}
+          <span
+            title="Tray code: the exact recipe of this bake. Same code → the very same tray, every time. That is how bakers compare fairly."
+            aria-describedby="tray-code-gloss"
+            style={{ textDecoration: 'underline dotted', textUnderlineOffset: 3 }}
+          >
+            tray code {shown.seed}
+          </span>
+          <span id="tray-code-gloss" className="visually-hidden">
+            Tray code: the exact recipe of this bake. Same code means the very same tray, every time. That is how bakers compare fairly.
+          </span>
         </p>
         <p style={{ margin: '0 0 8px', color: 'var(--cocoa)', fontSize: 14 }}>
           Same batter, same settings, same tray — every time. That is the promise

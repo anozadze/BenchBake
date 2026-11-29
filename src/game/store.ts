@@ -287,6 +287,21 @@ export interface GameState {
    * it stays (a stamp is not un-earned by later iterations).
    */
   certified: boolean;
+  /**
+   * Guided-tour flags (M14 — the ONLY store change the M14 spec allows: a
+   * read-only save flag; the simulation never reads these). `tourSeen` is
+   * set when the Phase 1 tour is completed OR skipped — one flag, "never
+   * re-shows". `franchiseTourSeen` does the same for the Phase 2 delta tour
+   * (the greenhouse "only the new features in Round 2" pattern).
+   */
+  tourSeen: boolean;
+  franchiseTourSeen: boolean;
+  /**
+   * Read-aloud preference (M14): off by default; when on, the shell reads
+   * the current scene's text via the Web Speech API. Persisted in the save
+   * like the tour flags. UI preference — the sim never reads it.
+   */
+  readAloud: boolean;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -363,7 +378,17 @@ export type GameAction =
    * From the comparison screen, once certified (M09): go to the grand final
    * and conclude Phase 2. A no-op before the stamp is earned.
    */
-  | { type: 'goToGrandFinal' };
+  | { type: 'goToGrandFinal' }
+  /* ------------------ UI preferences (M14, sim never reads these) -------- */
+  /**
+   * Remember that the Phase 1 guided tour was completed or skipped (M14).
+   * One flag: after this, the tour never auto-shows again for the campaign.
+   */
+  | { type: 'setTourSeen' }
+  /** Same for the Phase 2 delta tour (shown when the franchise unlocks). */
+  | { type: 'setFranchiseTourSeen' }
+  /** Toggle the read-aloud preference (M14). Off by default. */
+  | { type: 'setReadAloud'; on: boolean };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -402,6 +427,9 @@ export function createInitialState(): GameState {
     phase: 'campaign',
     franchise: null,
     certified: false,
+    tourSeen: false,
+    franchiseTourSeen: false,
+    readAloud: false,
   };
 }
 
@@ -805,6 +833,25 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return withFranchise(state, { ...franchise, stage: 'grandFinal' });
     }
 
+    /* --------------------------------------------------------------------
+     * UI preferences (M14). Plain flags the shell reads; the reducer only
+     * stores them so they ride the save (local + cloud) for free.
+     * ------------------------------------------------------------------ */
+    case 'setTourSeen': {
+      if (state.tourSeen) return state;
+      return { ...state, tourSeen: true };
+    }
+
+    case 'setFranchiseTourSeen': {
+      if (state.franchiseTourSeen) return state;
+      return { ...state, franchiseTourSeen: true };
+    }
+
+    case 'setReadAloud': {
+      if (state.readAloud === action.on) return state;
+      return { ...state, readAloud: action.on };
+    }
+
     default: {
       // Exhaustiveness guard: a new action variant must be handled above.
       const _never: never = action;
@@ -1032,6 +1079,13 @@ export function coerceGameState(raw: unknown): GameState | null {
   // Certification stamp (M09): pre-M09 saves have no `certified` — false.
   const certified = r.certified === true;
 
+  // Tour + read-aloud preferences (M14): pre-M14 saves have none of them —
+  // false everywhere (an old campaign gets the tour once, on its next
+  // kitchen visit; read-aloud stays off until the player asks for it).
+  const tourSeen = r.tourSeen === true;
+  const franchiseTourSeen = r.franchiseTourSeen === true;
+  const readAloud = r.readAloud === true;
+
   // Franchise state (M08): null throughout Phase 1; a saved Phase 2 state is
   // validated at least as far as the franchise scenes read it — anything
   // shallower would crash FranchiseShell, so reject the save instead.
@@ -1164,6 +1218,9 @@ export function coerceGameState(raw: unknown): GameState | null {
     nameDecided,
     phase,
     certified,
+    tourSeen,
+    franchiseTourSeen,
+    readAloud,
     batter,
     ovenSettings,
     trays,

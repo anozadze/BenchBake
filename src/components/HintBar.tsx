@@ -80,6 +80,7 @@ export function HintBar({
   return (
     <div
       role="status"
+      data-tour="hint-bar" /* guided-tour spotlight target (M14) */
       style={{
         margin: '10px 16px 0',
         padding: '10px 14px',

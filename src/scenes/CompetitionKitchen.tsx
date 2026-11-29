@@ -83,10 +83,9 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
           <PixelIcon name="trophy" size={20} /> Competition Kitchen
         </h1>
         <p style={{ margin: '0 0 16px', color: 'var(--oven-text)', fontSize: 13 }}>
-          The official oven: the jury counts only what comes out of here. Set
-          the big oven blind — heat, humidity, fan — then wait. No gauges, no
-          window: you see the tray when it is done. The most expensive bake, so
-          commit to it.
+          The jury counts only what comes out of this oven. Set heat,
+          humidity and fan — blind — then wait. No gauges, no window: you see
+          the tray when it is done. It costs the most time, so commit.
         </p>
 
         {/* Dark stage — the countdown as plain text only, no diagnosis */}
@@ -133,8 +132,11 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
         <div style={{ height: 16 }} />
 
         {/* Blind dials (dark card, same pattern as the Tray report): INPUTS
-            set before the bake — no readouts, no window, no post-hoc notes. */}
+            set before the bake — no readouts, no window, no post-hoc notes.
+            data-tour="competition-dials": the guided tour's spotlight
+            target (M14). */}
         <div
+          data-tour="competition-dials"
           style={{
             background: 'var(--oven-warm)',
             borderRadius: 'var(--radius)',

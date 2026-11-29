@@ -22,6 +22,7 @@ export function StartScreen({
   onContinue,
   onStartNew,
   onEnterCode,
+  onShowTour,
 }: {
   saved: LocalSave | null;
   /** Whether Supabase env vars are present (cloud save/resume wired). */
@@ -29,6 +30,8 @@ export function StartScreen({
   onContinue: () => void;
   onStartNew: () => void;
   onEnterCode: (code: string) => Promise<CodeEntryResult>;
+  /** Replay the guided tour over the live scenes (M14). */
+  onShowTour: () => void;
 }) {
   const [codeInput, setCodeInput] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading'>('idle');
@@ -202,6 +205,12 @@ export function StartScreen({
           </p>
         )}
       </Panel>
+
+      {/* M14: the tour's replay affordance — "Show me around" walks the real
+          scenes again any time, from the start screen. */}
+      <ChunkyButton ghost testId="start-tour" onClick={onShowTour}>
+        👋 Show me around
+      </ChunkyButton>
       <style>{`
         /* Keyboard focus indicator (STYLE.md §9): inline outline:none kills the
            default ring, so restore it for keyboard focus only (accent-dark is
