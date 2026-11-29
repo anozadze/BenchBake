@@ -57,18 +57,18 @@ if (!VALID.includes(SCENARIO)) {
 /* ------------------------------------------------------- human-dwell model */
 
 /**
- * Modeled human cadence (seconds), the same methodology as the M04 timing
- * measure: reading a tray, nudging sliders, reading the jury. Scaled by
- * --dwell and by the turbo factor (a fast clock must not multiply reading
- * time away — reading is human, not clocked).
+ * Modeled human cadence (seconds), matching the M04 accepted methodology
+ * (219s/round = 110s of sequential oven durations + ≈109s reading/tuning
+ * dwell; DECISIONS.md M04 timing row). Reading is human time and is NOT
+ * scaled by turbo; it scales with --dwell only.
  */
 const DWELL_MODEL = {
-  tuneSlider: 1.5, // per slider nudge
-  readTray: 8, // read a landed tray's map/notes
-  readJury: 14, // read the jury tasting screen
-  readInsight: 12, // read a failure insight screen
-  readEvent: 3, // read the round event banner
-  navigate: 1, // scene tab navigation
+  tuneSlider: 2, // per slider nudge (read, drag, check)
+  readTray: 12, // read a landed tray's map/notes before the next bake
+  readJury: 25, // read the jury tasting screen (map + comments)
+  readInsight: 20, // read a failure insight screen
+  readEvent: 5, // read the round event banner
+  navigate: 2, // scene tab navigation
 };
 
 function dwell(seconds) {
@@ -214,10 +214,30 @@ async function waitForBakesToFinish(page, timeoutMs = 120000) {
   }
 }
 
-/** Serve to the jury unless the round already auto-ended. */
-async function serveToJury(page) {
-  const state = await waitForBakesToFinish(page);
-  if (state === 'serve') await clickButtonByText(page, 'Serve to the jury');
+/**
+ * End the round: click "Serve to the jury" as soon as it is clickable — the
+ * click happens inside the same DOM evaluation that finds the button, so the
+ * auto-end can't race it away — or until the round ends by itself.
+ */
+async function serveToJury(page, timeoutMs = 120000) {
+  const start = Date.now();
+  for (;;) {
+    const state = await page.evaluate(() => {
+      if (document.querySelector('[data-testid="jury-stage"]')) return 'auto';
+      if (document.querySelector('[data-testid="insight-screen"]')) return 'insight';
+      const serve = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent?.includes('Serve to the jury') && !b.disabled,
+      );
+      if (serve) {
+        serve.click();
+        return 'clicked';
+      }
+      return null;
+    });
+    if (state === 'auto' || state === 'insight' || state === 'clicked') return state;
+    if (Date.now() - start > timeoutMs) throw new Error('serveToJury timed out');
+    await sleep(150);
+  }
 }
 
 /* --------------------------------------------------------------- scenarios */
@@ -230,10 +250,27 @@ const IDEAL_SLIDERS = [
   ['Spreading evenness', 100],
 ];
 
+/** Whether any oven is currently mid-bake (its "Baking…" copy is visible). */
+async function anyBakeInFlight(page) {
+  return page.evaluate(() => document.body?.innerText.includes('Baking') ?? false);
+}
+
+/** Wait until the oven showing `bakingText` has landed its tray. */
+async function waitBakeDone(page, timeoutMs = 120000) {
+  const start = Date.now();
+  while (await anyBakeInFlight(page)) {
+    if (Date.now() - start > timeoutMs) {
+      throw new Error('waitBakeDone timed out');
+    }
+    await sleep(150);
+  }
+}
+
 /**
- * One tuned round: batter to the ideal blend, quick Test run, tuned Service
- * + Competition runs in parallel, then serve to the jury and continue.
- * Returns the jury score shown for the round.
+ * One tuned round, played the way the loop intends — SEQUENTIALLY, feedback
+ * first (test → read → tune → service → read → competition): the game's
+ * teaching loop makes parallel-everything a speed-run outlier, not the
+ * normal cadence. Returns the jury score shown for the round.
  */
 async function playTunedRound(page, roundIdx) {
   const t0 = Date.now();
@@ -243,17 +280,19 @@ async function playTunedRound(page, roundIdx) {
   }
   await dwell(DWELL_MODEL.readEvent);
 
-  // Test Oven: the cheap diagnostic run.
+  // Test Oven: the cheap diagnostic run — wait, then read before tuning on.
   await gotoScene(page, 'Test Oven');
   await clickButtonByText(page, 'Bake!');
+  await waitBakeDone(page);
   await dwell(DWELL_MODEL.readTray);
 
-  // Service Oven: tuned dials for a controlled bake.
+  // Service Oven: tuned dials for a controlled bake, wait, read the peek.
   await gotoScene(page, 'Service Oven');
   await setSlider(page, 'Heat', 50);
   await setSlider(page, 'Humidity', 0);
   await setSlider(page, 'Fan', 100);
   await clickButtonByText(page, 'Bake a tray');
+  await waitBakeDone(page);
   await dwell(DWELL_MODEL.readTray);
 
   // Competition Kitchen: same tuned dials for the official tray.
@@ -262,6 +301,7 @@ async function playTunedRound(page, roundIdx) {
   await setSlider(page, 'Humidity', 0);
   await setSlider(page, 'Fan', 100);
   await clickButtonByText(page, 'Bake the official tray');
+  await waitBakeDone(page);
 
   await serveToJury(page);
   await page.waitForSelector('[data-testid="jury-stage"]', { timeout: 30000 });
