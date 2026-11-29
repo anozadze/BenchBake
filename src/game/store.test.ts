@@ -21,6 +21,7 @@ import {
   canRunAnyOven,
   canStartRun,
   createInitialState,
+  currentRound,
   getTurboFactor,
   parseTurboFactor,
   setTurboFactor,
@@ -203,12 +204,11 @@ describe('reducer: time economy', () => {
     expect(competition.trays.competition!.diagnostics.bakedCells).toBe(25);
   });
 
-  it('newRound resets the budget and clears trays; batter and settings survive', () => {
-    const played = completeRun(createInitialState(), 'competition');
-    const s = run(
-      played,
-      { type: 'newRound' },
-    );
+  it('endRound → continueFromJury resets the round; batter and settings survive', () => {
+    // A Test run keeps the round diagnosable (one Competition run alone would
+    // be the "Competition Gambler" failure — covered in its own test below).
+    const played = completeRun(createInitialState(), 'test');
+    const s = run(played, { type: 'endRound' }, { type: 'continueFromJury' });
     expect(s.clock).toEqual({
       secondsLeft: ROUND_BUDGET_SECONDS,
       durationSeconds: ROUND_BUDGET_SECONDS,
@@ -216,6 +216,7 @@ describe('reducer: time economy', () => {
     expect(s.trays).toEqual({});
     expect(s.lastOven).toBeNull();
     expect(s.runs).toEqual({});
+    expect(s.runCounts).toEqual({});
     expect(s.batter).toBe(played.batter);
     expect(s.ovenSettings).toBe(played.ovenSettings);
   });
@@ -432,5 +433,183 @@ describe('turbo clock (?turbo=N dev flag)', () => {
     // test (10s→1s) + service (30s→3s) = 4 turbo-seconds spent vs 40 normal.
     expect(turbo.clock.secondsLeft).toBe(7);
     expect(normal.clock.secondsLeft).toBe(70);
+  });
+});
+
+/* ------------------------------------------------------- campaign flow (M05) */
+
+import { FINAL_WIN_MEAN, ROUNDS } from './rounds';
+import { FAILURES } from './failures';
+import { IDEAL_RECIPE as IDEAL } from './simulation';
+
+describe('campaign structure (M05)', () => {
+  it('the campaign is qualifier → qualifier → final with rising stress', () => {
+    expect(ROUNDS).toHaveLength(3);
+    expect(ROUNDS.map((r) => r.kind)).toEqual(['qualifier', 'qualifier', 'final']);
+    expect(ROUNDS[0].serviceStress).toBe(0);
+    // Q2 stress sits above the sim's CROWDED_TRAY_STRESS threshold (60)…
+    expect(ROUNDS[1].serviceStress).toBeGreaterThan(60);
+    // …and every round has an event line (stress must be perceptible, not a number).
+    ROUNDS.forEach((r) => {
+      expect(r.event.length).toBeGreaterThan(0);
+      expect(r.label.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('a fresh campaign starts at Qualifier 1 in the kitchen with no history', () => {
+    const s = createInitialState();
+    expect(s.campaign).toEqual({
+      roundIndex: 0,
+      stage: 'kitchen',
+      outcome: null,
+      history: [],
+    });
+    expect(currentRound(s).label).toBe('Qualifier 1');
+  });
+});
+
+describe('campaign flow: jury tasting and round advance', () => {
+  it('endRound hands the official tray to the jury (competition preferred)', () => {
+    // Test + Competition: the Test run keeps the round diagnosable, so the
+    // jury (not a failure state) takes over.
+    const withTest = completeRun(createInitialState(), 'test');
+    const played = completeRun(withTest, 'competition');
+    const s = run(played, { type: 'endRound' });
+    expect(s.campaign.stage).toBe('jury');
+    expect(s.campaign.history).toHaveLength(1);
+    const record = s.campaign.history[0];
+    expect(record.roundIndex).toBe(0);
+    expect(record.tray!.oven).toBe('competition');
+    expect(record.verdict.score).toBe(Math.round(played.trays.competition!.diagnostics.meanScore!));
+  });
+
+  it('a qualifier jury continues into the next round; the kitchen resets', () => {
+    const played = completeRun(createInitialState(), 'test');
+    const s = run(played, { type: 'endRound' }, { type: 'continueFromJury' });
+    expect(s.campaign.roundIndex).toBe(1);
+    expect(s.campaign.stage).toBe('kitchen');
+    expect(s.campaign.outcome).toBeNull();
+    expect(s.campaign.history).toHaveLength(1);
+    expect(s.trays).toEqual({});
+    expect(s.runCounts).toEqual({});
+  });
+
+  it('endRound while runs are in flight is a no-op (paid runs land first)', () => {
+    const s = run(createInitialState(), { type: 'startRun', oven: 'test' }, { type: 'endRound' });
+    expect(s.campaign.stage).toBe('kitchen');
+    expect(s.campaign.history).toHaveLength(0);
+  });
+
+  it('an empty round still gets an honest jury verdict (score 0)', () => {
+    const s = run(createInitialState(), { type: 'endRound' });
+    expect(s.campaign.stage).toBe('jury');
+    expect(s.campaign.history[0].verdict.score).toBe(0);
+    expect(s.campaign.history[0].verdict.passed).toBe(false);
+  });
+
+  it('the final decides the campaign: a strong tray wins it', () => {
+    // Reach the final with two empty qualifiers.
+    let s = run(
+      createInitialState(),
+      { type: 'endRound' }, { type: 'continueFromJury' },
+      { type: 'endRound' }, { type: 'continueFromJury' },
+    );
+    expect(currentRound(s).kind).toBe('final');
+    // Bake a strong official tray: ideal blend, perfectly even, tuned big
+    // oven. The quick Test run keeps the round diagnosable (an only-Competition
+    // round would be the "Competition Gambler" failure).
+    s = completeRun(
+      s,
+      'test',
+      { type: 'setBatter', key: 'chocolate', value: IDEAL.chocolate },
+      { type: 'setBatter', key: 'flour', value: IDEAL.flour },
+      { type: 'setBatter', key: 'binder', value: IDEAL.binder },
+      { type: 'setBatter', key: 'evenness', value: 100 },
+      { type: 'setOvenSetting', oven: 'competition', key: 'heat', value: 50 },
+      { type: 'setOvenSetting', oven: 'competition', key: 'humidity', value: 0 },
+      { type: 'setOvenSetting', oven: 'competition', key: 'fan', value: 100 },
+    );
+    s = completeRun(s, 'competition');
+    expect(s.trays.competition!.diagnostics.meanScore!).toBeGreaterThanOrEqual(FINAL_WIN_MEAN);
+    s = run(s, { type: 'endRound' });
+    expect(s.campaign.stage).toBe('jury');
+    expect(s.campaign.history[2].verdict.passed).toBe(true);
+    s = run(s, { type: 'continueFromJury' });
+    expect(s.campaign.stage).toBe('campaignEnd');
+    expect(s.campaign.outcome).toEqual({ kind: 'won' });
+  });
+
+  it('the final decides the campaign: a weak tray loses it with reason "jury"', () => {
+    let s = run(
+      createInitialState(),
+      { type: 'endRound' }, { type: 'continueFromJury' },
+      { type: 'endRound' }, { type: 'continueFromJury' },
+    );
+    // The untuned starting mix with the untuned big oven lands below the bar…
+    expect(s.trays.competition).toBeUndefined();
+    s = run(s, { type: 'endRound' }, { type: 'continueFromJury' });
+    expect(s.campaign.stage).toBe('campaignEnd');
+    expect(s.campaign.outcome).toEqual({ kind: 'lost', reason: 'jury' });
+  });
+
+  it('restartCampaign returns to a fresh Qualifier 1', () => {
+    const played = run(createInitialState(), { type: 'endRound' }, { type: 'continueFromJury' });
+    const s = run(played, { type: 'restartCampaign' });
+    expect(s.campaign).toEqual(createInitialState().campaign);
+    expect(s.batter).toEqual(createInitialState().batter);
+  });
+});
+
+describe('failure states (M05 round logic)', () => {
+  it('"Competition Gambler": one big-oven run, no diagnostic runs, served early → insight', () => {
+    const s = run(createInitialState(), { type: 'startRun', oven: 'competition' });
+    const landed = run(s, ...Array.from({ length: OVEN_RUN_SECONDS.competition }, () => ({ type: 'tick' }) as GameAction));
+    const ended = run(landed, { type: 'endRound' });
+    expect(ended.campaign.stage).toBe('insight');
+    expect(ended.campaign.outcome).toEqual({ kind: 'lost', reason: 'competitionGambler' });
+    expect(FAILURES.competitionGambler.title).toBe('Competition Gambler');
+  });
+
+  it('"Test Oven Champion": perfect miniature + collapsed big-oven tray → insight', () => {
+    // Ideal mix, perfectly even: the Test piece is pure recipe quality (100).
+    // Then the big oven is run cold and humid: the tray collapses.
+    const s = run(
+      completeRun(
+        createInitialState(),
+        'test',
+        { type: 'setBatter', key: 'chocolate', value: IDEAL.chocolate },
+        { type: 'setBatter', key: 'flour', value: IDEAL.flour },
+        { type: 'setBatter', key: 'binder', value: IDEAL.binder },
+        { type: 'setBatter', key: 'evenness', value: 100 },
+      ),
+      { type: 'setOvenSetting', oven: 'competition', key: 'heat', value: 0 },
+      { type: 'setOvenSetting', oven: 'competition', key: 'humidity', value: 100 },
+      { type: 'setOvenSetting', oven: 'competition', key: 'fan', value: 0 },
+      { type: 'startRun', oven: 'competition' },
+      ...Array.from({ length: OVEN_RUN_SECONDS.competition }, () => ({ type: 'tick' }) as GameAction),
+      { type: 'endRound' },
+    );
+    expect(s.trays.test!.diagnostics.meanScore!).toBeGreaterThanOrEqual(85);
+    expect(s.trays.competition!.diagnostics.meanScore!).toBeLessThanOrEqual(55);
+    expect(s.campaign.stage).toBe('insight');
+    expect(s.campaign.outcome).toEqual({ kind: 'lost', reason: 'testOvenChampion' });
+    expect(FAILURES.testOvenChampion.title).toBe('Test Oven Champion');
+  });
+
+  it('"Crowded Tray": a rushed, untuned Service run ends the round on the spot', () => {
+    // Advance to Qualifier 2 (the rush), then bake a cold dense Service tray.
+    const inQ2 = run(createInitialState(), { type: 'endRound' }, { type: 'continueFromJury' });
+    expect(currentRound(inQ2).serviceStress).toBeGreaterThan(60);
+    const landed = completeRun(
+      inQ2,
+      'service',
+      { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 0 },
+      { type: 'setOvenSetting', oven: 'service', key: 'humidity', value: 0 },
+      { type: 'setOvenSetting', oven: 'service', key: 'fan', value: 0 },
+    );
+    expect(landed.trays.service!.diagnostics.rawCenterCount).toBeGreaterThanOrEqual(5);
+    expect(landed.campaign.stage).toBe('insight');
+    expect(landed.campaign.outcome).toEqual({ kind: 'lost', reason: 'crowdedTray' });
+    expect(FAILURES.crowdedTray.title).toBe('Crowded Tray');
   });
 });

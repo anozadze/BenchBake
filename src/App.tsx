@@ -5,6 +5,8 @@ import {
   createInitialState,
   isRoundOver,
   canRunAnyOven,
+  canServeToJury,
+  currentRound,
   useGame,
 } from './game/store';
 import { TopBar } from './components/TopBar';
@@ -16,32 +18,35 @@ import { ServiceOven } from './scenes/ServiceOven';
 import { CompetitionKitchen } from './scenes/CompetitionKitchen';
 import { TastingMapScene } from './scenes/TastingMap';
 import { Jury } from './scenes/Jury';
+import { InsightScreen } from './scenes/InsightScreen';
 
 /** Scenes receive navigation only; game data comes from useGame(). */
 interface SceneProps {
   onNavigate: (scene: string) => void;
 }
 
+/** Kitchen scenes the player tabs between DURING a round. */
 const SCENES: Record<string, (props: SceneProps) => React.JSX.Element> = {
   Bakery,
   'Test Oven': TestOven,
   'Service Oven': ServiceOven,
   'Competition Kitchen': CompetitionKitchen,
   'Tasting Map': TastingMapScene,
-  Jury,
 };
 
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
+  const s = Math.floor(seconds % 60);
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/** Everything under the Provider — reads the live clock for the TopBar. */
+/** Everything under the Provider — routes the campaign's stages. */
 function GameShell() {
   const { state, dispatch } = useGame();
   const [active, setActive] = useState<keyof typeof SCENES>('Bakery');
   const Scene = SCENES[active];
+  const stage = state.campaign.stage;
+  const round = currentRound(state);
 
   // Run countdowns tick globally: an oven keeps baking wherever the player
   // navigates (all ovens usable in parallel within the round). One tick per
@@ -55,49 +60,84 @@ function GameShell() {
 
   const roundOver = isRoundOver(state);
   const outOfOptions = !roundOver && !canRunAnyOven(state);
-  // The panel waits for in-flight runs: an oven already paid for finishes and
-  // lands its tray, so the player reviews complete maps, not a missing one.
-  const showTimeUp = (roundOver || outOfOptions) && !baking;
+  // Round end is automatic: once the clock is spent (or nothing is affordable
+  // any more) and every paid run has landed, the jury takes over — or a
+  // failure state fires its insight screen. The shell only dispatches.
+  useEffect(() => {
+    if (stage === 'kitchen' && !baking && (roundOver || outOfOptions)) {
+      dispatch({ type: 'endRound' });
+    }
+  }, [stage, baking, roundOver, outOfOptions, dispatch]);
+
+  // Non-kitchen stages are full screens of their own: jury tasting, the
+  // failure insight, and the campaign conclusion. Same chrome, no tabs.
+  if (stage === 'insight') {
+    return (
+      <>
+        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+        <InsightScreen />
+      </>
+    );
+  }
+  if (stage === 'jury' || stage === 'campaignEnd') {
+    return (
+      <>
+        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+        <Jury />
+      </>
+    );
+  }
 
   return (
     <>
-      <TopBar
-        context="Kitchen session · all three ovens unlocked"
-        timerLabel={mmss(state.clock.secondsLeft)}
-      />
+      <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
       <SceneTabs
         scenes={Object.keys(SCENES)}
         active={active}
         onSelect={(s) => setActive(s as keyof typeof SCENES)}
       />
-      {showTimeUp && (
-        <div
-          role="status"
+
+      {/* Round event line: the round's story + stress badge, and — once the
+          player is ready to stop — serving the tray to the jury early. */}
+      <div
+        role="status"
+        style={{
+          margin: '12px 16px 0',
+          padding: '10px 16px',
+          background: 'var(--panel)',
+          borderRadius: 'var(--radius)',
+          boxShadow: 'var(--shadow-panel)',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15 }}>
+          {round.stressWord === 'Calm' ? '🌤️' : '🧑‍🍳'} {round.event}
+        </strong>
+        <span
           style={{
-            margin: '12px 16px 0',
-            padding: '12px 16px',
-            background: 'var(--panel)',
-            borderRadius: 'var(--radius)',
-            boxShadow: 'var(--shadow-panel)',
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 12,
+            background: 'var(--panel-soft)',
+            color: 'var(--accent-dark)',
+            borderRadius: 999,
+            padding: '2px 12px',
+            fontSize: 12,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 700,
+            whiteSpace: 'nowrap',
           }}
         >
-          <strong style={{ fontFamily: 'var(--font-display)', fontSize: 16 }}>
-            {roundOver ? "Time's up! The kitchen closes." : 'Not enough time for another run.'}
-          </strong>
-          <span style={{ flex: 1, minWidth: 180, color: 'var(--cocoa)', fontSize: 13 }}>
-            {roundOver
-              ? 'The round budget is spent. Review your tasting maps — or start a new round.'
-              : 'The remaining time is smaller than the quickest oven. Review your maps, or start fresh.'}
-          </span>
-          <ChunkyButton onClick={() => dispatch({ type: 'newRound' })}>
-            Start a new round
+          {round.stressWord}
+        </span>
+        <span style={{ flex: 1 }} />
+        {canServeToJury(state) && (
+          <ChunkyButton ghost onClick={() => dispatch({ type: 'endRound' })}>
+            Serve to the jury →
           </ChunkyButton>
-        </div>
-      )}
+        )}
+      </div>
+
       <main
         key={active}
         style={{

@@ -276,13 +276,15 @@ describe('failure states are reachable and detectable', () => {
   });
 
   it('"Competition Gambler": time burned on big-oven runs, nothing learned', () => {
-    // Two Competition runs (7+7 = 14 of 11 budget units) and no diagnostic runs.
-    expect(detectCompetitionGambler({ competition: 2 })).toBe(true);
+    // One Competition run = 7 of 11 budget units spent (63.6% ≥ 60% spent and
+    // time share) with zero diagnostic runs — the M04 economy's real worst
+    // case, since a second Competition run never fits the 11-unit budget.
+    expect(detectCompetitionGambler({ competition: 1 })).toBe(true);
   });
 
-  it('"Competition Gambler" is not flagged when time is left or learning happened', () => {
-    expect(detectCompetitionGambler({ competition: 1 })).toBe(false); // budget not exhausted
-    expect(detectCompetitionGambler({ competition: 2, service: 1 })).toBe(false); // diagnosed via Service
+  it('"Competition Gambler" is not flagged when learning happened or no gamble', () => {
+    expect(detectCompetitionGambler({ competition: 1, service: 1 })).toBe(false); // diagnosed via Service
+    expect(detectCompetitionGambler({ competition: 1, test: 1 })).toBe(false); // diagnosed via Test
     expect(detectCompetitionGambler({ service: 3, test: 1 })).toBe(false); // no gamble at all
   });
 });

@@ -1,7 +1,9 @@
-import { useGame } from '../game/store';
+import { useGame, latestRecord } from '../game/store';
 import { Slider } from '../components/Slider';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { TastingMap } from '../components/TastingMap';
+import { CommentCard } from '../components/CommentCard';
 
 /** Playful lean readout, derived render-only from chocolate vs flour. */
 function leanReadout(chocolate: number, flour: number): string {
@@ -19,8 +21,63 @@ const KNOBS: Array<{ key: 'chocolate' | 'flour' | 'binder' | 'evenness'; label: 
 ];
 
 /**
+ * Notes from the last round — the M05 feedback loop (map informs the next
+ * batter). Only shown mid-kitchen; the previous round's OFFICIAL tray through
+ * the shared TastingMap (identical rendering rules, just smaller), the verdict
+ * headline and up to 3 comment texts. Read-only: no dispatch here.
+ */
+function LastRoundNotes() {
+  const { state } = useGame();
+  const record = latestRecord(state);
+  if (!record || state.campaign.stage !== 'kitchen') return null;
+
+  // Defensive: a round can end with nothing baked — say so instead of
+  // asking the shared map to render a missing tray.
+  const comments = record.verdict.comments.slice(0, 3);
+
+  return (
+    <Panel title="Notes from the last round">
+      <p style={{ margin: '0 0 10px', color: 'var(--cocoa)', fontSize: 13 }}>
+        The jury tasted your {record.roundLabel} tray:
+      </p>
+      {record.tray?.cells ? (
+        <div style={{ maxWidth: 280, marginBottom: 12 }}>
+          <TastingMap tray={record.tray} />
+        </div>
+      ) : (
+        <p style={{ margin: '0 0 12px', color: 'var(--cocoa)', fontSize: 14 }}>
+          No tray made it to the table — the jury tasted warm air.
+        </p>
+      )}
+      <p
+        style={{
+          margin: '0 0 10px',
+          fontFamily: 'var(--font-display)',
+          fontWeight: 700,
+          fontSize: 15,
+          color: 'var(--choc)',
+        }}
+      >
+        {record.verdict.headline}
+      </p>
+      {comments.length > 0 && (
+        <div style={{ display: 'grid', gap: 8 }}>
+          {comments.map(({ text, count }) => (
+            <CommentCard key={text} title={count > 1 ? `×${count} pieces` : undefined}>
+              {text}
+            </CommentCard>
+          ))}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+/**
  * Bakery — batter tuning scene (M03). Four sliders bound to state.batter via
  * dispatch('setBatter'); a small live recipe card; navigation to the Test Oven.
+ * M05: a 'Notes from the last round' panel below the recipe card carries the
+ * previous round's jury feedback into the next batter.
  */
 export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) {
   const { state, dispatch } = useGame();
@@ -80,6 +137,10 @@ export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) 
           <li>🥄 spreading evenness {Math.round(batter.evenness)}/100</li>
         </ul>
       </Panel>
+
+      <div style={{ height: 16 }} />
+
+      <LastRoundNotes />
 
       <div style={{ height: 20 }} />
 

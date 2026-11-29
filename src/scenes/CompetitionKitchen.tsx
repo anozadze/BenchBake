@@ -1,6 +1,8 @@
 import { useGame, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { TastingMap } from '../components/TastingMap';
+import { Slider } from '../components/Slider';
+import type { OvenSettings } from '../game/simulation';
 
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -8,11 +10,35 @@ function mmss(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/** Same three dials as the Service Oven — but here they are set BLIND. */
+const COMPETITION_SLIDERS: Array<{
+  key: keyof OvenSettings;
+  label: string;
+  hint: string;
+}> = [
+  {
+    key: 'heat',
+    label: 'Heat',
+    hint: 'More heat bakes faster — and burns faster.',
+  },
+  {
+    key: 'humidity',
+    label: 'Humidity',
+    hint: 'Moist air slows the bake — sogginess creeps in.',
+  },
+  {
+    key: 'fan',
+    label: 'Fan',
+    hint: 'The fan pushes hot air around — it evens things out.',
+  },
+];
+
 /**
  * CompetitionKitchen — the sanctioned DARK scene (STYLE.md §3: --oven-dark /
- * --oven-warm with --oven-text). No gauges, no window, no sliders: the big
- * oven bakes with the settings as they are, and the tray is only revealed
- * when it is done (commentRevealed is all false — the DESIGN.md hiding rule).
+ * --oven-warm with --oven-text). No gauges, no window, no peek, no diagnosis
+ * (DESIGN.md hiding rule): the three dials are INPUTS set blind BEFORE the
+ * bake — you set them, you wait, and the tray is only revealed when it is
+ * done (commentRevealed is all false; the hiding lives in the data).
  * Countdown ticks from App's GameShell — this scene never sets up intervals.
  */
 export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string) => void }) {
@@ -38,6 +64,7 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
 
   return (
     <div
+      className="comp-dark"
       style={{
         background: 'var(--oven-dark)',
         color: 'var(--oven-text)',
@@ -50,8 +77,8 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
           Competition Kitchen
         </h1>
         <p style={{ margin: '0 0 16px', color: 'var(--oven-text)', fontSize: 13 }}>
-          No gauges. No window. You set it, you wait, you see the tray when it
-          is done.
+          No gauges. No window. Set the big oven blind — heat, humidity, fan —
+          then wait. You see the tray when it is done.
         </p>
 
         {/* Dark stage — the countdown as plain text only, no diagnosis */}
@@ -89,6 +116,39 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
               The big oven sits dark and quiet.
             </span>
           )}
+        </div>
+
+        <div style={{ height: 16 }} />
+
+        {/* Blind dials (dark card, same pattern as the Tray report): INPUTS
+            set before the bake — no readouts, no window, no post-hoc notes. */}
+        <div
+          style={{
+            background: 'var(--oven-warm)',
+            borderRadius: 'var(--radius)',
+            padding: '16px 18px',
+          }}
+        >
+          <h2 style={{ margin: '0 0 2px', fontSize: 17, color: 'var(--oven-text)' }}>
+            Set it blind
+          </h2>
+          <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--oven-text)' }}>
+            These are choices, not gauges: pick them before the bake and see
+            nothing until the tray is out.
+          </p>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {COMPETITION_SLIDERS.map(({ key, label, hint }) => (
+              <Slider
+                key={key}
+                label={label}
+                hint={hint}
+                value={state.ovenSettings.competition[key]}
+                onChange={(value) =>
+                  dispatch({ type: 'setOvenSetting', oven: 'competition', key, value })
+                }
+              />
+            ))}
+          </div>
         </div>
 
         <div style={{ height: 16 }} />
@@ -199,6 +259,18 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
           </ChunkyButton>
         </div>
       </div>
+
+      {/* Dark-context slider overrides, scoped to this scene (the shared
+          Slider was designed on cream): --choc/--cocoa/--accent-dark inks
+          fail contrast on --oven-warm, so label/value/hint read --oven-text
+          and the keyboard-focus outline follows. Track + accent thumb are
+          untouched (light track is visible on dark; accent is a fill). */}
+      <style>{`
+        .comp-dark .slider__label { color: var(--oven-text); }
+        .comp-dark .slider__value { color: var(--oven-text); }
+        .comp-dark .slider__hint { color: var(--oven-text); }
+        .comp-dark .slider__input:focus-visible { outline-color: var(--oven-text); }
+      `}</style>
     </div>
   );
 }
