@@ -19,6 +19,11 @@ import { CompetitionKitchen } from './scenes/CompetitionKitchen';
 import { TastingMapScene } from './scenes/TastingMap';
 import { Jury } from './scenes/Jury';
 import { InsightScreen } from './scenes/InsightScreen';
+import { FranchiseHandover } from './scenes/FranchiseHandover';
+import { FranchiseCardEditor } from './scenes/FranchiseCardEditor';
+import { FranchiseBaking } from './scenes/FranchiseBaking';
+import { FranchiseComparison } from './scenes/FranchiseComparison';
+import { MAX_CARD_ITERATIONS } from './game/franchise';
 
 /** Scenes receive navigation only; game data comes from useGame(). */
 interface SceneProps {
@@ -38,6 +43,49 @@ function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/** Phase 2 shell: the franchise stages, same chrome (TopBar), no scene tabs. */
+function FranchiseShell() {
+  const { state, dispatch } = useGame();
+  const franchise = state.franchise;
+  if (!franchise) return null;
+
+  // The kitchens' parallel bake countdowns tick globally (same pattern as
+  // the Phase 1 kitchen clock): one tick per second while anything bakes.
+  const baking =
+    franchise.stage === 'baking' &&
+    Object.values(franchise.runs).some((run) => run && !run.tray);
+  useEffect(() => {
+    if (!baking) return;
+    const id = setInterval(() => dispatch({ type: 'tick' }), 1000);
+    return () => clearInterval(id);
+  }, [baking, dispatch]);
+
+  const Scene =
+    franchise.stage === 'handover'
+      ? FranchiseHandover
+      : franchise.stage === 'cardEditor'
+        ? FranchiseCardEditor
+        : franchise.stage === 'baking'
+          ? FranchiseBaking
+          : FranchiseComparison;
+
+  return (
+    <>
+      <TopBar
+        context={`The Franchise · cards ${franchise.iteration}/${MAX_CARD_ITERATIONS}`}
+        timerLabel={mmss(franchise.timeSpentSeconds)}
+      />
+      <main
+        key={`${franchise.stage}-${franchise.iteration}`}
+        style={{ flex: 1, animation: 'scene-in 200ms ease' }}
+      >
+        <Scene />
+      </main>
+      <style>{`@keyframes scene-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }`}</style>
+    </>
+  );
 }
 
 /** Everything under the Provider — routes the campaign's stages. */
@@ -169,7 +217,7 @@ export function App() {
   const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   return (
     <GameContext.Provider value={{ state, dispatch }}>
-      <GameShell />
+      {state.phase === 'franchise' ? <FranchiseShell /> : <GameShell />}
     </GameContext.Provider>
   );
 }
