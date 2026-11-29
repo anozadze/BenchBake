@@ -1,0 +1,89 @@
+/* BenchBake design tokens — single source for all palette/typography values.
+   Locked from STYLE.md v1.0 ("Cozy Bakery", V1 warm balanced). Do not invent
+   new values here; extend STYLE.md first, then mirror the change. */
+
+@font-face {
+  font-family: 'Baloo 2';
+  src: url('../assets/fonts/Baloo2-Variable.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Quicksand';
+  src: url('../assets/fonts/Quicksand-Variable.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+:root {
+  /* surfaces */
+  --bg: #f6e8d2;
+  --panel: #fffaf0;
+  --panel-soft: #f9f0de;
+
+  /* inks */
+  --choc: #4a2c1a;
+  --cocoa: #6b4a2f;
+  --tan: #a9825f;
+
+  /* oven glow (single accent) */
+  --accent: #e8833a;
+  --accent-dark: #b9612a;
+
+  /* tasting map semantic colors */
+  --good: #7aa05a;
+  --mid: #e8833a;
+  --bad: #c85a4a;
+
+  /* dark context (oven interior, competition kitchen) */
+  --oven-dark: #3c2413;
+  --oven-warm: #5d3d24;
+  --oven-text: #ffe9d2;
+
+  /* typography */
+  --font-display: 'Baloo 2', system-ui, sans-serif;
+  --font-body: 'Quicksand', system-ui, sans-serif;
+
+  /* shape & shadow (chunky, tactile) */
+  --radius: 18px;
+  --shadow-panel: 0 6px 0 rgba(107, 74, 47, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--choc);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  /* phone-first: let the page use the full dynamic viewport height */
+  min-height: 100dvh;
+}
+
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  color: var(--choc);
+}
+
+button {
+  font-family: inherit;
+}
