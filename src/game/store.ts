@@ -42,6 +42,7 @@ import {
 import { FINAL_WIN_MEAN, ROUNDS, roundDef, type RoundDef } from './rounds';
 import { juryVerdict, type JuryVerdict } from './jury';
 import { roundEndFailure, serviceTrayFailure, type FailureKind } from './failures';
+import { evaluateCertification } from './certification';
 import {
   MAX_CARD_ITERATIONS,
   createFranchiseState,
@@ -263,6 +264,13 @@ export interface GameState {
    * franchise kitchens; null throughout Phase 1.
    */
   franchise: FranchiseState | null;
+  /**
+   * The certification stamp (M09): true once a franchise comparison's two
+   * scores both reached the gate. Top level so the leaderboard's
+   * certification flag (M07's scores table) reads it directly; once earned
+   * it stays (a stamp is not un-earned by later iterations).
+   */
+  certified: boolean;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -327,7 +335,12 @@ export type GameAction =
    * From the comparison screen: refine and resend (iteration+1), when the
    * season's iteration budget allows it.
    */
-  | { type: 'refineCards' };
+  | { type: 'refineCards' }
+  /**
+   * From the comparison screen, once certified (M09): go to the grand final
+   * and conclude Phase 2. A no-op before the stamp is earned.
+   */
+  | { type: 'goToGrandFinal' };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -363,6 +376,7 @@ export function createInitialState(): GameState {
     campaign: { roundIndex: 0, stage: 'kitchen', outcome: null, history: [] },
     phase: 'campaign',
     franchise: null,
+    certified: false,
   };
 }
 
@@ -435,14 +449,24 @@ function franchiseTick(state: GameState): GameState {
   if (!allLanded) {
     return withFranchise(state, { ...franchise, runs });
   }
-  // File the completed iteration and open the comparison screen.
+  // File the completed iteration, score it from the maps alone, and open
+  // the comparison screen. Certification (M09): both scores reaching the
+  // gate earns the stamp — top-level `certified`, and it stays earned.
+  const filedRuns = runs as Record<KitchenId, FranchiseRun>;
+  const kitchenTrays = kitchenIds().map((id) => filedRuns[id].tray!) as Tray[];
+  const scores = evaluateCertification(franchise.playerTray, kitchenTrays);
   const filed: FranchiseIteration = {
     index: franchise.iteration,
     cards: { ...franchise.cards },
-    runs: runs as Record<KitchenId, FranchiseRun>,
-    wallSeconds: iterationWallSeconds(runs as Record<KitchenId, FranchiseRun>),
+    runs: filedRuns,
+    wallSeconds: iterationWallSeconds(filedRuns),
+    reproducibility: scores.reproducibility,
+    fidelity: scores.fidelity,
   };
-  return withFranchise(state, {
+  return withFranchise({
+    ...state,
+    certified: state.certified || scores.certified,
+  }, {
     ...franchise,
     stage: 'comparison',
     runs,
@@ -740,6 +764,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       });
     }
 
+    case 'goToGrandFinal': {
+      const franchise = requireFranchise(state);
+      if (!franchise || franchise.stage !== 'comparison') return state;
+      if (!state.certified) return state; // the stamp is the ticket (M09)
+      return withFranchise(state, { ...franchise, stage: 'grandFinal' });
+    }
+
     default: {
       // Exhaustiveness guard: a new action variant must be handled above.
       const _never: never = action;
@@ -947,13 +978,16 @@ export function coerceGameState(raw: unknown): GameState | null {
   // Phase (M08): pre-M08 saves have no `phase` — they are Phase 1 campaigns.
   const phase: GamePhase = r.phase === 'franchise' ? 'franchise' : 'campaign';
 
+  // Certification stamp (M09): pre-M09 saves have no `certified` — false.
+  const certified = r.certified === true;
+
   // Franchise state (M08): null throughout Phase 1; a saved Phase 2 state is
   // validated at least as far as the franchise scenes read it — anything
   // shallower would crash FranchiseShell, so reject the save instead.
   let franchise: FranchiseState | null = null;
   if (r.franchise !== null && r.franchise !== undefined) {
     const f = asPlainObject(r.franchise);
-    const FRANCHISE_STAGES = ['handover', 'cardEditor', 'baking', 'comparison'];
+    const FRANCHISE_STAGES = ['handover', 'cardEditor', 'baking', 'comparison', 'grandFinal'];
     const asCard = (value: unknown): InstructionCard | null => {
       const c = asPlainObject(value);
       if (typeof c.mixExact !== 'boolean' || typeof c.spreadExact !== 'boolean') return null;
@@ -1018,6 +1052,7 @@ export function coerceGameState(raw: unknown): GameState | null {
   return {
     saveCode,
     phase,
+    certified,
     batter,
     ovenSettings,
     trays,

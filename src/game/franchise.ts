@@ -152,11 +152,23 @@ export interface FranchiseIteration {
   runs: Record<KitchenId, FranchiseRun>;
   /** Wall time this iteration cost (slowest kitchen, in seconds). */
   wallSeconds: number;
+  /**
+   * The comparison's two scores (M09), computed from the maps only
+   * (certification.ts). Optional for save compatibility: iterations filed
+   * by M08 saves predate scoring and carry no scores.
+   */
+  reproducibility?: number;
+  fidelity?: number;
 }
 
 /** The whole Phase 2 state — pure, serializable (save/resume friendly). */
 export interface FranchiseState {
-  stage: 'handover' | 'cardEditor' | 'baking' | 'comparison';
+  /**
+   * 'grandFinal' (M09) ends the season: reachable only once certified, it
+   * concludes Phase 2 with the certification stamp and the recipe's
+   * franchise story.
+   */
+  stage: 'handover' | 'cardEditor' | 'baking' | 'comparison' | 'grandFinal';
   /** 1-based iteration the player is on (1..MAX_CARD_ITERATIONS). */
   iteration: number;
   /** The draft cards being edited for the current iteration. */
