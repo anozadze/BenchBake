@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BenchBake — Roadmap Progress</title>
+<style>
+  :root {
+    --bg:#f6e8d2; --panel:#fffaf0; --panel-soft:#f9f0de;
+    --choc:#4a2c1a; --cocoa:#6b4a2f; --tan:#a9825f;
+    --accent:#e8833a; --accent-dark:#b9612a;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--choc);
+         font:16px/1.5 'Quicksand','Segoe UI',system-ui,sans-serif; }
+  .wrap { max-width:880px; margin:0 auto; }
+  h1 { font:800 30px/1.2 'Baloo 2','Segoe UI',system-ui,sans-serif; margin:0 0 2px; }
+  .sub { color:var(--cocoa); margin-bottom:20px; }
+  .card { background:var(--panel); border-radius:18px; padding:18px 22px; margin-bottom:18px;
+          box-shadow:0 6px 0 rgba(107,74,47,.12); }
+  .bigbar { height:22px; background:var(--panel-soft); border-radius:11px; overflow:hidden;
+            margin:10px 0 6px; }
+  .bigbar > div { height:100%; background:var(--accent); border-radius:11px;
+                  transition:width .4s; }
+  .stats { display:flex; gap:26px; color:var(--cocoa); font-size:14px; flex-wrap:wrap; }
+  .stats b { color:var(--choc); font-size:18px; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:10px 8px; vertical-align:top; border-bottom:1px solid rgba(107,74,47,.10); }
+  tr:last-child td { border-bottom:none; }
+  .id { font-weight:700; white-space:nowrap; }
+  .name { font-weight:600; }
+  .deps { font-size:12px; color:var(--tan); font-weight:400; }
+  .barcell { width:34%; }
+  .bar { height:10px; background:var(--panel-soft); border-radius:5px; overflow:hidden; margin-top:7px; }
+  .fill { height:100%; border-radius:5px; transition:width .4s; }
+  .tick { font-size:11.5px; color:var(--tan); margin-top:3px; }
+  .pill { font-size:12.5px; font-weight:700; padding:3px 11px; border-radius:999px; white-space:nowrap; }
+  .spec a { color:var(--accent-dark); text-decoration:none; font-weight:600; font-size:14px; }
+  .updated { text-align:center; color:var(--tan); font-size:12.5px; margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧁 BenchBake — Roadmap Progress</h1>
+  <div class="sub">From empty repo to the owner's definition of &ldquo;final game&rdquo; &mdash; 13 milestones</div>
+
+  <div class="card">
+    <b>Overall</b> &mdash; 2 of 13 milestones complete
+    <div class="bigbar"><div style="width:15%"></div></div>
+    <div class="stats">
+      <span><b>15%</b> milestones</span>
+      <span><b>16%</b> acceptance checklist</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <table>
+<tr>
+  <td class="id">M01</td>
+  <td class="name">Project scaffold & phone-first shell<div class="deps">depends on: nothing</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:100%;background:#7aa05a"></div></div><div class="tick">6/6 checklist</div></td>
+  <td><span class="pill" style="color:#7aa05a;background:rgba(122,160,90,.14)">Done</span></td>
+  <td class="spec"><a href="M01-scaffold-phone-shell.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M02</td>
+  <td class="name">Deterministic simulation core<div class="deps">depends on: nothing</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:100%;background:#7aa05a"></div></div><div class="tick">6/6 checklist</div></td>
+  <td><span class="pill" style="color:#7aa05a;background:rgba(122,160,90,.14)">Done</span></td>
+  <td class="spec"><a href="M02-simulation-core.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M03</td>
+  <td class="name">Phase 1 vertical slice (Test Oven → tasting map)<div class="deps">depends on: M01, M02</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#e8833a"></div></div><div class="tick">0/5 checklist</div></td>
+  <td><span class="pill" style="color:#e8833a;background:rgba(232,131,58,.14)">In progress</span></td>
+  <td class="spec"><a href="M03-phase1-vertical-slice.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M04</td>
+  <td class="name">Full core loop (3 ovens, time economy) + **first public deploy**<div class="deps">depends on: M03</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/6 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M04-core-loop-first-deploy.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M05</td>
+  <td class="name">Rounds, jury tasting & failure insights<div class="deps">depends on: M04</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/6 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M05-rounds-jury-failures.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M06</td>
+  <td class="name">Save/resume & continue code (Supabase)<div class="deps">depends on: M05</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/5 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M06-save-continue-code.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M07</td>
+  <td class="name">Global scoreboard<div class="deps">depends on: M06</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/5 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M07-global-scoreboard.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M08</td>
+  <td class="name">Phase 2: The Franchise (instruction cards, 4 kitchens)<div class="deps">depends on: M05</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/6 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M08-franchise-core.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M09</td>
+  <td class="name">Certification, fidelity & fragile-recipe payoff<div class="deps">depends on: M08</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/6 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M09-certification-payoff.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M10</td>
+  <td class="name">Drift episodes "Find the drift" ×2<div class="deps">depends on: M09</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/6 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M10-drift-episodes.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M11</td>
+  <td class="name">Audio & SFX<div class="deps">depends on: M10</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/5 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M11-audio-sfx.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M12</td>
+  <td class="name">Phone & polish QA pass<div class="deps">depends on: M11</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/5 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M12-phone-polish-qa.md">spec ↗</a></td>
+</tr>
+<tr>
+  <td class="id">M13</td>
+  <td class="name">Instructor debrief sheet & launch hardening<div class="deps">depends on: M12</div></td>
+  <td class="barcell"><div class="bar"><div class="fill" style="width:0%;background:#a9825f"></div></div><div class="tick">0/6 checklist</div></td>
+  <td><span class="pill" style="color:#a9825f;background:rgba(169,130,95,.10)">Not started</span></td>
+  <td class="spec"><a href="M13-debrief-launch.md">spec ↗</a></td>
+</tr>
+    </table>
+  </div>
+
+  <div class="updated">Generated from ROADMAP.md &amp; spec checklists &middot; 2026-11-29 15:57 UTC</div>
+</div>
+</body>
+</html>
