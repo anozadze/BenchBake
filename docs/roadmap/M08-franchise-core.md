@@ -17,12 +17,12 @@ The winning Phase 1 recipe is handed to four franchise kitchens; the player writ
 Scoring/certification (M09), drift episodes (M10).
 
 ## Acceptance checklist
-- [ ] A Phase 1 winner can hand over their actual recipe card and write instruction cards for all four kitchens
-- [ ] Each kitchen's profile produces distinctly different maps under identical cards (quirks matter)
-- [ ] Under-constrained cards visibly produce divergent maps; over-constrained cards cost time (the core tension works)
-- [ ] No new science terms; kitchens speak in their own voices
-- [ ] Card writing + kitchen runs + comparison for one iteration takes ≤ ~2 min at normal play (so 3 iterations fit the ≈6–7 min certification loop)
-- [ ] `playtest-reviewer` runs a full Phase 2 iteration cycle
+- [x] A Phase 1 winner can hand over their actual recipe card and write instruction cards for all four kitchens
+- [x] Each kitchen's profile produces distinctly different maps under identical cards (quirks matter)
+- [x] Under-constrained cards visibly produce divergent maps; over-constrained cards cost time (the core tension works)
+- [x] No new science terms; kitchens speak in their own voices
+- [x] Card writing + kitchen runs + comparison for one iteration takes ≤ ~2 min at normal play (so 3 iterations fit the ≈6–7 min certification loop)
+- [x] `playtest-reviewer` runs a full Phase 2 iteration cycle
 
 ## Session notes
 Spawn `sim-engineer` for kitchen profiles (keep them pure data + parameters), `scene-builder` for card editor and comparison screen. PHASE2.md is the source of truth.

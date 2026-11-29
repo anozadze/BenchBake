@@ -33,13 +33,10 @@ function FreedomChoice({
     <div>
       <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--choc)' }}>{label}</span>
       <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-        <ChunkyButton
-          ghost={!exact}
-          onClick={() => onChoose(true)}
-        >
+        <ChunkyButton ghost={!exact} pressed={exact} onClick={() => onChoose(true)}>
           {exactLabel}
         </ChunkyButton>
-        <ChunkyButton ghost={exact} onClick={() => onChoose(false)}>
+        <ChunkyButton ghost={exact} pressed={!exact} onClick={() => onChoose(false)}>
           {freeLabel}
         </ChunkyButton>
       </div>

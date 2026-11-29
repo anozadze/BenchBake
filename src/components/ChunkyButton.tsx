@@ -10,6 +10,7 @@ export function ChunkyButton({
   ghost = false,
   disabled = false,
   testId,
+  pressed,
 }: {
   children: ReactNode;
   onClick?: () => void;
@@ -17,6 +18,12 @@ export function ChunkyButton({
   disabled?: boolean;
   /** Optional stable test hook for the e2e harness (no visual impact). */
   testId?: string;
+  /**
+   * Optional toggle state (renders aria-pressed, no visual impact) for
+   * two-button choice pairs — the active choice is otherwise conveyed only
+   * by fill styling, which is silent to assistive tech (M08 review finding).
+   */
+  pressed?: boolean;
 }) {
   return (
     <button
@@ -24,6 +31,7 @@ export function ChunkyButton({
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}
+      aria-pressed={pressed}
     >
       {children}
     </button>
