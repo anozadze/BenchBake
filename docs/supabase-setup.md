@@ -19,6 +19,14 @@ One-time setup, ~10 minutes, free tier. This creates the cloud save backend for 
 3. Click **Run**. You should see "Success. No rows returned".
 4. Verify: **Table Editor** → the `saves` table exists with columns `code`, `save`, `created_at`, `updated_at`. You're done — the RLS policies are already in the file.
 
+## 2b. Run the scoreboard migration too
+
+The global scoreboard (M07) needs a second table in the same project:
+
+1. Back in **SQL Editor** → **New query**.
+2. Open [supabase/migrations/20261129_scores.sql](../supabase/migrations/20261129_scores.sql) in this repo, copy **the whole file**, paste, **Run** → "Success. No rows returned".
+3. Verify: **Table Editor** → the `scores` table exists (and a `scoreboard` view). That's all — RLS policies are in the file.
+
 ## 3. Copy the two keys into `.env`
 
 1. In the sidebar: **Project Settings** (gear) → **API**.
@@ -50,5 +58,14 @@ delete from public.saves where code = 'TEST';
 ```
 
 If all three succeed, the table and policies work. (The `code` check constraint only allows 4 chars from the code alphabet — `TEST` is valid.)
+
+For the scoreboard table (section 2b), the same smoke test works with a valid score:
+
+```sql
+insert into public.scores (code, name, final_score, rounds_won, rounds_lost, duration_seconds)
+  values ('TEST', 'Test Baker', 88, 3, 0, 240);
+select * from public.scoreboard;   -- the best-per-code board view
+delete from public.scores where code = 'TEST';
+```
 
 That's it. The M06 session takes it from here.
