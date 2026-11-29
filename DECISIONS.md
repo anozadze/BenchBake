@@ -1,0 +1,33 @@
+# BenchBake — Decision Log
+
+| Date | Decision | Rationale |
+|---|---|---|
+| 2026-11-29 | Game name: BenchBake | Chosen by the project owner |
+| 2026-11-29 | Dish: brownies | Owner preference; supports fudgy-cakey formulation knob and edge-vs-center inhomogeneity map |
+| 2026-11-29 | Phase 2 concept: "The Franchise" (#1), with map-deduction (#2) and drift episodes (#5) | Cleanest inter-lab comparison analogy; continuous transition via recipe/instruction cards |
+| 2026-11-29 | Forcing function: time (possibly money) | Closer to competition setting and lab reality |
+| 2026-11-29 | UI language: plain everyday English, science mapping only in instructor material | Keep the game conceptual and accessible |
+| 2026-11-29 | Played on student laptops; audience: university students | Owner interview |
+| 2026-11-29 | Layout: scene-based full screens (Bakery → Service Oven → Tasting Map → Jury), never one dashboard | Owner choice; matches timed kitchen loop |
+| 2026-11-29 | Art direction: "Cozy Bakery" (chosen over Modern Flat, Pixel Arcade, Dark Lab Kitchen after visual demos) | Owner pick; friendliest tone fits fun-first goal |
+| 2026-11-29 | Primary project goal: fun first — the lesson lands by itself; not a course kit, not a showcase | Owner interview |
+| 2026-11-29 | Session shape: two sittings (Phase 1, then Franchise); needs save/resume | Owner interview |
+| 2026-11-29 | Palette: V1 warm balanced (locked in STYLE.md, verified via palette-compare demo) | Owner pick over punchy/softer variants |
+| 2026-11-29 | Typography: self-hosted variable woff2 (Baloo 2 + Quicksand); zero runtime network dependency | Owner decision; files in design-demos/fonts/ to be moved to assets/fonts/ at build start |
+| 2026-11-29 | Tasting map: continuous heat-map gradient (not discrete bands, not numbers-only); same rendering in all phases | Owner pick; map is the shared Phase 2 comparison language |
+| 2026-11-29 | New project skill `benchbake-style` (.vibe/skills/) routes future sessions to STYLE.md before UI work | AGENT.md referenced a canvas-react skill that is not installed here |
+| 2026-11-29 | Markdown files standardized to ALL-CAPS names (STYLE.md → renamed from Style.md); all references updated | 4 of 5 files already ALL CAPS; single rename is the minimal consistent convention |
+| 2026-11-29 | Added project skill `canvas-react` (.vibe/skills/): stack rules, deterministic-simulation constraints, src/ structure | Fills the gap AGENT.md referenced; makes React Canvas conventions durable across sessions |
+| 2026-11-29 | Added project subagents (.vibe/agents/): sim-engineer, scene-builder, playtest-reviewer | One lane per workstream (game logic / UI / verification); reviewer run before milestones |
+| 2026-11-29 | Project config .vibe/config.toml: connectors enabled (web_search for paper/asset research, browser for dev-server preview) | Continuation sessions get research and live-preview capability out of the box |
+| 2026-11-29 | "Done" definition: hosted game, playable phone (phone-first) + desktop, cloud progress saves, global scoreboard, Phase 1 + Phase 2, stretch = audio & SFX + instructor debrief sheet | Owner interview (roadmap session) |
+| 2026-11-29 | Save model: continue code (e.g. BAKE-7F3K) doubling as scoreboard identity; no accounts, no downloads | Owner pick; lightest cross-device option |
+| 2026-11-29 | Scoreboard: global leaderboard, final Phase 1 jury score + Phase 2 certification flag | Owner pick over personal-bests-only |
+| 2026-11-29 | Backend: Supabase free tier (saves + leaderboard tables) | Owner pick; adequate at student scale, free-tier keys in client accepted, tradeoff noted |
+| 2026-11-29 | Mobile priority: phone-first — every scene designed for portrait phone, desktop is the adaptation | Owner pick |
+| 2026-11-29 | Deployment: first public deploy once Phase 1 loop is playable (roadmap M04), then continuous | Owner pick; catches hosting/phone issues early |
+| 2026-11-29 | Roadmap format: ROADMAP.md index + one spec file per milestone in docs/roadmap/ (M01–M13); each spec has scope, out-of-scope, acceptance checklist | Owner pick; small discrete specs for step-by-step sessions |
+| 2026-11-29 | No deadline; playtesting = self + agents only; stretch items = audio & SFX, debrief sheet (day-2 brownies and tray gallery not chosen) | Owner interview (roadmap session) |
+| 2026-11-29 | **Hard pacing constraint: Phase 1 ≈ 10 min and Phase 2 ≈ 10 min of pure gameplay** (menus/insight screens extra); supersedes the old "30-min session" examples in AGENT.md/DESIGN.md | Owner hard constraint |
+| 2026-11-29 | Phase 1 shape: 2–3 qualifiers + final; round lengths and oven costs agent-tuned (M04/M05) to land ≈10 min, oven ratio Test:Service:Competition ≈ 1:3:7 | Owner pick ("agent tunes to 10 min") |
+| 2026-11-29 | Phase 2 shape: up to 3 instruction-card iterations; certification loop ≈6–7 min; two drift episodes together ≈3–4 min, both inside the Phase 2 budget | Owner picks ("up to 3 iterations", "episodes inside budget") |

@@ -1,0 +1,7 @@
+# BenchBake project config (Vibe). Applies when this folder is trusted.
+
+# Connectors this project relies on for continuation work:
+# - web_search: source-paper research (Ehelebe et al. 2022), font licenses, library docs.
+# - browser: open/preview the running dev server in the user's browser.
+# All connectors stay enabled; none are irrelevant enough to hide.
+enable_connectors = true

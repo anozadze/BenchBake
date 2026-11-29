@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BenchBake — Modern Flat style demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f1ea; --surface:#fffdf9; --ink:#26221e; --muted:#8b8378;
+    --line:#e5e0d6; --accent:#e4572e; --good:#3f7d5c; --bad:#c4433a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+  h1,h2,.display{font-family:'Space Grotesk',sans-serif}
+  header{display:flex;align-items:baseline;gap:20px;padding:20px 32px;border-bottom:1px solid var(--line);background:var(--surface)}
+  header h1{font-size:20px;letter-spacing:-.02em}
+  .crumb{font-size:13px;color:var(--muted)}
+  .timer{margin-left:auto;font-family:'Space Grotesk';font-size:22px;font-variant-numeric:tabular-nums}
+  .timer small{font-size:11px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;margin-right:8px}
+  nav.tabs{display:flex;gap:28px;padding:14px 32px 0;background:var(--surface)}
+  nav.tabs button{font-family:'Inter';font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+    border:none;background:none;color:var(--muted);padding:6px 0 12px;border-bottom:2px solid transparent;cursor:pointer}
+  nav.tabs button.active{color:var(--ink);border-bottom-color:var(--accent)}
+  main{display:grid;grid-template-columns:280px 1fr 340px;gap:0;max-width:1280px;margin:0 auto;
+       background:var(--surface);border-left:1px solid var(--line);border-right:1px solid var(--line);
+       border-bottom:1px solid var(--line)}
+  main>*{padding:24px}
+  main>*+*{border-left:1px solid var(--line)}
+  h2{font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
+  /* controls */
+  .ctl{margin-bottom:18px}
+  .ctl label{display:flex;justify-content:space-between;font-size:13px;font-weight:500;margin-bottom:6px}
+  .ctl label span{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .btn{display:block;width:100%;padding:12px;border:none;cursor:pointer;font-family:'Inter';font-size:14px;font-weight:600;
+       background:var(--ink);color:var(--surface);margin-top:8px}
+  .btn.primary{background:var(--accent)}
+  .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  /* oven */
+  .ovenwindow{border:1px solid var(--line);background:
+     linear-gradient(180deg,#f9f4ea 0%,#f0e6d4 100%);height:260px;display:flex;align-items:center;justify-content:center;position:relative}
+  .ovenwindow .temp{position:absolute;top:12px;right:14px;font-family:'Space Grotesk';font-size:13px;color:var(--muted)}
+  .tray{width:230px;height:170px;display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:10px;background:#d9cfbd;box-shadow:0 1px 4px rgba(38,34,30,.15)}
+  .tray i{background:#8a6a48}
+  .tray i:nth-child(8){background:#c89a63}
+  .tray i:nth-child(13){background:#e2b877}
+  .settings{display:flex;gap:0;margin-top:16px;border:1px solid var(--line)}
+  .settings div{flex:1;padding:10px 12px;font-size:12px;color:var(--muted)}
+  .settings div+div{border-left:1px solid var(--line)}
+  .settings b{display:block;font-family:'Space Grotesk';font-size:16px;color:var(--ink)}
+  /* map */
+  .map{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+  .cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk';
+        font-size:16px;font-weight:700;color:#fff}
+  .cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+  .comment{margin-top:16px;border-left:3px solid var(--accent);padding:4px 0 4px 14px;font-size:13px;line-height:1.5}
+  .comment b{font-weight:600}
+  .score-line{display:flex;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px solid var(--line);
+              font-size:13px;color:var(--muted)}
+  .score-line b{font-family:'Space Grotesk';font-size:18px;color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>BenchBake</h1>
+  <span class="crumb">Round 2 · Qualifier</span>
+  <div class="timer"><small>Kitchen time</small> 21:40</div>
+</header>
+<nav class="tabs">
+  <button>Bakery</button>
+  <button class="active">Service Oven</button>
+  <button>Tasting Map</button>
+  <button>Jury</button>
+</nav>
+<main>
+  <div>
+    <h2>Batter</h2>
+    <div class="ctl"><label>Chocolate <span>55</span></label><input type="range" value="55"></div>
+    <div class="ctl"><label>Flour <span>30</span></label><input type="range" value="30"></div>
+    <div class="ctl"><label>Butter &amp; Eggs <span>45</span></label><input type="range" value="45"></div>
+    <div class="ctl"><label>Spreading <span>78</span></label><input type="range" value="78"></div>
+    <button class="btn primary">Pour into tray</button>
+    <button class="btn ghost">Save recipe card</button>
+  </div>
+
+  <div>
+    <h2>Service Oven</h2>
+    <div class="ovenwindow">
+      <span class="temp">180°C · 21:40</span>
+      <div class="tray"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="settings">
+      <div>Heat<b>180°</b></div>
+      <div>Humidity<b>med</b></div>
+      <div>Fan<b>on</b></div>
+      <div>Rack<b>mid</b></div>
+    </div>
+    <button class="btn primary" style="margin-top:16px">Bake — 3 min</button>
+  </div>
+
+  <div>
+    <h2>Tasting Map</h2>
+    <div class="map">
+      <div class="cell" style="background:#c4433a">2</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#c4433a">1</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#3f7d5c">4</div>
+      <div class="cell" style="background:#3f7d5c">5</div>
+      <div class="cell" style="background:#3f7d5c">4</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#3f7d5c">4</div>
+      <div class="cell sel" style="background:#c4433a">2</div>
+      <div class="cell" style="background:#3f7d5c">4</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#3f7d5c">4</div>
+      <div class="cell" style="background:#3f7d5c">5</div>
+      <div class="cell" style="background:#3f7d5c">4</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#c4433a">1</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#e4572e">3</div>
+      <div class="cell" style="background:#c4433a">2</div>
+    </div>
+    <div class="comment"><b>Raw center.</b> The middle piece never got warm enough inside — it sealed itself off.</div>
+    <div class="score-line">Tray average <b>3.2 / 5</b></div>
+  </div>
+</main>
+</body>
+</html>

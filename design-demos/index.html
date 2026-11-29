@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BenchBake — Layout style comparison</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#ece7de;--ink:#26221e;--muted:#8b8378;--card:#fffdf9;--line:#ddd6c8}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--ink);padding:40px 32px}
+  h1{font-size:28px;letter-spacing:-.02em}
+  p.sub{color:var(--muted);margin:8px 0 32px;max-width:70ch;line-height:1.5}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:28px;max-width:1400px}
+  a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);overflow:hidden;transition:transform .12s, box-shadow .12s}
+  a.card:hover{transform:translateY(-3px);box-shadow:0 12px 28px rgba(38,34,30,.12)}
+  .thumb{width:100%;height:340px;overflow:hidden;position:relative;background:#fff}
+  .thumb iframe{width:1440px;height:900px;border:0;transform:scale(.37);transform-origin:0 0;pointer-events:none}
+  .meta{padding:16px 18px 18px;border-top:1px solid var(--line)}
+  .meta h2{font-size:17px;margin-bottom:4px}
+  .meta p{font-size:13px;color:var(--muted);line-height:1.5}
+  .tag{display:inline-block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+</style>
+</head>
+<body>
+<h1>🍫 BenchBake — pick a visual style</h1>
+<p class="sub">Each demo shows the same scene — the <b>Service Oven</b> bake with its 5×5 tasting map — in a different art direction.
+Click any card to open the full-size, interactive demo. Everything below is a mockup of the real scene-based layout: a top scene navigation (Bakery → Service Oven → Tasting Map → Jury) with one full-screen scene at a time.</p>
+<div class="grid">
+  <a class="card" href="cozy-bakery.html">
+    <div class="thumb"><iframe src="cozy-bakery.html" title="Cozy bakery demo"></iframe></div>
+    <div class="meta">
+      <span class="tag">Option A</span>
+      <h2>Cozy Bakery</h2>
+      <p>Warm browns, oven-glow orange, chunky rounded buttons with a satisfying press feel. Friendliest tone; the jury feels like a kind mentor, not an examiner.</p>
+    </div>
+  </a>
+  <a class="card" href="modern-flat.html">
+    <div class="thumb"><iframe src="modern-flat.html" title="Modern flat demo"></iframe></div>
+    <div class="meta">
+      <span class="tag">Option B</span>
+      <h2>Modern Flat</h2>
+      <p>Cream + charcoal + one tomato accent. Crisp, editorial, calm. Reads like a well-designed workbook; data and wording take center stage.</p>
+    </div>
+  </a>
+  <a class="card" href="pixel-arcade.html">
+    <div class="thumb"><iframe src="pixel-arcade.html" title="Pixel arcade demo"></iframe></div>
+    <div class="meta">
+      <span class="tag">Option C</span>
+      <h2>Pixel / Retro Arcade</h2>
+      <p>Chunky borders, pixel type, blinking timer. Instantly playful and game-like; tasting maps become vivid pixel heat-maps. Most personality, least realism.</p>
+    </div>
+  </a>
+  <a class="card" href="dark-lab.html">
+    <div class="thumb"><iframe src="dark-lab.html" title="Dark lab kitchen demo"></iframe></div>
+    <div class="meta">
+      <span class="tag">Option D</span>
+      <h2>Dark Lab Kitchen</h2>
+      <p>Oven-lit dark UI with a glowing tray heat-map and instrument-style readouts. Quietly nods to the real lab behind the analogy — great for university students.</p>
+    </div>
+  </a>
+</div>
+</body>
+</html>

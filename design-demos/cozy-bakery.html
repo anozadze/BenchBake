@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BenchBake — Cozy Bakery style demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f6e8d2; --panel:#fffaf0; --panel2:#f9f0de;
+    --choc:#4a2c1a; --cocoa:#6b4a2f; --tan:#a9825f;
+    --accent:#e8833a; --accent-soft:#f7c59f;
+    --good:#7aa05a; --bad:#c85a4a; --ink:#3d2a1c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Quicksand',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;
+       background-image:radial-gradient(circle at 20% 10%, #fbf1e0 0%, var(--bg) 55%)}
+  .display{font-family:'Baloo 2',cursive}
+  /* ---- scene chrome ---- */
+  header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--panel);
+         border-bottom:3px solid var(--accent-soft)}
+  header h1{font-family:'Baloo 2';font-size:24px;color:var(--choc)}
+  .crumb{font-size:13px;color:var(--tan)}
+  .timer{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--choc);color:#ffe9d2;
+         padding:8px 16px;border-radius:999px;font-family:'Baloo 2';font-size:18px}
+  .timer .dot{width:10px;height:10px;border-radius:50%;background:var(--accent)}
+  nav.tabs{display:flex;gap:6px;padding:10px 24px 0}
+  nav.tabs button{font-family:'Baloo 2';font-size:15px;border:none;background:transparent;color:var(--cocoa);
+                  padding:8px 18px;border-radius:12px 12px 0 0;cursor:pointer}
+  nav.tabs button.active{background:var(--panel);color:var(--choc);box-shadow:0 -2px 0 var(--accent-soft) inset}
+  main{display:grid;grid-template-columns:300px 1fr 320px;gap:18px;padding:18px 24px;max-width:1280px;margin:0 auto}
+  section.card{background:var(--panel);border-radius:20px;padding:18px;box-shadow:0 6px 0 rgba(107,74,47,.12)}
+  h2{font-family:'Baloo 2';font-size:18px;color:var(--choc);margin-bottom:12px}
+  /* ---- controls ---- */
+  .ctl{margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;font-weight:700;font-size:13px;margin-bottom:4px}
+  .ctl label span{color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .btn{display:block;width:100%;margin-top:8px;padding:12px;border:none;border-radius:14px;cursor:pointer;
+       font-family:'Baloo 2';font-size:17px;color:#fff;background:var(--accent);
+       box-shadow:0 4px 0 #b9612a;transition:transform .05s}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b9612a}
+  .btn.ghost{background:var(--panel2);color:var(--cocoa);box-shadow:0 4px 0 #e3d3b8}
+  /* ---- oven ---- */
+  .oven{background:linear-gradient(#7a5233,#5d3d24);border-radius:20px;padding:20px;color:#ffe9d2}
+  .window{background:radial-gradient(circle at 50% 70%, #ffb35c 0%, #e8742e 55%, #a83f18 100%);
+          border:8px solid #3c2413;border-radius:16px;height:240px;display:flex;align-items:center;justify-content:center}
+  .tray-mini{width:200px;height:150px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px;
+             background:#241307;border-radius:8px}
+  .tray-mini i{border-radius:4px;background:#5a3517}
+  .tray-mini i:nth-child(7){background:#8a5a2b}
+  .tray-mini i:nth-child(13){background:#c98943}
+  .dials{display:flex;gap:10px;margin-top:14px}
+  .dial{flex:1;background:#3c2413;border-radius:12px;padding:8px;text-align:center;font-size:12px}
+  .dial b{display:block;font-size:16px;color:#ffcf9e}
+  /* ---- tasting map ---- */
+  .legend{display:flex;gap:10px;font-size:11px;margin-bottom:10px;color:var(--tan)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:3px}
+  .map{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+  .cell{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;
+        font-family:'Baloo 2';font-size:18px;color:#fff;position:relative;cursor:default}
+  .cell.sel{outline:3px solid var(--choc);outline-offset:2px}
+  .comment{margin-top:12px;background:var(--panel2);border-radius:14px;padding:12px 14px;font-size:13px}
+  .comment b{color:var(--choc)}
+  .note{margin-top:10px;font-size:12px;color:var(--tan);text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍫 BenchBake</h1>
+  <span class="crumb">Round 2 · Qualifier · Kitchen time: 30 min</span>
+  <div class="timer"><span class="dot"></span> 21:40</div>
+</header>
+<nav class="tabs">
+  <button>Bakery</button>
+  <button class="active">Service Oven</button>
+  <button>Tasting Map</button>
+  <button>Jury</button>
+</nav>
+<main>
+  <section class="card">
+    <h2>Batter</h2>
+    <div class="ctl"><label>Chocolate <span>55</span></label><input type="range" value="55"></div>
+    <div class="ctl"><label>Flour <span>30</span></label><input type="range" value="30"></div>
+    <div class="ctl"><label>Butter &amp; Eggs <span>45</span></label><input type="range" value="45"></div>
+    <div class="ctl"><label>Spreading <span>78</span></label><input type="range" value="78"></div>
+    <button class="btn">Pour into tray 🥣</button>
+    <button class="btn ghost">Save recipe card</button>
+  </section>
+
+  <section class="oven">
+    <h2 style="color:#ffe9d2">Service Oven</h2>
+    <div class="window"><div class="tray-mini">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div></div>
+    <div class="dials">
+      <div class="dial">Heat<b>180°</b></div>
+      <div class="dial">Humidity<b>med</b></div>
+      <div class="dial">Fan<b>on</b></div>
+      <div class="dial">Rack<b>mid</b></div>
+    </div>
+    <button class="btn" style="margin-top:14px">Bake! ⏱ 3 min</button>
+  </section>
+
+  <section class="card">
+    <h2>Tasting Map</h2>
+    <div class="legend">
+      <span><i style="background:var(--good)"></i>perfect</span>
+      <span><i style="background:var(--accent)"></i>ok</span>
+      <span><i style="background:var(--bad)"></i>oops</span>
+    </div>
+    <div class="map">
+      <div class="cell" style="background:#c85a4a">2</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#c85a4a">1</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#7aa05a">4</div>
+      <div class="cell" style="background:#7aa05a">5</div>
+      <div class="cell" style="background:#7aa05a">4</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#7aa05a">4</div>
+      <div class="cell sel" style="background:#c85a4a">2</div>
+      <div class="cell" style="background:#7aa05a">4</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#7aa05a">4</div>
+      <div class="cell" style="background:#7aa05a">5</div>
+      <div class="cell" style="background:#7aa05a">4</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#c85a4a">1</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#e8833a">3</div>
+      <div class="cell" style="background:#c85a4a">2</div>
+    </div>
+    <div class="comment"><b>Raw center.</b> The middle piece never got warm enough inside — it sealed itself off.</div>
+    <div class="note">Tap a piece to hear the jury's comment</div>
+  </section>
+</main>
+</body>
+</html>

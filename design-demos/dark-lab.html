@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BenchBake — Dark Lab Kitchen style demo</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#101318; --panel:#181d24; --panel2:#1f2630; --line:#2a323d;
+    --ink:#dfe6ee; --muted:#7d8a99; --glow:#ff8c3b; --glow2:#ffc27a;
+    --good:#4ade80; --warn:#fbbf24; --bad:#f87171;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+  .mono{font-family:'IBM Plex Mono',monospace}
+  header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-family:'IBM Plex Mono';font-size:15px;font-weight:600;letter-spacing:.08em}
+  header h1 em{color:var(--glow);font-style:normal}
+  .crumb{font-size:12px;color:var(--muted)}
+  .timer{margin-left:auto;font-family:'IBM Plex Mono';font-size:16px;color:var(--glow);
+         background:var(--panel2);border:1px solid var(--line);padding:6px 14px;border-radius:6px}
+  .timer small{font-size:10px;color:var(--muted);display:block;letter-spacing:.12em}
+  nav.tabs{display:flex;gap:2px;padding:10px 24px 0;background:var(--panel)}
+  nav.tabs button{font-family:'IBM Plex Mono';font-size:12px;border:1px solid transparent;border-bottom:none;background:none;
+    color:var(--muted);padding:8px 16px;cursor:pointer;border-radius:6px 6px 0 0}
+  nav.tabs button.active{background:var(--bg);color:var(--ink);border-color:var(--line)}
+  nav.tabs .live{color:var(--good)}
+  nav.tabs .live::before{content:"●";margin-right:6px;color:var(--good)}
+  main{display:grid;grid-template-columns:300px 1fr 340px;gap:14px;padding:14px 24px;max-width:1280px;margin:0 auto}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+  h2{font-family:'IBM Plex Mono';font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+     color:var(--muted);margin-bottom:14px}
+  /* controls */
+  .ctl{margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;font-size:12px;font-weight:500;margin-bottom:4px;color:var(--muted)}
+  .ctl label span{font-family:'IBM Plex Mono';color:var(--glow2)}
+  input[type=range]{width:100%;accent-color:var(--glow)}
+  .btn{display:block;width:100%;margin-top:8px;padding:11px;border:none;border-radius:8px;cursor:pointer;
+       font-family:'IBM Plex Mono';font-size:13px;font-weight:600;background:var(--glow);color:#1a0f04}
+  .btn.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  /* oven */
+  .chamber{background:radial-gradient(ellipse at 50% 85%, #3a1c08 0%, #241209 55%, #17100b 100%);
+           border:1px solid var(--line);border-radius:10px;height:260px;display:flex;align-items:flex-end;justify-content:center;
+           padding-bottom:24px;position:relative;overflow:hidden}
+  .chamber::before{content:"";position:absolute;inset:0;background:
+     radial-gradient(ellipse at 50% 100%, rgba(255,140,59,.28), transparent 60%)}
+  .readout{position:absolute;top:10px;left:12px;font-family:'IBM Plex Mono';font-size:11px;color:var(--glow2)}
+  .readout span{color:var(--muted)}
+  .tray{width:230px;height:170px;display:grid;grid-template-columns:repeat(5,1fr);gap:3px;padding:6px;
+        background:#0c0e12;border-radius:4px;border:1px solid #3a2a18;position:relative}
+  .tray i{background:#6e4a26;border-radius:2px}
+  .tray i:nth-child(8){background:#b87c3d}
+  .tray i:nth-child(13){background:#eda951;box-shadow:0 0 8px rgba(255,160,60,.5)}
+  .settings{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .setting{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .setting small{font-size:10px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;display:block}
+  .setting b{font-family:'IBM Plex Mono';font-size:14px;color:var(--ink)}
+  .setting b.hot{color:var(--glow2)}
+  /* map */
+  .map{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+  .cell{aspect-ratio:1;border-radius:4px;display:flex;align-items:center;justify-content:center;
+        font-family:'IBM Plex Mono';font-size:15px;font-weight:600;color:rgba(16,19,24,.85)}
+  .cell.sel{outline:2px solid var(--ink);outline-offset:1px}
+  .comment{margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--bad);
+           border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:#c9d3de}
+  .comment b{font-family:'IBM Plex Mono';font-size:12px;color:var(--bad);display:block;margin-bottom:2px}
+  .aggregate{margin-top:12px;font-family:'IBM Plex Mono';font-size:11px;color:var(--muted);display:flex;gap:14px}
+  .aggregate b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>◉ BENCH<em>BAKE</em></h1>
+  <span class="crumb">Round 2 · Qualifier · Service line</span>
+  <div class="timer"><small>SESSION TIME</small> 21:40</div>
+</header>
+<nav class="tabs">
+  <button>Bakery</button>
+  <button class="active live">Service Oven</button>
+  <button>Tasting Map</button>
+  <button>Jury</button>
+</nav>
+<main>
+  <div class="panel">
+    <h2>Batter formulation</h2>
+    <div class="ctl"><label>Chocolate <span>55</span></label><input type="range" value="55"></div>
+    <div class="ctl"><label>Flour <span>30</span></label><input type="range" value="30"></div>
+    <div class="ctl"><label>Butter &amp; Eggs <span>45</span></label><input type="range" value="45"></div>
+    <div class="ctl"><label>Spreading <span>78</span></label><input type="range" value="78"></div>
+    <button class="btn">Pour into tray</button>
+    <button class="btn ghost">Save recipe card</button>
+  </div>
+
+  <div class="panel">
+    <h2>Service oven — live</h2>
+    <div class="chamber">
+      <div class="readout"><span>SET</span> 180.0° · <span>HUM</span> 45% · <span>FAN</span> 1.0</div>
+      <div class="tray"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="settings">
+      <div class="setting"><small>Heat</small><b class="hot">180°</b></div>
+      <div class="setting"><small>Humidity</small><b>45%</b></div>
+      <div class="setting"><small>Fan</small><b>1.0</b></div>
+      <div class="setting"><small>Rack</small><b>mid</b></div>
+    </div>
+    <button class="btn" style="margin-top:14px">▶ Bake — 3 min</button>
+  </div>
+
+  <div class="panel">
+    <h2>Tasting map — run #4</h2>
+    <div class="map">
+      <div class="cell" style="background:#f87171">2</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#f87171">1</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#4ade80">4</div>
+      <div class="cell" style="background:#4ade80">5</div>
+      <div class="cell" style="background:#4ade80">4</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#4ade80">4</div>
+      <div class="cell sel" style="background:#f87171">2</div>
+      <div class="cell" style="background:#4ade80">4</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#4ade80">4</div>
+      <div class="cell" style="background:#4ade80">5</div>
+      <div class="cell" style="background:#4ade80">4</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#f87171">1</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#fbbf24">3</div>
+      <div class="cell" style="background:#f87171">2</div>
+    </div>
+    <div class="comment"><b>RAW CENTER</b> The middle piece never warmed through — dense batter sealed itself off.</div>
+    <div class="aggregate">MEAN <b>3.2</b> · SPREAD <b>1.4</b> · HOMOGENEITY <b>LOW</b></div>
+  </div>
+</main>
+</body>
+</html>

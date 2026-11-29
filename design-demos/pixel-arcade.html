@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BenchBake — Pixel Arcade style demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#212237; --panel:#2f3149; --panel2:#3a3c5c; --edge:#151625;
+    --cream:#f2ead3; --peach:#f4a259; --choc:#8c5a3a; --accent:#f7b32b;
+    --good:#5cb270; --bad:#e06c5a; --shadow:#0e0f1a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;image-rendering:pixelated}
+  body{font-family:'VT323',monospace;background:var(--bg);color:var(--cream);min-height:100vh;font-size:20px}
+  .pix{font-family:'Press Start 2P',monospace}
+  header{display:flex;align-items:center;gap:14px;padding:14px 20px;background:var(--panel);border-bottom:4px solid var(--shadow)}
+  header h1{font-family:'Press Start 2P';font-size:16px;color:var(--accent)}
+  .crumb{color:#9a9ec0}
+  .timer{margin-left:auto;font-family:'Press Start 2P';font-size:14px;background:var(--shadow);padding:8px 12px;color:var(--accent)}
+  nav.tabs{display:flex;gap:4px;padding:10px 20px 0;background:var(--panel)}
+  nav.tabs button{font-family:'Press Start 2P';font-size:10px;border:none;background:var(--panel2);color:#9a9ec0;
+    padding:10px 14px;cursor:pointer;border-top:4px solid var(--panel2)}
+  nav.tabs button.active{background:var(--bg);color:var(--cream);border-top-color:var(--accent)}
+  main{display:grid;grid-template-columns:300px 1fr 320px;gap:14px;padding:16px 20px;max-width:1280px;margin:0 auto}
+  .panel{background:var(--panel);border:4px solid var(--shadow);box-shadow:0 6px 0 var(--shadow);padding:14px}
+  h2{font-family:'Press Start 2P';font-size:11px;color:var(--accent);margin-bottom:14px;letter-spacing:1px}
+  /* controls */
+  .ctl{margin-bottom:12px}
+  .ctl label{display:flex;justify-content:space-between;font-size:20px;margin-bottom:2px}
+  .ctl label span{color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent);height:14px}
+  .btn{display:block;width:100%;margin-top:8px;padding:12px;font-family:'Press Start 2P';font-size:11px;color:var(--shadow);
+       background:var(--accent);border:none;cursor:pointer;border-bottom:6px solid #c78d1c}
+  .btn:active{transform:translateY(3px);border-bottom-width:3px}
+  .btn.ghost{background:var(--panel2);color:var(--cream);border-bottom-color:var(--shadow)}
+  /* oven */
+  .ovenbox{background:#1b1c2e;padding:14px;border:4px solid var(--shadow)}
+  .window{background:#f4a259;border:6px solid var(--shadow);height:240px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+  .window::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 2px,transparent 2px 4px)}
+  .tray{width:210px;height:160px;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px;background:#0e0f1a}
+  .tray i{background:var(--choc)}
+  .tray i:nth-child(8){background:#b07a4d}
+  .tray i:nth-child(13){background:#d9a05f}
+  .dials{display:flex;gap:8px;margin-top:12px}
+  .dial{flex:1;background:var(--shadow);padding:8px;text-align:center}
+  .dial small{display:block;font-size:14px;color:#9a9ec0}
+  .dial b{font-family:'Press Start 2P';font-size:11px;color:var(--accent)}
+  /* map */
+  .legend{display:flex;gap:12px;font-size:16px;color:#9a9ec0;margin-bottom:8px}
+  .legend i{display:inline-block;width:12px;height:12px;margin-right:4px}
+  .map{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+  .cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-family:'Press Start 2P';
+        font-size:14px;color:var(--shadow);border-bottom:4px solid rgba(0,0,0,.25)}
+  .cell.sel{outline:4px solid var(--cream);outline-offset:-1px}
+  .comment{margin-top:12px;background:var(--shadow);padding:10px 12px;font-size:19px;line-height:1.3}
+  .comment b{color:var(--accent)}
+  .blink{animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>BENCHBAKE</h1>
+  <span class="crumb">ROUND 2 · QUALIFIER</span>
+  <div class="timer">21:40 <span class="blink">_</span></div>
+</header>
+<nav class="tabs">
+  <button>BAKERY</button>
+  <button class="active">SERVICE OVEN</button>
+  <button>TASTING MAP</button>
+  <button>JURY</button>
+</nav>
+<main>
+  <div class="panel">
+    <h2>BATTER</h2>
+    <div class="ctl"><label>Chocolate <span>55</span></label><input type="range" value="55"></div>
+    <div class="ctl"><label>Flour <span>30</span></label><input type="range" value="30"></div>
+    <div class="ctl"><label>Butter &amp; Eggs <span>45</span></label><input type="range" value="45"></div>
+    <div class="ctl"><label>Spreading <span>78</span></label><input type="range" value="78"></div>
+    <button class="btn">POUR TRAY</button>
+    <button class="btn ghost">SAVE RECIPE</button>
+  </div>
+
+  <div class="panel">
+    <h2>SERVICE OVEN</h2>
+    <div class="window"><div class="tray">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div></div>
+    <div class="dials">
+      <div class="dial"><small>HEAT</small><b>180</b></div>
+      <div class="dial"><small>HUMID</small><b>MED</b></div>
+      <div class="dial"><small>FAN</small><b>ON</b></div>
+      <div class="dial"><small>RACK</small><b>MID</b></div>
+    </div>
+    <button class="btn" style="margin-top:12px">BAKE! 3 MIN</button>
+  </div>
+
+  <div class="panel">
+    <h2>TASTING MAP</h2>
+    <div class="legend">
+      <span><i style="background:var(--good)"></i>perfect</span>
+      <span><i style="background:var(--peach)"></i>ok</span>
+      <span><i style="background:var(--bad)"></i>oops</span>
+    </div>
+    <div class="map">
+      <div class="cell" style="background:#e06c5a">2</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#e06c5a">1</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#5cb270">4</div>
+      <div class="cell" style="background:#5cb270">5</div>
+      <div class="cell" style="background:#5cb270">4</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#5cb270">4</div>
+      <div class="cell sel" style="background:#e06c5a">2</div>
+      <div class="cell" style="background:#5cb270">4</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#5cb270">4</div>
+      <div class="cell" style="background:#5cb270">5</div>
+      <div class="cell" style="background:#5cb270">4</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#e06c5a">1</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#f4a259">3</div>
+      <div class="cell" style="background:#e06c5a">2</div>
+    </div>
+    <div class="comment"><b>RAW CENTER!</b> The middle piece sealed itself off.</div>
+  </div>
+</main>
+</body>
+</html>
