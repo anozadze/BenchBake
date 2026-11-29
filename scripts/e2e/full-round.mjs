@@ -6,8 +6,8 @@
  *
  *   --turbo=N        the ?turbo=N clock speedup (default 10). turbo=1 runs
  *                    real-time durations — use it for the pacing measurement.
- *   --scenario=NAME  win | gambler | champion | crowded | franchise
- *                                                                    (default: win)
+ *   --scenario=NAME  win | gambler | champion | crowded | franchise |
+ *                    franchise-fragile            (default: win)
  *   --url=URL        reuse an already-running server instead of spawning one
  *                    (default: spawn `vite --port 5199` in this repo)
  *   --dwell=F        human-cadence dwell multiplier for the pacing model
@@ -25,10 +25,15 @@
  *              "Test Oven Champion" insight.
  *   crowded  — empty Qualifier 1, then a rushed, untuned Service run in
  *              Qualifier 2 → "Crowded Tray" insight.
- *   franchise — win Phase 1, hand the recipe over, then play up to 3 full
- *              Phase 2 card/compare iterations (write cards → kitchens bake
- *              → comparison). Reports per-iteration wall seconds — at
- *              turbo=1 + dwell=1 that is the pacing acceptance number.
+ *   franchise — win Phase 1, hand the recipe over, then play the certification
+ *              loop (M09): free cards first (see the divergence), then pin +
+ *              per-kitchen compensation → certified → grand final. Reports
+ *              the handover→certification wall seconds — at turbo=1 + dwell=1
+ *              that is the M09 pacing acceptance number.
+ *   franchise-fragile — win Phase 1 with a LUCKY recipe (just past the bar,
+ *              mediocre spreading), then play the best possible cards for all
+ *              three iterations → the season must end WITHOUT the stamp
+ *              (the fragile-recipe payoff, verified through the real UI).
  *
  * Examples:
  *   node scripts/e2e/full-round.mjs --turbo=10 --scenario=win
@@ -53,7 +58,7 @@ const DWELL = parseFloat(args.dwell ?? '0') || 0;
 const BASE_URL = args.url ?? null;
 const PORT = 5199;
 
-const VALID = ['win', 'gambler', 'champion', 'crowded', 'franchise'];
+const VALID = ['win', 'gambler', 'champion', 'crowded', 'franchise', 'franchise-fragile'];
 if (!VALID.includes(SCENARIO)) {
   console.error(`Unknown scenario "${SCENARIO}". Valid: ${VALID.join(', ')}`);
   process.exit(2);
@@ -280,12 +285,14 @@ async function waitBakeDone(page, timeoutMs = 120000) {
  * One tuned round, played the way the loop intends — SEQUENTIALLY, feedback
  * first (test → read → tune → service → read → competition): the game's
  * teaching loop makes parallel-everything a speed-run outlier, not the
- * normal cadence. Returns the jury score shown for the round.
+ * normal cadence. `sliders` defaults to the ideal blend; the fragile
+ * franchise path passes a lucky-but-legal winning mix instead. Returns the
+ * jury score shown for the round.
  */
-async function playTunedRound(page, roundIdx) {
+async function playTunedRound(page, roundIdx, sliders = IDEAL_SLIDERS) {
   const t0 = Date.now();
   await gotoScene(page, 'Bakery');
-  for (const [label, value] of IDEAL_SLIDERS) {
+  for (const [label, value] of sliders) {
     await setSlider(page, label, value);
   }
   await dwell(DWELL_MODEL.readEvent);
@@ -466,34 +473,82 @@ async function setSliderIn(page, kitchen, label, value) {
   await dwell(DWELL_MODEL.tuneSlider);
 }
 
-/** Wait for the comparison screen; return the number of maps shown (5 expected). */
+/**
+ * Pin + compensate one kitchen's card (M09's winning play): pin the oven to
+ * the recipe card's settings MINUS that kitchen's equipment bias (Butter &
+ * Bell runs hot, the Mill's air is damp, Sunny's fan is strong), pin the mix
+ * and the spread. The compensation values mirror certification.test.ts.
+ */
+const COMPENSATED = {
+  corner: { heat: 50, steam: 0, fan: 100 },
+  butter: { heat: 40, steam: 0, fan: 100 },
+  mill: { heat: 50, steam: 0, fan: 100 },
+  sunny: { heat: 55, steam: 0, fan: 85 },
+};
+
+async function pinAndCompensate(page, kitchen) {
+  const c = COMPENSATED[kitchen];
+  await clickInKitchen(page, kitchen, 'My oven settings');
+  await setSliderIn(page, kitchen, 'Oven heat', c.heat);
+  await setSliderIn(page, kitchen, 'Steam', c.steam);
+  await setSliderIn(page, kitchen, 'Fan', c.fan);
+  await clickInKitchen(page, kitchen, 'Follow my recipe card');
+  await clickInKitchen(page, kitchen, 'Spread like my card');
+}
+
+/** Read the comparison's scores + certification state off the real UI. */
+async function readComparisonScores(page) {
+  return page.evaluate(() => {
+    const text = (sel) => document.querySelector(sel)?.textContent ?? '';
+    const stamp = !!document.querySelector('[data-testid="certified-stamp"]');
+    const panel = [...document.querySelectorAll('section')].find((s) =>
+      s.textContent?.includes('Reproducibility'),
+    );
+    const nums = panel
+      ? [...panel.querySelectorAll('span')]
+          .map((s) => parseInt(s.textContent ?? '', 10))
+          .filter((n) => Number.isInteger(n))
+      : [];
+    return {
+      stamp,
+      grandFinalButton: !!document.querySelector('[data-testid="franchise-grand-final"]'),
+      restartButton: !!document.querySelector('[data-testid="franchise-restart"]'),
+      refine: !!document.querySelector('[data-testid="franchise-refine"]'),
+      seasonSpent: document.body.innerText.includes("season ends without the stamp"),
+      // first two big integers in the scores panel = reproducibility, fidelity
+      reproducibility: nums[0] ?? null,
+      fidelity: nums[1] ?? null,
+    };
+  });
+}
+
+/** Wait for the comparison screen; assert the five maps are shown. */
 async function waitForComparison(page, timeoutMs = 120000) {
   await page.waitForSelector('[data-testid="franchise-comparison"]', { timeout: timeoutMs });
-  return page.evaluate(
-    () => ({
-      maps:
-        document.querySelectorAll('[data-testid^="compare-"]').length,
-      seasonSpent: document.body.innerText.includes("season's cards are spent") ||
-        document.body.innerText.includes('season’s cards are spent'),
-      refine: !!document.querySelector('[data-testid="franchise-refine"]'),
-    }),
+  const maps = await page.evaluate(
+    () => document.querySelectorAll('[data-testid^="compare-"]').length,
   );
+  if (maps !== 5) {
+    throw new Error(`comparison shows ${maps} maps, expected 5`);
+  }
+  return readComparisonScores(page);
 }
 
 /**
- * One full Phase 2 card/compare iteration: write cards (exercise the
- * mechanics — pin an oven + sliders + a freedom on one kitchen), send, wait
- * for the parallel bake, read the comparison. Returns the iteration's wall
- * seconds — at turbo=1 + dwell=1, the pacing acceptance number.
+ * One full Phase 2 card/compare iteration: write cards, send, wait for the
+ * parallel bake, read the comparison (scores included, M09). Returns the
+ * iteration's wall seconds — at turbo=1 + dwell=1, a pacing component.
  */
-async function playFranchiseIteration(page, iteration) {
+async function playFranchiseIteration(page, iteration, { compensate = false, pinButter = false } = {}) {
   const t0 = Date.now();
   await page.waitForSelector('[data-testid="franchise-editor"]', { timeout: 30000 });
   await dwell(DWELL_MODEL.writeCards);
 
-  if (iteration === 1) {
-    // Exercise the card mechanics: pin Butter & Bell's oven, tune it
-    // transferably, and pin the mix — the rest stay fully free.
+  if (compensate) {
+    // The certification play: pin everything, compensate every oven.
+    for (const kitchen of KITCHEN_IDS) await pinAndCompensate(page, kitchen);
+  } else if (pinButter) {
+    // Exercise the card mechanics on one kitchen only (the M08 teaching beat).
     await clickInKitchen(page, 'butter', 'My oven settings');
     await setSliderIn(page, 'butter', 'Oven heat', 45);
     await setSliderIn(page, 'butter', 'Steam', 10);
@@ -503,45 +558,42 @@ async function playFranchiseIteration(page, iteration) {
 
   await page.click('[data-testid="franchise-send"]');
   await page.waitForSelector('[data-testid="franchise-baking"]', { timeout: 30000 });
-  const compare = await waitForComparison(page);
-  if (compare.maps !== 5) {
-    throw new Error(`comparison shows ${compare.maps} maps, expected 5`);
-  }
+  const scores = await waitForComparison(page);
   await dwell(DWELL_MODEL.readComparison);
-  return { wallSeconds: (Date.now() - t0) / 1000, ...compare };
+  return { wallSeconds: (Date.now() - t0) / 1000, ...scores };
 }
 
-/** Win Phase 1, then play the 3-iteration franchise season. */
-async function runFranchise(page) {
-  // Phase 1: the tuned win path (the recipe that gets handed over).
-  for (let i = 0; i < 3; i++) await playTunedRound(page, i);
+/** Enter the franchise after a won campaign; returns when the editor is open. */
+async function enterFranchise(page) {
   await page.waitForSelector('[data-testid="campaign-end"]', { timeout: 30000 });
   const outcome = await page.$eval('[data-testid="campaign-outcome"]', (el) =>
     (el.textContent ?? '').toLowerCase().includes('won') ? 'won' : 'lost',
   );
   if (outcome !== 'won') throw new Error('expected to WIN the campaign before the franchise');
-
-  // The handover: recipe card + winning map carried over.
   await page.click('[data-testid="franchise-enter"]');
   await page.waitForSelector('[data-testid="franchise-handover"]', { timeout: 30000 });
+}
+
+/**
+ * The M09 certification loop, ROBUST path: free cards first (see the
+ * divergence and the thin scores), then pin + compensate → certified →
+ * the grand final. `handoverToCertifySeconds` is the pacing number.
+ */
+async function runFranchise(page) {
+  const t0 = Date.now();
+  // Phase 1: the tuned win path (the recipe that gets handed over).
+  for (let i = 0; i < 3; i++) await playTunedRound(page, i);
+  await enterFranchise(page);
+  const tHandover = Date.now();
   await dwell(DWELL_MODEL.readHandover);
   await page.click('[data-testid="franchise-open-editor"]');
 
-  // Up to 3 card/compare iterations (the season's hard budget).
-  const iterations = [];
-  for (let i = 1; i <= 3; i++) {
-    const result = await playFranchiseIteration(page, i);
-    iterations.push({ iteration: i, ...result });
-    if (i < 3) {
-      if (!result.refine) throw new Error(`iteration ${i}: refine button missing`);
-      await page.click('[data-testid="franchise-refine"]');
-    } else if (!result.seasonSpent) {
-      throw new Error('iteration 3: the season-end note is missing');
-    }
-  }
+  // Iteration 1: the default free cards — divergence, no stamp.
+  const iter1 = await playFranchiseIteration(page, 1);
+  if (iter1.stamp) throw new Error('free cards must not certify on iteration 1');
+  if (iter1.reproducibility === null) throw new Error('scores missing on the comparison');
 
-  // Distinctness check: the four kitchens' tray means must differ under the
-  // same round of cards (read the DOM's aria-labels from the last comparison).
+  // M08 distinctness (still true under M09): free cards → distinct kitchen maps.
   const distinct = await page.evaluate(() => {
     const ids = ['corner', 'butter', 'mill', 'sunny'];
     const means = ids.map((id) => {
@@ -554,14 +606,71 @@ async function runFranchise(page) {
     return Math.max(...means) - Math.min(...means);
   });
   if (distinct < 3) {
-    throw new Error(`kitchen maps too similar under identical-ish cards: spread ${distinct}`);
+    throw new Error(`kitchen maps too similar under free cards: spread ${distinct}`);
   }
 
+  // Iteration 2: pin + compensate → the stamp.
+  if (!iter1.refine) throw new Error('iteration 1: refine button missing');
+  await page.click('[data-testid="franchise-refine"]');
+  const iter2 = await playFranchiseIteration(page, 2, { compensate: true });
+  if (!iter2.stamp) {
+    throw new Error(`pin+compensate did not certify (repro ${iter2.reproducibility}, fidelity ${iter2.fidelity})`);
+  }
+  const handoverToCertifySeconds = (Date.now() - tHandover) / 1000;
+
+  // The grand final: reachable, and it concludes Phase 2.
+  if (!iter2.grandFinalButton) throw new Error('certified but no grand-final button');
+  await page.click('[data-testid="franchise-grand-final"]');
+  await page.waitForSelector('[data-testid="grand-final"]', { timeout: 30000 });
+  if (!(await page.$('[data-testid="grand-final-restart"]'))) {
+    throw new Error('grand final is missing its conclusion button');
+  }
+  await dwell(DWELL_MODEL.readJury);
+
   return {
-    outcome: 'franchise:3-iterations',
-    iterations,
-    kitchenSpread: distinct,
+    outcome: 'franchise:certified',
+    iterations: [
+      { iteration: 1, ...iter1 },
+      { iteration: 2, ...iter2 },
+    ],
+    handoverToCertifySeconds,
+    totalPhase2WallSeconds: (Date.now() - t0) / 1000,
   };
+}
+
+/**
+ * The M09 fragile path: win Phase 1 with a LUCKY recipe (binder 20,
+ * evenness 70 — a legal win just past the bar), then play the BEST possible
+ * cards for all three iterations. The season must end WITHOUT the stamp:
+ * the fragile-recipe payoff, verified through the real UI.
+ */
+async function runFranchiseFragile(page) {
+  const FRAGILE_SLIDERS = [
+    ['Chocolate', 40],
+    ['Flour', 35],
+    ['Butter & eggs', 20],
+    ['Spreading evenness', 70],
+  ];
+  for (let i = 0; i < 3; i++) await playTunedRound(page, i, FRAGILE_SLIDERS);
+  await enterFranchise(page);
+  await dwell(DWELL_MODEL.readHandover);
+  await page.click('[data-testid="franchise-open-editor"]');
+
+  const iterations = [];
+  for (let i = 1; i <= 3; i++) {
+    const result = await playFranchiseIteration(page, i, { compensate: true });
+    iterations.push({ iteration: i, ...result });
+    if (result.stamp) {
+      throw new Error(`a fragile recipe certified (iteration ${i}) — the payoff broke`);
+    }
+    if (i < 3) {
+      if (!result.refine) throw new Error(`iteration ${i}: refine button missing`);
+      await page.click('[data-testid="franchise-refine"]');
+    } else if (!result.seasonSpent || !result.restartButton) {
+      throw new Error('iteration 3: the honest season-end ending is missing');
+    }
+  }
+  return { outcome: 'franchise-fragile:never-certified', iterations };
 }
 
 /* ------------------------------------------------------------------- main */
@@ -600,7 +709,7 @@ async function main() {
       await clickButtonByText(page, 'Start a new campaign');
     }
 
-    const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded, franchise: runFranchise }[SCENARIO];
+    const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded, franchise: runFranchise, 'franchise-fragile': runFranchiseFragile }[SCENARIO];
     const result = await runner(page);
 
     Object.assign(summary, result, { ok: true });
