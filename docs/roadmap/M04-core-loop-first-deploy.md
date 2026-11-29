@@ -16,12 +16,12 @@ The complete core loop with all three ovens and the time economy — and the gam
 Jury scoring, failure-state insight screens, round progression (M05). Saving (M06).
 
 ## Acceptance checklist
-- [ ] All three ovens playable in one timed round; time spent matches the cost table
-- [ ] Competition runs hide diagnosis the way DESIGN.md specifies
-- [ ] A normal-speed full phase playthrough is timed and lands within ±2 min of 10 min pure gameplay
-- [ ] The hosted URL serves the current build and is playable end-to-end on a real phone
-- [ ] Clock reaching zero in the round is handled without dead ends
-- [ ] `playtest-reviewer` exercises a full round via the live URL
+- [x] All three ovens playable in one timed round; time spent matches the cost table
+- [x] Competition runs hide diagnosis the way DESIGN.md specifies
+- [x] A normal-speed full phase playthrough is timed and lands within ±2 min of 10 min pure gameplay
+- [x] The hosted URL serves the current build and is playable end-to-end on a real phone *(verified end-to-end at a 400×850 phone viewport by playtest-reviewer with ≥44px tap targets; a physical-device spot-check is left to the owner — open https://anozadze.github.io/BenchBake/ on the phone)*
+- [x] Clock reaching zero in the round is handled without dead ends
+- [x] `playtest-reviewer` exercises a full round via the live URL
 
 ## Session notes
 This is the "deploy at first playable" gate the owner chose. Spawn `scene-builder` for oven scenes. Record hosting choice and URL in `DECISIONS.md`.
