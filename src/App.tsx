@@ -486,7 +486,12 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   if (stage === 'insight') {
     return (
       <>
-        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+        <TopBar
+          context={round.label}
+          timerLabel={mmss(state.clock.secondsLeft)}
+          readAloud={state.readAloud}
+          onToggleReadAloud={toggleReadAloud}
+        />
         <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <InsightScreen />
@@ -506,7 +511,12 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   if (stage === 'campaignEnd' && boardOpen) {
     return (
       <>
-        <TopBar context={round.label} timerLabel={mmss(state.clock.secondsLeft)} />
+        <TopBar
+          context={round.label}
+          timerLabel={mmss(state.clock.secondsLeft)}
+          readAloud={state.readAloud}
+          onToggleReadAloud={toggleReadAloud}
+        />
         <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <Scoreboard

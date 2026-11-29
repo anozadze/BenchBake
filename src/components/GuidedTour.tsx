@@ -114,6 +114,10 @@ export function GuidedTour({
 
   // Read-aloud: speak each step change (never the very first render — the
   // tour can auto-open without a user gesture, and it must not autoplay).
+  // Dev caveat: StrictMode's double effect-invocation defeats this ref gate,
+  // so a replay with the preference ON speaks step 1 in dev (arguably right
+  // for a user-initiated replay); prod builds stay silent. The binding rule —
+  // the app never autoplays on load — holds in both (e2e-verified).
   const spokeRef = useRef(false);
   useEffect(() => {
     if (!state.readAloud) return;

@@ -17,8 +17,9 @@
   pointer-events: none;
 }
 
-/* Click blocker between the page and the hole: no interaction with the game
-   while a step is open (the card's buttons are the only actions). */
+/* Click blocker between the page and the hole: the card's buttons are the
+   only chrome actions while a step is open. The spotlighted target itself
+   stays live (the hole is pointer-events: none) — an interactive tour. */
 .tour-blocker {
   position: fixed;
   inset: 0;

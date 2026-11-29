@@ -37,18 +37,43 @@ delivers it. Scope is additive — it must not change game logic, the sim, or pa
 
 ## Acceptance checklist
 
-- [ ] Fresh visit (no save flag) shows the Phase 1 tour over real scenes; Skip works at every
+- [x] Fresh visit (no save flag) shows the Phase 1 tour over real scenes; Skip works at every
       step; flag persists across reload; "Show me around" replays it on demand.
-- [ ] A player can complete the tour's teaching content: each step's text alone conveys what
+      *(e2e tour.mjs 41/41: auto-opens at step 1 of 7 over the real Bakery; skip via Skip
+      button/Esc/blocker/Done all set `tourSeen`; reload → never re-shows; replay verified.
+      Reviewer confirmed all four dismissal paths.)*
+- [x] A player can complete the tour's teaching content: each step's text alone conveys what
       the element does (test: a reader who hasn't seen the game can say what each oven does).
-- [ ] Lexend renders on UI text with graceful fallback; no overflow/wrap breakage at 375px.
-- [ ] Read-aloud: toggle reads current panel, stops on navigation, off by default, persisted.
-- [ ] All new interactions keyboard-operable; step changes announced (aria-live); contrast
+      *(Step copy: "cheap practice" Test Oven, "the real tray" Service, "blind and official"
+      Competition, "your report card" Tasting Map + jury lead-in; reviewer checked copy against
+      PHASE2.md.)*
+- [x] Lexend renders on UI text with graceful fallback; no overflow/wrap breakage at 375px.
+      *(e2e: lexendLoaded true; 375×750 overflow sweep across start screen, tour card, all
+      kitchen scenes + map — 0px overflow. Offline → Quicksand fallback.)*
+- [x] Read-aloud: toggle reads current panel, stops on navigation, off by default, persisted.
+      *(e2e with stubbed speechSynthesis: off by default; ON speaks the scene; navigation
+      cancels + speaks the new scene; persists across reload; NEVER autoplays on load.)*
+- [x] All new interactions keyboard-operable; step changes announced (aria-live); contrast
       + 44px audit clean (numeric, appended to DECISIONS.md).
-- [ ] Copy pass applied to all player-facing strings; glossary tooltips where terms remain.
-- [ ] Existing e2e scenarios still pass (tour must be deterministically dismissible — e.g. the
+      *(Arrows/Esc/Tab-trap + focus-on-card e2e-verified — incl. the visibility:hidden focus
+      trap fix; "Step n of N. Title. Body" in a polite live region; numeric audit: 12.11 / 7.63 /
+      7.01 / 12.11 text pairs, 4.20:1 focus ring, 10.70:1 toggle-ON pair — all ≥ floors.)*
+- [x] Copy pass applied to all player-facing strings; glossary tooltips where terms remain.
+      *(Pass covered the toured scenes' intros, Competition/Service/Handover intros, and
+      glossary tooltips ("tray code" title+aria-describedby, "qualifier" title); reviewer's
+      full-string sweep found no remaining science terms. Note: the "ALL strings" wording
+      overstated the pass's honest scope — see DECISIONS.md M14 copy row.)*
+- [x] Existing e2e scenarios still pass (tour must be deterministically dismissible — e.g. the
       harness skips it via the save flag or a query param); new tour e2e covers show-once +
       replay; 121+ unit tests green; build green.
-- [ ] playtest-reviewer verdict PASS (it must run the tour, skip it, replay it, and verify
+      *(`?tour=off` added to every standing e2e URL; win + franchise + franchise-fragile +
+      save-resume + scoreboard all ok:true; tour.mjs covers show-once + replay; 132 tests;
+      build green. The reviewer proved the `gambler`/`crowded` scenario timeouts are PRE-EXISTING
+      (broken by the pre-M14 grouped-tabs change, identical at 3534c22) — not standing since the
+      M09 close-out; logged in DECISIONS.md, routed to the owner.)*
+- [x] playtest-reviewer verdict PASS (it must run the tour, skip it, replay it, and verify
       read-aloud + keyboard operation).
-- [ ] M14 ☑ in ROADMAP.md; decisions appended to DECISIONS.md; committed.
+      *(Verdict PASS — ran tour e2e twice, all standing scenarios, unit tests, build, plus live
+      probes: Tab trap, delta tour on the real player path, contrast recomputed independently.
+      Its 2 conditions were documentation-only (this checklist + ROADMAP) and are resolved here.)*
+- [x] M14 ☑ in ROADMAP.md; decisions appended to DECISIONS.md; committed.

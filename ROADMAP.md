@@ -1,6 +1,6 @@
 # BenchBake — Roadmap
 
-From an empty repo to the owner's definition of "final game", in 13 small, session-sized milestones. This index is the entry point; each milestone has its own spec in this folder.
+From an empty repo to the owner's definition of "final game", in small, session-sized milestones (16 after the 2026-11-29 restructure). This index is the entry point; each milestone has its own spec in this folder.
 
 ## The goal (owner interview, 2026-11-29)
 
@@ -26,11 +26,16 @@ From an empty repo to the owner's definition of "final game", in 13 small, sessi
 | M06 | Save/resume & continue code (Supabase) | M05 | [M06](M06-save-continue-code.md) | ☑ |
 | M07 | Global scoreboard | M06 | [M07](M07-global-scoreboard.md) | ☑ |
 | M08 | Phase 2: The Franchise (instruction cards, 4 kitchens) | M05 | [M08](M08-franchise-core.md) | ☑ |
-| M09 | Certification, fidelity & fragile-recipe payoff | M08 | [M09](M09-certification-payoff.md) | ☐ |
-| M10 | Drift episodes "Find the drift" ×2 | M09 | [M10](M10-drift-episodes.md) | ☐ |
+| M09 | Certification, fidelity & fragile-recipe payoff | M08 | [M09](M09-certification-payoff.md) | ☑ |
+| M14 | Guided tour & accessibility | M09 | [M14](M14-guided-tour-accessibility.md) | ☑ |
+| M15 | Classroom live mode | M14, owner approval | *(spec pending — [RESTRUCTURE-PROPOSAL](RESTRUCTURE-PROPOSAL.md))* | ☐ |
+| M16 | Economy & the designed trap | M15, owner approval | *(spec pending — [RESTRUCTURE-PROPOSAL](RESTRUCTURE-PROPOSAL.md))* | ☐ |
+| M10 | Drift episodes "Find the drift" ×2 | M16 | [M10](M10-drift-episodes.md) | ☐ |
 | M11 | Audio & SFX | M10 | [M11](M11-audio-sfx.md) | ☐ |
 | M12 | Phone & polish QA pass | M11 | [M12](M12-phone-polish-qa.md) | ☐ |
 | M13 | Instructor debrief sheet & launch hardening | M12 | [M13](M13-debrief-launch.md) | ☐ |
+
+Restructured 2026-11-29 (owner decision, benchmark = self-driving greenhouse): the old linear chain is reordered to M09 → M14 → M15 → M16 → M10 → M11 → M12 → M13; M15+ start only with owner approval. See DECISIONS.md.
 
 Status legend: ☐ not started · ◐ in progress · ☑ done (checklist in the spec file all ticked).
 
