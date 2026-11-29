@@ -16,11 +16,11 @@ One playable path: tune batter → spread → run the **Test Oven** → see the 
 Service/Competition ovens, jury, rounds, saving, deployment.
 
 ## Acceptance checklist
-- [ ] A full Test Oven run is completable on a phone viewport, start to map
-- [ ] Tasting map uses the locked continuous-gradient rendering; scores and comments readable at 375px
-- [ ] Changing batter inputs visibly changes the map in the expected direction (fudgy vs. cakey sanity checks)
-- [ ] Game logic lives in `src/game/`; scenes only render state
-- [ ] `playtest-reviewer` completes a run and checks determinism (two identical runs → identical map)
+- [x] A full Test Oven run is completable on a phone viewport, start to map
+- [x] Tasting map uses the locked continuous-gradient rendering; scores and comments readable at 375px
+- [x] Changing batter inputs visibly changes the map in the expected direction (fudgy vs. cakey sanity checks)
+- [x] Game logic lives in `src/game/`; scenes only render state
+- [x] `playtest-reviewer` completes a run and checks determinism (two identical runs → identical map)
 
 ## Session notes
 Spawn `scene-builder` for scenes/components, `sim-engineer` for store wiring. The tasting map component is the shared Phase 2 comparison language — build it to STYLE.md exactly.
