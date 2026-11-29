@@ -1,11 +1,12 @@
 import { useGame, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
 import { Slider } from '../components/Slider';
 import { OvenWindow } from '../components/OvenWindow';
+import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustration';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
-import type { OvenSettings, Tray } from '../game/simulation';
+import type { Tray } from '../game/simulation';
 
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -36,24 +37,28 @@ function traySummaryLine(meanScore: number | null): string {
 }
 
 const SERVICE_SLIDERS: Array<{
-  key: keyof OvenSettings;
+  key: 'heat' | 'humidity' | 'fan';
   label: string;
   hint: string;
+  icon: string;
 }> = [
   {
     key: 'heat',
     label: 'Heat',
     hint: 'More heat bakes faster — and burns faster.',
+    icon: '🔥',
   },
   {
     key: 'humidity',
     label: 'Humidity',
     hint: 'Moist air slows the bake — sogginess creeps in.',
+    icon: '💧',
   },
   {
     key: 'fan',
     label: 'Fan',
     hint: 'The fan pushes hot air around — it evens things out.',
+    icon: '🌀',
   },
 ];
 
@@ -96,10 +101,11 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
 
   return (
     <div style={{ maxWidth: 1280, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Service Oven</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🍞 Service Oven</h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
-        The big working oven of the kitchen. Tune it, bake a real tray, and peek
-        through the window to see what went wrong.
+        The big working oven of the kitchen — the middle ground: a real tray,
+        peek notes through the window, and heat/humidity/fan you control. Tune
+        it, bake, and read what went wrong.
       </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
@@ -133,9 +139,12 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
         {/* Center: the oven stage (flex) */}
         <div style={{ ...column, flex: '2 1 320px' }}>
           <OvenWindow>
+            <OvenIllustration
+              oven="service"
+              phase={phaseFromCountdown(running, done, state.runs.service, OVEN_RUN_SECONDS.service)}
+            />
             {running ? (
               <>
-                <span style={{ fontSize: 40 }}>🔥</span>
                 <span
                   style={{
                     fontFamily: 'var(--font-display)',
@@ -149,19 +158,13 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
                 <span style={{ fontSize: 14 }}>Baking a full tray…</span>
               </>
             ) : done && d ? (
-              <>
-                <span style={{ fontSize: 40 }}>🧁</span>
-                <span style={{ fontSize: 14 }}>
-                  {traySummaryLine(d.meanScore)}
-                </span>
-              </>
+              <span style={{ fontSize: 14 }}>
+                {traySummaryLine(d.meanScore)}
+              </span>
             ) : (
-              <>
-                <span style={{ fontSize: 40 }}>🧁</span>
-                <span style={{ fontSize: 14 }}>
-                  The oven is warm and waiting for a tray.
-                </span>
-              </>
+              <span style={{ fontSize: 14 }}>
+                The oven is warm and waiting for a tray.
+              </span>
             )}
           </OvenWindow>
 

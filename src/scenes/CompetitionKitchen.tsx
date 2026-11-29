@@ -1,5 +1,6 @@
 import { useGame, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustration';
 import { TastingMap } from '../components/TastingMap';
 
 function mmss(seconds: number): string {
@@ -47,11 +48,12 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
     >
       <div style={{ maxWidth: 680, margin: '0 auto' }}>
         <h1 style={{ margin: '0 0 4px', fontSize: 20, color: 'var(--oven-text)' }}>
-          Competition Kitchen
+          🏆 Competition Kitchen
         </h1>
         <p style={{ margin: '0 0 16px', color: 'var(--oven-text)', fontSize: 13 }}>
-          No gauges. No window. You set it, you wait, you see the tray when it
-          is done.
+          The official oven: the jury counts only what comes out of here. No
+          gauges, no window — you set it, you wait, you see the tray when it is
+          done. The most expensive bake, so commit to it.
         </p>
 
         {/* Dark stage — the countdown as plain text only, no diagnosis */}
@@ -69,6 +71,10 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
             textAlign: 'center',
           }}
         >
+          <OvenIllustration
+            oven="competition"
+            phase={phaseFromCountdown(running, done, state.runs.competition, OVEN_RUN_SECONDS.competition)}
+          />
           {running ? (
             <span
               style={{

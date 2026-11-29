@@ -1,5 +1,6 @@
 import { useGame, testRunInsights, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
 import { OvenWindow } from '../components/OvenWindow';
+import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustration';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { CommentCard } from '../components/CommentCard';
@@ -41,9 +42,11 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
   return (
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '16px 16px 32px' }}>
-      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Test Oven</h1>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>🥮 Test Oven</h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
-        The little precision oven bakes one ramekin piece and tells you everything.
+        The little precision oven bakes one ramekin piece and tells you
+        everything. It costs only {OVEN_RUN_SECONDS.test}s — use it to learn
+        your mix before spending big-oven time.
       </p>
 
       <Panel title="Your mix right now">
@@ -56,9 +59,12 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
       <div style={{ height: 16 }} />
 
       <OvenWindow>
+        <OvenIllustration
+          oven="test"
+          phase={phaseFromCountdown(running, done, state.runs.test, OVEN_RUN_SECONDS.test)}
+        />
         {running ? (
           <>
-            <span style={{ fontSize: 40 }}>🔥</span>
             <span
               style={{
                 fontFamily: 'var(--font-display)',
@@ -73,7 +79,6 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
           </>
         ) : done && piece ? (
           <>
-            <span style={{ fontSize: 40 }}>🧁</span>
             <span
               style={{
                 fontFamily: 'var(--font-display)',
@@ -86,12 +91,9 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
             <span style={{ fontSize: 14 }}>Fresh from the little oven</span>
           </>
         ) : (
-          <>
-            <span style={{ fontSize: 40 }}>🧁</span>
-            <span style={{ fontSize: 14 }}>
-              The little oven is warm and ready.
-            </span>
-          </>
+          <span style={{ fontSize: 14 }}>
+            The little oven is warm and ready.
+          </span>
         )}
       </OvenWindow>
 

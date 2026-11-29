@@ -231,13 +231,14 @@ export const CELL_COMMENTS = {
 
 /**
  * PACING BUDGET (one named constant): oven time costs as RATIOS within one
- * round — Test : Service : Competition ≈ 1 : 3 : 7 (AGENT.md hard constraint).
- * No absolute minutes here; M04/M05 multiply by a round length to fit the
- * ≈10-minute Phase 1 gameplay budget. ROUND_BUDGET is the round in ratio units.
+ * round — Test : Service : Competition = 1 : 3 : 10 (owner decision,
+ * 2026-11-29 feedback pass: one round must fit 30× Test, 10× Service and 3×
+ * Competition; overrides the old ≈1:3:7). No absolute minutes here; the
+ * store multiplies by ROUND_UNIT_SECONDS. ROUND_BUDGET is the round in
+ * ratio units: 30 = exactly 30/10/3 runs.
  */
-export const ROUND_TIME_RATIO = { test: 1, service: 3, competition: 7 } as const;
-export const ROUND_BUDGET =
-  ROUND_TIME_RATIO.test + ROUND_TIME_RATIO.service + ROUND_TIME_RATIO.competition; // 11 units
+export const ROUND_TIME_RATIO = { test: 1, service: 3, competition: 10 } as const;
+export const ROUND_BUDGET = 30; // 30× test = 10× service = 3× competition
 
 /**
  * Failure-state thresholds (DESIGN.md "Deliberate failure states"). The
