@@ -1,6 +1,6 @@
 # BenchBake Restructure Proposal — v2 (concept-corrected)
 
-Date: 2026-11-30 (night, v2). **Owner correction (binding):** BenchBake's CONCEPTS are frozen —
+Date: 2026-11-30 (night, v3 — roadmap approved by owner; M17/M18 added). **Owner correction (binding):** BenchBake's CONCEPTS are frozen —
 the learning goals come from the owner's shared paper and stay exactly as designed: Phase 1
 teaches the significance of the GDE setup as a bridging tool; Phase 2 teaches reproducibility
 of protocols between labs (the franchise). **Nothing from other projects' teaching concepts
@@ -19,17 +19,25 @@ gameplay feel of onboarding** (guided tour, plain language, read-aloud → M14, 
   (no concept change) — owner approves separately.
 - Everything else unchanged. M14 is in flight tonight (pure onboarding, no concept change).
 
-## Restructured roadmap (v2 — awaiting owner approval)
+## Restructured roadmap (v3 — owner-approved 2026-11-30; missed feedback items M17/M18 added)
 
 | Order | Milestone | Concept impact | Status |
 |---|---|---|---|
 | M09 | Certification & fragile-recipe payoff | none (paper's Phase-2 core) | ☑ integrated & live |
 | **M14** | **Guided tour + accessibility** (tour over real scenes, Lexend, read-aloud, plain-language copy) | none — teaches the SAME content, friendlier | **in flight (night)** |
-| **M15** | **Classroom live mode** (room codes, live teacher board, result-code fallback) | none — infrastructure around the same game | awaits owner approval |
+| **M15** | **Classroom live mode** (room codes, live teacher board, result-code fallback) | none — infrastructure around the same game | approved |
+| **M17** | **Butter & eggs sim split** (feedback pass #1 deferral: separate butter / eggs knobs) | per the paper — one tuning re-verification pass (jury, failures, franchise carry-over, M09 certification thresholds re-checked) | queued BEFORE M10 so later content tunes on the final sim |
 | M10 | Drift episodes (per original spec) | none | queued (original chain position restored) |
 | M11 | Audio & SFX (assets already synthesized) | none | queued |
-| M12 | Polish & QA — now includes the **Warm Bakery flat-2D re-skin** (visuals only; pixel renderer demoted to icons), bundle trim, Supabase 401 fix | none — visual only | queued |
+| **M18** | **Competition MEA package + deeper progression** (feedback pass #1 deferrals) | teaching-content-adjacent → CONTENT DIGEST WITH OWNER REQUIRED (concept lock) | queued; owner defines the package |
+| M12 | Polish & QA — includes the **Warm Bakery flat-2D re-skin** (visuals only; pixel renderer demoted to icons; realistic characters per the `benchbake-characters` skill), **avatar personalization** (feedback deferral), bundle trim, Supabase 401 fix | none — visual only | queued |
 | M13 | Final gate (reviewer-clean, live-URL verified, debrief sheet) | none | queued (unchanged) |
+
+Feedback-pass #1 deferrals — full accounting (the "not yet approved" test):
+butter/eggs split → **M17**; Competition MEA package + deeper progression → **M18**;
+avatar personalization → **M12**; grouped Ovens tab + persistent FlowCard + milestone popups +
+full juice → implemented & live via the pixel line, re-skinned at **M12**. Nothing dropped.
+M16 (greenhouse economy) remains retired — never returns without explicit owner discussion.
 
 ## Warm Bakery art direction (visuals only — the demo)
 
