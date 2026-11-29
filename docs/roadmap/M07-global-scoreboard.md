@@ -16,11 +16,11 @@ A global leaderboard on the hosted game: the continue code doubles as the player
 Phase 2 scoring columns beyond the certification flag (M09 fills those). Social features.
 
 ## Acceptance checklist
-- [ ] Finishing Phase 1 writes exactly one board row per code; replays update the player's own best
-- [ ] Board renders on phone and desktop; own row highlighted
-- [ ] No way to write arbitrary rows from the client beyond a legit finished run (basic rules enforced where cheap)
-- [ ] Privacy: nothing stored beyond name + code + scores
-- [ ] `playtest-reviewer` completes a run and confirms the board reflects it
+- [x] Finishing Phase 1 writes exactly one board row per code; replays update the player's own best
+- [x] Board renders on phone and desktop; own row highlighted
+- [x] No way to write arbitrary rows from the client beyond a legit finished run (basic rules enforced where cheap)
+- [x] Privacy: nothing stored beyond name + code + scores
+- [x] `playtest-reviewer` completes a run and confirms the board reflects it
 
 ## Session notes
 Spawn `scene-builder` for the board scene. Keep name moderation simple (basic length/character rules); note the approach in `DECISIONS.md`.

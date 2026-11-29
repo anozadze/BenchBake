@@ -395,6 +395,7 @@ function GameShell() {
             status={board.status}
             rows={board.rows}
             onRetry={() => void loadBoard()}
+            onBack={() => setActive('Bakery')} /* empty state: a path back (sketch §2) */
           />
         ) : (
           <Scene onNavigate={(scene) => setActive(scene as keyof typeof SCENES)} />
