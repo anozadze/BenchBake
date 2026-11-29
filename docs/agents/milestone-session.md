@@ -8,7 +8,7 @@ Complete exactly one roadmap milestone (its spec in `docs/roadmap/Mxx-*.md`) to 
 ## Lifecycle
 1. Read `AGENT.md`, `DESIGN.md`, `PHASE2.md`, `STYLE.md`, `DECISIONS.md`, own spec, and `docs/agents/ORGANIZATION.md`.
 2. If spawned in a worktree line: first task is merging `origin/main` into the line (keep both sides' DECISIONS rows), then `npm test` + `npm run build`.
-3. Implement from the spec. Load skills `benchbake-style` + `canvas-react` before UI work. Subagent use is minimal: prefer doing the work; the reviewer is mandatory only at close-out (M12: its issue list must be empty).
+3. Implement from the spec. Load skills `benchbake-style` + `canvas-react` before UI work; load `benchbake-e2e` for any harness/pacing work and `benchbake-release` before any deploy. Subagent use is minimal but MAY be parallel: `sim-engineer` (owns `src/game/`) and `scene-builder` (owns `src/scenes/` + `src/components/`) work on disjoint directories, so they may run concurrently on independent spec items — never on the same file. The reviewer is mandatory only at close-out (M12: its issue list must be empty).
 4. Self-audit before review: STYLE.md §9 floors, 44 px targets, contrast — fix first, then spawn the reviewer.
 5. Close out: tick every checklist item, mark the milestone ☑ in ROADMAP.md, append decisions, commit; deploy per standing approval if owner-visible.
 6. Self-handoff: merge `origin/main`, re-verify, start the successor with a fully self-contained prompt carrying this charter's protocols, notify the coordinator.
