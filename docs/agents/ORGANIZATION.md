@@ -57,6 +57,18 @@ Per-milestone metrics live in each spec's acceptance checklist. Role-level metri
 | Scene builder | STYLE compliance | zero new colors/fonts/patterns outside STYLE.md; 44 px targets; WCAG floors (§9) |
 | Auxiliary session | change budget | 100 % of edits trace to a confirmed owner item or logged deferral |
 
+## Scaling rule: when to add sub-coordinators
+
+Sub-coordinators are added on measured load, never preemptively — each layer costs extra messages, extra DECISIONS.md writers, and extra conflict surface. Spawn one when a trigger below fires (first match wins):
+
+| Trigger | Spawn | Its charter |
+|---|---|---|
+| ≥ 3 concurrent milestone/auxiliary lines, or > 4 close-out notices pending | One **line manager** per over-loaded line: manages line-internal merges, reviewer scheduling, self-handoffs; line sessions report to it instead of the coordinator | New file `docs/agents/line-manager.md`, modeled on coordinator.md minus main-branch rights |
+| Integration backpressure: merge queue ≥ 2 finished lines, or a conflict needing > 1 resolution cycle, or deploy frequency > 1/hour | One **release manager**: single writer to `main` — owns merges, pushes (owner-approved), deploys, bundle verification. The coordinator stays owner-facing only | New file `docs/agents/release-manager.md` |
+| Multiple sessions querying the owner simultaneously, or non-fork decisions reaching the owner | One **triage sub-coordinator**: routes questions, escalates only genuine forks | Extend auxiliary-session.md |
+
+Unchanged at any scale: `main` has exactly one writer (coordinator, or the release manager once spawned); worktree isolation; append-only shared files; the isomorphism guard. This file is updated (new charter + a row here) in the same commit that spawns the first sub-coordinator.
+
 ## Document map
 
 - `AGENT.md` — project instructions (points here)
