@@ -115,7 +115,9 @@ async function setSlider(page, label, value) {
   await page.evaluate(
     ({ label: l, value: v }) => {
       const labels = [...document.querySelectorAll('label')];
-      const el = labels.find((n) => n.textContent?.trim() === l);
+      // endsWith: ingredient/dial labels carry an emoji icon prefix (owner
+      // feedback pass), so exact matching broke — same fix as full-round.mjs.
+      const el = labels.find((n) => n.textContent?.trim().endsWith(l));
       if (!el) throw new Error(`slider label not found: ${l}`);
       const input = document.getElementById(el.htmlFor);
       if (!input || input.type !== 'range') throw new Error(`range input not found for ${l}`);

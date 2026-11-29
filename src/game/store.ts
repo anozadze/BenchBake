@@ -43,6 +43,8 @@ import { FINAL_WIN_MEAN, ROUNDS, roundDef, type RoundDef } from './rounds';
 import { juryVerdict, type JuryVerdict } from './jury';
 import { roundEndFailure, serviceTrayFailure, type FailureKind } from './failures';
 import { evaluateCertification } from './certification';
+import type { ScoreEntry } from './scoreService';
+import { NAME_MAX, NAME_PATTERN } from './scoreService';
 import {
   MAX_CARD_ITERATIONS,
   createFranchiseState,
@@ -205,6 +207,12 @@ export interface RoundRecord {
    */
   tray: Tray | null;
   verdict: JuryVerdict;
+  /**
+   * Oven-budget seconds this round consumed (budget − clock at round end).
+   * Summed across history for the scoreboard's `duration_seconds` (M07) —
+   * deterministic sim time, not wall-clock. Pre-M07 saves coerce to 0.
+   */
+  secondsSpent: number;
 }
 
 /** Why the campaign ended. 'jury' = the final tray missed the win bar. */
@@ -235,6 +243,14 @@ export interface GameState {
    * unavailable — the game then runs from local autosave only).
    */
   saveCode: string | null;
+  /**
+   * Board display name (M07). null = nothing chosen yet; the player decides
+   * once per campaign end ("Stay anonymous" stores null + nameDecided true).
+   * The code — not the name — is the identity (docs/scoreboard-design.md §2).
+   */
+  playerName: string | null;
+  /** True once the player made the name decision at a campaign end. */
+  nameDecided: boolean;
   /** Which half the player is in: the Phase 1 campaign or Phase 2 franchise. */
   phase: GamePhase;
   /** Batter the player is currently tuning (0–100 per knob). */
@@ -298,6 +314,13 @@ export type GameAction =
   | { type: 'continueFromJury' }
   /** Start the whole campaign over from Qualifier 1 (fresh kitchen). */
   | { type: 'restartCampaign' }
+  /**
+   * Record the player's board-name decision (M07): a validated display name,
+   * or null to stay anonymous. Marks the decision made either way — the shell
+   * submits the campaign's score once, after this fires (or when the stage
+   * is left without a decision).
+   */
+  | { type: 'setPlayerName'; name: string | null }
   /**
    * Give the campaign its continue code (shell-generated, M06). Keeps the
    * reducer pure: the code arrives as data, entropy never enters the store.
@@ -363,6 +386,8 @@ function freshRound(base: GameState, roundIndex: number): GameState {
 export function createInitialState(): GameState {
   return {
     saveCode: null,
+    playerName: null,
+    nameDecided: false,
     batter: { ...STARTING_BATTER },
     ovenSettings: {
       service: { ...STARTING_OVEN_SETTINGS },
@@ -617,6 +642,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         roundLabel: round.label,
         tray: official ?? null,
         verdict: juryVerdict(official),
+        secondsSpent: state.clock.durationSeconds - state.clock.secondsLeft,
       };
       return {
         ...state,
@@ -653,6 +679,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'restartCampaign': {
       return createInitialState();
+    }
+
+    case 'setPlayerName': {
+      // Store as given (validated by the caller via isValidName); the reducer
+      // stays dumb. Either way the decision is made.
+      const name = action.name === null ? null : action.name.trim();
+      if (state.playerName === name && state.nameDecided) return state;
+      return { ...state, playerName: name, nameDecided: true };
     }
 
     case 'assignSaveCode': {
@@ -942,8 +976,25 @@ export function coerceGameState(raw: unknown): GameState | null {
       roundLabel: typeof e.roundLabel === 'string' ? e.roundLabel : '',
       tray,
       verdict: e.verdict as JuryVerdict,
+      // Pre-M07 saves have no per-round seconds — coerce to 0 (honest: the
+      // duration of a resumed old campaign under-reports, never overclaims).
+      secondsSpent:
+        typeof e.secondsSpent === 'number' && Number.isFinite(e.secondsSpent) && e.secondsSpent >= 0
+          ? e.secondsSpent
+          : 0,
     } satisfies RoundRecord;
   });
+
+  // Board name (M07): null = undecided/anonymous; a stored string must
+  // satisfy the same client whitelist the input validated (NAME_PATTERN) —
+  // anything malformed falls back to null instead of reaching the board.
+  const playerName =
+    typeof r.playerName === 'string' &&
+    r.playerName.trim().length >= 2 &&
+    NAME_PATTERN.test(r.playerName.trim())
+      ? r.playerName.trim().slice(0, NAME_MAX)
+      : null;
+  const nameDecided = r.nameDecided === true;
 
   const lastOven =
     typeof r.lastOven === 'string' && (OVEN_KINDS as readonly string[]).includes(r.lastOven)
@@ -1109,6 +1160,8 @@ export function coerceGameState(raw: unknown): GameState | null {
 
   return {
     saveCode,
+    playerName,
+    nameDecided,
     phase,
     certified,
     batter,
@@ -1128,6 +1181,34 @@ export function coerceGameState(raw: unknown): GameState | null {
       history,
     },
     franchise,
+  };
+}
+
+/* ============================================================================
+ * SCOREBOARD ENTRY (M07) — pure assembly of the row a campaign posts
+ * ========================================================================== */
+
+/**
+ * The ScoreEntry this campaign posts to the board at campaignEnd (one INSERT
+ * per finished campaign — docs/scoreboard-design.md §1). null when there is
+ * nothing to post: no continue code (crypto-less env — no identity) or no
+ * finished round. `name` is the decided board name (null = anonymous).
+ */
+export function buildScoreEntry(state: GameState): ScoreEntry | null {
+  if (!state.saveCode) return null;
+  const history = state.campaign.history;
+  const last = history[history.length - 1];
+  if (!last) return null;
+  // The win bar (FINAL_WIN_MEAN = 70) applies uniformly to qualifiers too —
+  // the simplest sensible rule, per the M07 groundwork decision.
+  const roundsWon = history.filter((r) => r.verdict.score >= FINAL_WIN_MEAN).length;
+  return {
+    code: state.saveCode,
+    name: state.playerName,
+    finalScore: last.verdict.score,
+    roundsWon,
+    roundsLost: history.length - roundsWon,
+    durationSeconds: history.reduce((sum, r) => sum + r.secondsSpent, 0),
   };
 }
 

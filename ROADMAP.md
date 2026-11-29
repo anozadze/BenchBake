@@ -24,7 +24,7 @@ From an empty repo to the owner's definition of "final game", in 13 small, sessi
 | M04 | Full core loop (3 ovens, time economy) + **first public deploy** | M03 | [M04](M04-core-loop-first-deploy.md) | ☑ |
 | M05 | Rounds, jury tasting & failure insights | M04 | [M05](M05-rounds-jury-failures.md) | ☑ |
 | M06 | Save/resume & continue code (Supabase) | M05 | [M06](M06-save-continue-code.md) | ☑ |
-| M07 | Global scoreboard | M06 | [M07](M07-global-scoreboard.md) | ☐ |
+| M07 | Global scoreboard | M06 | [M07](M07-global-scoreboard.md) | ☑ |
 | M08 | Phase 2: The Franchise (instruction cards, 4 kitchens) | M05 | [M08](M08-franchise-core.md) | ☑ |
 | M09 | Certification, fidelity & fragile-recipe payoff | M08 | [M09](M09-certification-payoff.md) | ☐ |
 | M10 | Drift episodes "Find the drift" ×2 | M09 | [M10](M10-drift-episodes.md) | ☐ |

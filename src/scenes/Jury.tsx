@@ -4,6 +4,7 @@ import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { NameSetup } from '../components/NameSetup';
 
 /* ============================================================================
  * Shared pieces (render-only — all scoring already happened in src/game/)
@@ -153,7 +154,11 @@ const LOST_LESSONS = [
   'Every qualifier taught you something the next campaign can use.',
 ];
 
-function CampaignEnd() {
+function CampaignEnd({
+  onSeeScoreboard,
+}: {
+  onSeeScoreboard?: () => void;
+}) {
   const { state, dispatch } = useGame();
   const record = latestRecord(state);
   if (!record) return null; // unreachable in practice; keeps TS honest
@@ -237,6 +242,22 @@ function CampaignEnd() {
         </Panel>
       )}
 
+      {state.saveCode !== null && !state.nameDecided && (
+        <div data-testid="name-setup" style={{ width: '100%' }}>
+          <NameSetup
+            code={state.saveCode}
+            onSave={(n) => dispatch({ type: 'setPlayerName', name: n })}
+            onAnonymous={() => dispatch({ type: 'setPlayerName', name: null })}
+          />
+        </div>
+      )}
+
+      {onSeeScoreboard && (
+        <ChunkyButton testId="board-open" onClick={() => onSeeScoreboard?.()}>
+          See the scoreboard →
+        </ChunkyButton>
+      )}
+
       {won && (
         <ChunkyButton
           testId="franchise-enter"
@@ -279,11 +300,12 @@ function JuryWaiting() {
  * anything else → a defensive waiting panel. Reads state via useGame(),
  * dispatches only (no game logic here).
  */
-export function Jury() {
+export function Jury({ onSeeScoreboard }: { onSeeScoreboard?: () => void }) {
   const { state } = useGame();
   const stage = state.campaign.stage;
 
   if (stage === 'jury') return <JuryTasting />;
-  if (stage === 'campaignEnd') return <CampaignEnd />;
+  if (stage === 'campaignEnd')
+    return <CampaignEnd onSeeScoreboard={onSeeScoreboard} />;
   return <JuryWaiting />;
 }
