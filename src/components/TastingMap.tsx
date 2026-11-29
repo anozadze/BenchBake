@@ -22,6 +22,13 @@ export function TastingMap({ tray }: { tray: Tray }) {
   const selectedComment =
     selected && selected.comment && selected.commentRevealed ? selected.comment : null;
 
+  // Hint text is shared rendering, not per-screen styling: a tray with no
+  // comment-revealed cells (e.g. the Competition Kitchen tray, where
+  // commentRevealed is all false) gets its own honest line.
+  const anyInteractive = tray.cells.some(
+    (cell) => cell.score !== null && cell.commentRevealed && cell.comment !== null,
+  );
+
   return (
     <div className="tasting-map">
       <svg
@@ -105,7 +112,9 @@ export function TastingMap({ tray }: { tray: Tray }) {
         </CommentCard>
       ) : (
         <p className="tasting-map__hint">
-          Tap a piece to read the comment on it.
+          {anyInteractive
+            ? 'Tap a piece to read the comment on it.'
+            : 'This tray keeps its notes to itself — scores only.'}
         </p>
       )}
     </div>

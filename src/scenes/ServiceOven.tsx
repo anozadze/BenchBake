@@ -1,10 +1,254 @@
-import { ScenePlaceholder } from '../components/ScenePlaceholder';
+import { useGame, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
+import { Slider } from '../components/Slider';
+import { OvenWindow } from '../components/OvenWindow';
+import { Panel } from '../components/Panel';
+import { ChunkyButton } from '../components/ChunkyButton';
+import { TastingMap } from '../components/TastingMap';
+import { CommentCard } from '../components/CommentCard';
+import type { OvenSettings, Tray } from '../game/simulation';
 
-export function ServiceOven() {
+function mmss(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+/** Unique revealed comments with counts, in tray order. */
+function revealedComments(tray: Tray): Array<{ comment: string; count: number }> {
+  const seen = new Map<string, number>();
+  for (const cell of tray.cells) {
+    if (cell.score !== null && cell.commentRevealed && cell.comment) {
+      seen.set(cell.comment, (seen.get(cell.comment) ?? 0) + 1);
+    }
+  }
+  return [...seen.entries()].map(([comment, count]) => ({ comment, count }));
+}
+
+/**
+ * One-line verdict for the oven window after a run. Read straight off the
+ * tray diagnostics the sim already produced — no new scoring here.
+ */
+function traySummaryLine(meanScore: number | null): string {
+  if (meanScore === null) return 'The tray came back empty.';
+  if (meanScore >= 85) return 'A lovely tray — the whole window glowed.';
+  if (meanScore >= 65) return 'A decent tray — a few pieces need love.';
+  return 'A rough tray — read the notes and tune again.';
+}
+
+const SERVICE_SLIDERS: Array<{
+  key: keyof OvenSettings;
+  label: string;
+  hint: string;
+}> = [
+  {
+    key: 'heat',
+    label: 'Heat',
+    hint: 'More heat bakes faster — and burns faster.',
+  },
+  {
+    key: 'humidity',
+    label: 'Humidity',
+    hint: 'Moist air slows the bake — sogginess creeps in.',
+  },
+  {
+    key: 'fan',
+    label: 'Fan',
+    hint: 'The fan pushes hot air around — it evens things out.',
+  },
+];
+
+/**
+ * ServiceOven — the centerpiece oven (M04). Adjustable heat/humidity/fan on
+ * the left, the shared OvenWindow stage in the middle (this oven HAS a peek
+ * window), tray + peek comments on the right. Countdown ticks from App's
+ * GameShell — this scene never sets up intervals.
+ */
+export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => void }) {
+  const { state, dispatch } = useGame();
+  const settings = state.ovenSettings.service;
+  const tray = state.trays.service ?? null;
+  const running = state.runs.service !== undefined;
+  const done = !running && tray !== null;
+
+  const roundOver = isRoundOver(state);
+  const canRun = canStartRun(state, 'service');
+
+  // Disabled reason, most specific first (busy → round over → budget).
+  let disabledReason: string | null = null;
+  if (running) {
+    disabledReason = 'The Service Oven is already baking.';
+  } else if (roundOver) {
+    disabledReason = "Time's up — the kitchen is closed for this round.";
+  } else if (!canRun) {
+    disabledReason = `Not enough time left for the Service Oven — it needs ${OVEN_RUN_SECONDS.service}s.`;
+  }
+
+  const d = tray?.diagnostics ?? null;
+  const comments = tray ? revealedComments(tray) : [];
+
+  const column: React.CSSProperties = {
+    flex: '1 1 280px',
+    minWidth: 260,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 16,
+  };
+
   return (
-    <ScenePlaceholder
-      title="Service Oven"
-      note="Realistic oven with heat, humidity and fan controls, partial jury visibility — built in M03/M04."
-    />
+    <div style={{ maxWidth: 1280, margin: '0 auto', padding: '16px 16px 32px' }}>
+      <h1 style={{ margin: '0 0 4px', fontSize: 20 }}>Service Oven</h1>
+      <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
+        The big working oven of the kitchen. Tune it, bake a real tray, and peek
+        through the window to see what went wrong.
+      </p>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+        {/* Left: oven controls (~300px, collapses on narrow screens) */}
+        <div style={{ ...column, maxWidth: 340 }}>
+          <Panel title="Oven dials">
+            <div style={{ display: 'grid', gap: 10 }}>
+              {SERVICE_SLIDERS.map(({ key, label, hint }) => (
+                <Slider
+                  key={key}
+                  label={label}
+                  hint={hint}
+                  value={settings[key]}
+                  onChange={(value) =>
+                    dispatch({ type: 'setOvenSetting', oven: 'service', key, value })
+                  }
+                />
+              ))}
+            </div>
+          </Panel>
+          <Panel title="Your mix right now">
+            <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 14 }}>
+              🍫 {Math.round(state.batter.chocolate)} chocolate · 🌾{' '}
+              {Math.round(state.batter.flour)} flour · 🥚{' '}
+              {Math.round(state.batter.binder)} butter &amp; eggs · 🥄 evenness{' '}
+              {Math.round(state.batter.evenness)}
+            </p>
+          </Panel>
+        </div>
+
+        {/* Center: the oven stage (flex) */}
+        <div style={{ ...column, flex: '2 1 320px' }}>
+          <OvenWindow>
+            {running ? (
+              <>
+                <span style={{ fontSize: 40 }}>🔥</span>
+                <span
+                  style={{
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 800,
+                    fontSize: 34,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {mmss(state.runs.service ?? 0)}
+                </span>
+                <span style={{ fontSize: 14 }}>Baking a full tray…</span>
+              </>
+            ) : done && d ? (
+              <>
+                <span style={{ fontSize: 40 }}>🧁</span>
+                <span style={{ fontSize: 14 }}>
+                  {traySummaryLine(d.meanScore)}
+                </span>
+              </>
+            ) : (
+              <>
+                <span style={{ fontSize: 40 }}>🧁</span>
+                <span style={{ fontSize: 14 }}>
+                  The oven is warm and waiting for a tray.
+                </span>
+              </>
+            )}
+          </OvenWindow>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+            <ChunkyButton
+              onClick={() => dispatch({ type: 'startRun', oven: 'service' })}
+              disabled={disabledReason !== null}
+            >
+              Bake a tray
+            </ChunkyButton>
+            <span style={{ fontSize: 13, color: 'var(--cocoa)' }}>
+              Costs {OVEN_RUN_SECONDS.service}s of your kitchen time
+            </span>
+          </div>
+          {disabledReason && (
+            <p role="status" style={{ margin: 0, fontSize: 13, color: 'var(--cocoa)' }}>
+              {disabledReason}
+            </p>
+          )}
+
+          <ChunkyButton ghost onClick={() => onNavigate('Bakery')}>
+            ← Tune the batter in the Bakery
+          </ChunkyButton>
+        </div>
+
+        {/* Right: peek feedback (~320px, collapses on narrow screens) */}
+        {done && tray && d && (
+          <div style={{ ...column, maxWidth: 360 }}>
+            <Panel title="Through the window">
+              <TastingMap key={tray.seed} tray={tray} />
+            </Panel>
+
+            <Panel title="Tray report">
+              <ul
+                style={{
+                  margin: 0,
+                  padding: 0,
+                  listStyle: 'none',
+                  display: 'grid',
+                  gap: 4,
+                  color: 'var(--cocoa)',
+                  fontSize: 14,
+                }}
+              >
+                <li>
+                  ⭐ Average score:{' '}
+                  <strong>
+                    {d.meanScore === null ? '—' : Math.round(d.meanScore)}
+                  </strong>
+                </li>
+                <li>
+                  📏 Spread (how uneven):{' '}
+                  <strong>
+                    {d.scoreSpread === null
+                      ? '—'
+                      : Math.round(d.scoreSpread * 10) / 10}
+                  </strong>
+                </li>
+                <li>🧁 Pieces baked: {d.bakedCells}</li>
+              </ul>
+            </Panel>
+
+            {comments.length > 0 && (
+              <Panel title="Peek notes">
+                <p style={{ margin: '0 0 8px', color: 'var(--cocoa)', fontSize: 13 }}>
+                  You caught these through the window — the rest stays a mystery
+                  until the jury tastes it.
+                </p>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {comments.map(({ comment, count }) => (
+                    <CommentCard
+                      key={comment}
+                      title={count > 1 ? `${count} pieces` : undefined}
+                    >
+                      {comment}
+                    </CommentCard>
+                  ))}
+                </div>
+              </Panel>
+            )}
+
+            <ChunkyButton onClick={() => onNavigate('Tasting Map')}>
+              Open the Tasting Map →
+            </ChunkyButton>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }

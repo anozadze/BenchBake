@@ -18,7 +18,7 @@ function mmss(seconds: number): string {
  */
 export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }) {
   const { state, dispatch } = useGame();
-  const { clock, batter } = state;
+  const { batter } = state;
   const tray = state.trays.test ?? null;
   const running = state.runs.test !== undefined;
   const done = !running && tray !== null;
@@ -54,7 +54,7 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {mmss(clock.secondsLeft)}
+              {mmss(state.runs.test ?? 0)}
             </span>
             <span style={{ fontSize: 14 }}>Baking your piece…</span>
           </>
