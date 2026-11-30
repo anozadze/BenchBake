@@ -10,6 +10,7 @@ import type { OvenSettings } from '../game/simulation';
 import { Slider } from '../components/Slider';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { BestPractices } from '../components/BestPractices';
 import { PixelFromEmoji } from '../components/pixel';
 
 /**
@@ -166,6 +167,10 @@ export function FranchiseCardEditor() {
         Franchise time so far: <strong>{mmss(franchise.timeSpentSeconds)}</strong> — the
         season allows {MAX_CARD_ITERATIONS} rounds of cards.
       </p>
+
+      {/* M10: rules earned in the drift episodes stay visible here for the
+          rest of the season (renders nothing until a first case is heard). */}
+      <BestPractices />
 
       <div style={{ display: 'grid', gap: 16 }}>
         {KITCHENS.map((profile, i) => (

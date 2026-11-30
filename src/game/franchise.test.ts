@@ -357,16 +357,22 @@ describe('store: Phase 2 actions', () => {
       for (let i = 0; i < bake; i++) s = run(s, { type: 'tick' });
       return s;
     };
+    // M10: a pending drift episode interposes when leaving a comparison;
+    // these tests are about the refine loop, so they skip the case.
+    const skipEpisodes = (s: GameState): GameState => {
+      while (s.franchise?.stage === 'episode') s = run(s, { type: 'skipDriftEpisode' });
+      return s;
+    };
 
     // Pin one knob on Butter & Bell before round 2: round 2's draft keeps it.
     let s = play(open);
-    s = run(s, { type: 'refineCards' });
+    s = skipEpisodes(run(s, { type: 'refineCards' }));
     expect(s.franchise!.stage).toBe('cardEditor');
     expect(s.franchise!.iteration).toBe(2);
     expect(s.franchise!.cards.butter).toEqual(open.franchise!.cards.butter);
 
     s = play(s);
-    s = run(s, { type: 'refineCards' });
+    s = skipEpisodes(run(s, { type: 'refineCards' }));
     expect(s.franchise!.iteration).toBe(3);
     s = play(s);
 

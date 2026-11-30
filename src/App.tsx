@@ -51,6 +51,7 @@ import { FranchiseCardEditor } from './scenes/FranchiseCardEditor';
 import { FranchiseBaking } from './scenes/FranchiseBaking';
 import { FranchiseComparison } from './scenes/FranchiseComparison';
 import { GrandFinal } from './scenes/GrandFinal';
+import { DriftEpisode } from './scenes/DriftEpisode';
 import { MAX_CARD_ITERATIONS } from './game/franchise';
 import { FRANCHISE_TOUR, PHASE1_TOUR, isTourDisabled, type TourStep } from './game/tour';
 
@@ -173,9 +174,11 @@ function FranchiseShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
         ? FranchiseCardEditor
         : franchise.stage === 'baking'
           ? FranchiseBaking
-          : franchise.stage === 'grandFinal'
-            ? GrandFinal
-            : FranchiseComparison;
+          : franchise.stage === 'episode'
+            ? DriftEpisode
+            : franchise.stage === 'grandFinal'
+              ? GrandFinal
+              : FranchiseComparison;
 
   return (
     <>

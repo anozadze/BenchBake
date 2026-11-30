@@ -8,6 +8,7 @@ export function ChunkyButton({
   children,
   onClick,
   ghost = false,
+  dark = false,
   disabled = false,
   testId,
   pressed,
@@ -15,6 +16,10 @@ export function ChunkyButton({
   children: ReactNode;
   onClick?: () => void;
   ghost?: boolean;
+  /** M10/M14: --choc fill with --panel text (12.1:1) — the primary action of
+   * NEW screens, meeting the §9 floor while the accent pair's decision is
+   * open for M12. */
+  dark?: boolean;
   disabled?: boolean;
   /** Optional stable test hook for the e2e harness (no visual impact). */
   testId?: string;
@@ -25,9 +30,10 @@ export function ChunkyButton({
    */
   pressed?: boolean;
 }) {
+  const variant = dark ? 'chunky-btn--dark' : ghost ? 'chunky-btn--ghost' : 'chunky-btn--primary';
   return (
     <button
-      className={`chunky-btn ${ghost ? 'chunky-btn--ghost' : 'chunky-btn--primary'}`}
+      className={`chunky-btn ${variant}`}
       onClick={onClick}
       disabled={disabled}
       data-testid={testId}

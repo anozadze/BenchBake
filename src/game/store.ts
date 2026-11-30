@@ -48,6 +48,7 @@ import { NAME_MAX, NAME_PATTERN } from './scoreService';
 import {
   MAX_CARD_ITERATIONS,
   createFranchiseState,
+  freshDriftEpisodeProgress,
   iterationWallSeconds,
   kitchenIds,
   kitchenProfile,
@@ -60,6 +61,15 @@ import {
   type InstructionCard,
   type KitchenId,
 } from './franchise';
+import {
+  DRIFT_EPISODES,
+  accuseVerdict,
+  coerceDriftEpisodeProgress,
+  driftEpisode,
+  maybeOpenEpisode,
+  type DriftCause,
+  type DriftEpisodeProgress,
+} from './driftEpisodes';
 
 /* ============================================================================
  * TUNABLES
@@ -383,6 +393,25 @@ export type GameAction =
    * and conclude Phase 2. A no-op before the stamp is earned.
    */
   | { type: 'goToGrandFinal' }
+  /* ------------------- M10: the "Find the drift" episodes ---------------- */
+  /**
+   * From an episode's intro screen: open the deduction (maps + comments +
+   * accusation). A no-op unless an episode is open on its intro.
+   */
+  | { type: 'beginDriftDeduce' }
+  /**
+   * Name the culprit kitchen and the cause. Wrong → the episode records the
+   * attempt (the scene shows a friendly, diagnostic response — never a dead
+   * end); right → the case resolves and its best-practice rule is earned.
+   */
+  | { type: 'accuseDrift'; kitchen: KitchenId; cause: DriftCause }
+  /**
+   * Skip the open episode without solving it (its best-practice rule stays
+   * locked): replays are not forced to repeat the cases (M10 scope).
+   */
+  | { type: 'skipDriftEpisode' }
+  /** From the resolution screen: file the rule and resume the season. */
+  | { type: 'continueFromDriftEpisode' }
   /* ------------------ UI preferences (M14, sim never reads these) -------- */
   /**
    * Remember that the Phase 1 guided tour was completed or skipped (M14).
@@ -818,23 +847,92 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const franchise = requireFranchise(state);
       if (!franchise || franchise.stage !== 'comparison') return state;
       if (franchise.iteration >= MAX_CARD_ITERATIONS) return state;
-      // The last cards become the next draft: refining builds on what the
-      // kitchens just did (the iteration loop, PHASE2.md core loop step 5).
-      const last = franchise.results[franchise.results.length - 1];
-      return withFranchise(state, {
-        ...franchise,
-        stage: 'cardEditor',
-        iteration: franchise.iteration + 1,
-        cards: last ? { ...last.cards } : franchise.cards,
-        runs: {},
-      });
+      // M10: leaving a comparison may interpose a pending drift episode
+      // (episode 1 after the first, episode 2 after the second comparison);
+      // the refine itself applies when no case is due (or once it closes).
+      return maybeOpenEpisode(state, 'cardEditor');
     }
 
     case 'goToGrandFinal': {
       const franchise = requireFranchise(state);
       if (!franchise || franchise.stage !== 'comparison') return state;
       if (!state.certified) return state; // the stamp is the ticket (M09)
-      return withFranchise(state, { ...franchise, stage: 'grandFinal' });
+      // M10: the grand final concludes a season that has heard BOTH drift
+      // episodes — any pending one interposes first.
+      return maybeOpenEpisode(state, 'grandFinal');
+    }
+
+    /* --------------------------------------------------------------------
+     * M10: the "Find the drift" episodes. One interposed episode at a time;
+     * wrong accusations never dead-end, skipped cases never re-fire this
+     * season, and solving earns the best-practice rule.
+     * ------------------------------------------------------------------ */
+    case 'beginDriftDeduce': {
+      const franchise = requireFranchise(state);
+      const active = franchise?.episode.active;
+      if (!franchise || franchise.stage !== 'episode' || !active) return state;
+      if (active.phase !== 'intro') return state;
+      return withFranchise(state, {
+        ...franchise,
+        episode: { ...franchise.episode, active: { ...active, phase: 'deduce' } },
+      });
+    }
+
+    case 'accuseDrift': {
+      const franchise = requireFranchise(state);
+      const active = franchise?.episode.active;
+      if (!franchise || franchise.stage !== 'episode' || !active) return state;
+      if (active.phase !== 'deduce') return state;
+      if (!DRIFT_EPISODES.some((d) => d.id === active.id)) return state; // unknown id: no-op
+      const def = driftEpisode(active.id);
+      if (accuseVerdict(def, action.kitchen, action.cause) === 'correct') {
+        return withFranchise(state, {
+          ...franchise,
+          episode: {
+            ...franchise.episode,
+            solved: franchise.episode.solved.includes(active.id)
+              ? franchise.episode.solved
+              : [...franchise.episode.solved, active.id],
+            active: { ...active, phase: 'resolved', lastWrong: null },
+          },
+        });
+      }
+      // Wrong: record the attempt — the scene renders the friendly,
+      // diagnostic response (wrongResponse) and the player tries again.
+      return withFranchise(state, {
+        ...franchise,
+        episode: {
+          ...franchise.episode,
+          active: {
+            ...active,
+            attempts: active.attempts + 1,
+            lastWrong: { kitchen: action.kitchen, cause: action.cause },
+          },
+        },
+      });
+    }
+
+    case 'skipDriftEpisode':
+    case 'continueFromDriftEpisode': {
+      const franchise = requireFranchise(state);
+      const active = franchise?.episode.active;
+      if (!franchise || franchise.stage !== 'episode' || !active) return state;
+      const dismiss = action.type === 'skipDriftEpisode';
+      // Skip is leaving without solving (intro/deduce); continue is leaving
+      // AFTER the resolution. Both close the case, then resume the season —
+      // possibly through another pending episode (grand-final path).
+      if (dismiss ? active.phase === 'resolved' : active.phase !== 'resolved') return state;
+      const progress: DriftEpisodeProgress = dismiss
+        ? {
+            ...franchise.episode,
+            dismissed: franchise.episode.dismissed.includes(active.id)
+              ? franchise.episode.dismissed
+              : [...franchise.episode.dismissed, active.id],
+            active: null,
+          }
+        : { ...franchise.episode, active: null };
+      const cleared = withFranchise(state, { ...franchise, episode: progress });
+      return maybeOpenEpisode(cleared, progress.resume);
     }
 
     /* --------------------------------------------------------------------
@@ -1127,7 +1225,7 @@ export function coerceGameState(raw: unknown): GameState | null {
   let franchise: FranchiseState | null = null;
   if (r.franchise !== null && r.franchise !== undefined) {
     const f = asPlainObject(r.franchise);
-    const FRANCHISE_STAGES = ['handover', 'cardEditor', 'baking', 'comparison', 'grandFinal'];
+    const FRANCHISE_STAGES = ['handover', 'cardEditor', 'baking', 'comparison', 'episode', 'grandFinal'];
     const asCard = (value: unknown): InstructionCard | null => {
       const c = asPlainObject(value);
       if (typeof c.mixExact !== 'boolean' || typeof c.spreadExact !== 'boolean') return null;
@@ -1247,6 +1345,16 @@ export function coerceGameState(raw: unknown): GameState | null {
     if ((rawStage === 'comparison' || rawStage === 'grandFinal') && results.length === 0) {
       return null;
     }
+    // M10: drift-episode progress. Pre-M10 saves carry no `episode` — fresh
+    // progress (their season simply hasn't heard a case yet). A corrupt
+    // progress blob is rejected like any other malformed piece.
+    const episodeProgress =
+      f.episode === null || f.episode === undefined
+        ? freshDriftEpisodeProgress()
+        : coerceDriftEpisodeProgress(f.episode);
+    if (episodeProgress === null) return null;
+    // An episode stage with NO open episode is a blank, stuck screen.
+    if (rawStage === 'episode' && !episodeProgress.active) return null;
     const franchiseStage = (
       rawStage === 'grandFinal' && !certified ? 'comparison' : rawStage
     ) as FranchiseState['stage'];
@@ -1259,6 +1367,7 @@ export function coerceGameState(raw: unknown): GameState | null {
       cards: cards as FranchiseState['cards'],
       runs: runsOut,
       results,
+      episode: episodeProgress, // M10
     };
   }
 

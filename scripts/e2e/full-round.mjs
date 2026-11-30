@@ -84,6 +84,11 @@ const DWELL_MODEL = {
   readHandover: 20, // read the Phase 2 handover screen (recipe card + map)
   writeCards: 30, // write/adjust one iteration's four instruction cards
   readComparison: 25, // read the comparison screen (5 maps + staff comments)
+  // M10 drift episodes (contract: ≈2 min deduction each, ≈3–4 min together).
+  readEpisodeIntro: 15, // read the case story screen
+  readEpisodeEvidence: 50, // read 5 calibration maps + staff comments + accuse
+  readEpisodeWrong: 15, // read the friendly wrong-answer response, re-check maps
+  readEpisodeResolve: 20, // read the reveal + the best-practice rule
 };
 
 function dwell(seconds) {
@@ -576,6 +581,61 @@ async function waitForComparison(page, timeoutMs = 120000) {
 }
 
 /**
+ * M10 — walk one "Find the drift" episode through the REAL UI. `wrong`
+ * (optional) makes a deliberate wrong accusation first and asserts the
+ * friendly, diagnostic response appears WITHOUT closing the case.
+ * The correct `suspect` + `cause` are the episodes' answers (unit-pinned).
+ */
+async function solveDriftEpisode(page, { suspect, cause, wrong = null } = {}) {
+  const t0 = Date.now();
+  await page.waitForSelector('[data-testid="drift-episode"]', { timeout: 30000 });
+  await dwell(DWELL_MODEL.readEpisodeIntro);
+  const begin = await page.$('[data-testid="drift-begin"]');
+  if (begin) await page.click('[data-testid="drift-begin"]');
+  await page.waitForSelector('[data-testid="drift-kitchen-corner"]', { timeout: 15000 });
+  await dwell(DWELL_MODEL.readEpisodeEvidence);
+
+  if (wrong) {
+    await page.click(`[data-testid="drift-kitchen-${wrong.kitchen}"]`);
+    await page.click(`[data-testid="drift-cause-${wrong.cause}"]`);
+    await page.click('[data-testid="drift-accuse"]');
+    await page.waitForSelector('[data-testid="drift-wrong"]', { timeout: 15000 });
+    const copy = await page.$eval('[data-testid="drift-wrong"]', (el) => el.textContent ?? '');
+    if (copy.length < 30) throw new Error('wrong-answer response is too thin to be diagnostic');
+    await dwell(DWELL_MODEL.readEpisodeWrong);
+    // No dead ends: the deduction must still be open for a second try.
+    if (!(await page.$('[data-testid="drift-kitchen-corner"]'))) {
+      throw new Error('the wrong accusation closed the episode (dead end)');
+    }
+  }
+
+  await page.click(`[data-testid="drift-kitchen-${suspect}"]`);
+  await page.click(`[data-testid="drift-cause-${cause}"]`);
+  await page.click('[data-testid="drift-accuse"]');
+  await page.waitForSelector('[data-testid="drift-continue"]', { timeout: 15000 });
+  await dwell(DWELL_MODEL.readEpisodeResolve);
+  await page.click('[data-testid="drift-continue"]');
+  await page.waitForFunction(
+    () => !document.querySelector('[data-testid="drift-episode"]'),
+    { timeout: 15000 },
+  );
+  return { wallSeconds: (Date.now() - t0) / 1000, solved: true, wrongFirst: !!wrong };
+}
+
+/** Skip a drift episode if one is open (the skip path: rule stays locked). */
+async function skipDriftEpisodeIfOpen(page) {
+  if (!(await page.$('[data-testid="drift-episode"]'))) return false;
+  const t0 = Date.now();
+  await dwell(DWELL_MODEL.readEpisodeIntro);
+  await page.click('[data-testid="drift-skip"]');
+  await page.waitForFunction(
+    () => !document.querySelector('[data-testid="drift-episode"]'),
+    { timeout: 15000 },
+  );
+  return { wallSeconds: (Date.now() - t0) / 1000, solved: false, skipped: true };
+}
+
+/**
  * One full Phase 2 card/compare iteration: write cards, send, wait for the
  * parallel bake, read the comparison (scores included, M09). Returns the
  * iteration's wall seconds — at turbo=1 + dwell=1, a pacing component.
@@ -653,15 +713,40 @@ async function runFranchise(page, mock) {
   // Iteration 2: pin + compensate → the stamp.
   if (!iter1.refine) throw new Error('iteration 1: refine button missing');
   await page.click('[data-testid="franchise-refine"]');
+  // M10: leaving comparison 1 interposes the THERMOSTAT episode — solved here
+  // WITH a deliberate wrong accusation first (the friendly-response check).
+  const tEp1 = Date.now();
+  const ep1 = await solveDriftEpisode(page, {
+    suspect: 'corner',
+    cause: 'ovenHot',
+    wrong: { kitchen: 'butter', cause: 'ovenHot' },
+  });
+  const episode1 = { id: 'thermostat', ...ep1, wallSeconds: (Date.now() - tEp1) / 1000 };
+
+  // The solved rule persists: the card editor's best-practices board lists it.
+  await page.waitForSelector('[data-testid="franchise-editor"]', { timeout: 30000 });
+  const practice1 = await page.$eval(
+    '[data-testid="best-practice-thermostat"]',
+    (el) => el.textContent ?? '',
+  );
+  if (!practice1.includes('Calibrate your equipment') || !practice1.includes('✓')) {
+    throw new Error(`best-practices board missing the solved rule: ${practice1}`);
+  }
+
   const iter2 = await playFranchiseIteration(page, 2, { compensate: true });
   if (!iter2.stamp) {
     throw new Error(`pin+compensate did not certify (repro ${iter2.reproducibility}, fidelity ${iter2.fidelity})`);
   }
   const handoverToCertifySeconds = (Date.now() - tHandover) / 1000;
 
-  // The grand final: reachable, and it concludes Phase 2.
+  // The grand final: reachable, and it concludes Phase 2 — but M10: a season
+  // that has not heard BOTH episodes is stopped at the door: the pending
+  // TRAY-COATING episode interposes first.
   if (!iter2.grandFinalButton) throw new Error('certified but no grand-final button');
   await page.click('[data-testid="franchise-grand-final"]');
+  const tEp2 = Date.now();
+  const ep2 = await solveDriftEpisode(page, { suspect: 'mill', cause: 'spread' });
+  const episode2 = { id: 'trayCoating', ...ep2, wallSeconds: (Date.now() - tEp2) / 1000 };
   await page.waitForSelector('[data-testid="grand-final"]', { timeout: 30000 });
   if (!(await page.$('[data-testid="grand-final-restart"]'))) {
     throw new Error('grand final is missing its conclusion button');
@@ -695,6 +780,7 @@ async function runFranchise(page, mock) {
       { iteration: 1, ...iter1 },
       { iteration: 2, ...iter2 },
     ],
+    episodes: [episode1, episode2],
     handoverToCertifySeconds,
     totalPhase2WallSeconds: (Date.now() - t0) / 1000,
   };
@@ -721,6 +807,7 @@ async function runFranchiseFragile(page, mock) {
   await page.click('[data-testid="franchise-open-editor"]');
 
   const iterations = [];
+  const episodes = [];
   for (let i = 1; i <= 3; i++) {
     const result = await playFranchiseIteration(page, i, { compensate: true });
     iterations.push({ iteration: i, ...result });
@@ -730,6 +817,10 @@ async function runFranchiseFragile(page, mock) {
     if (i < 3) {
       if (!result.refine) throw new Error(`iteration ${i}: refine button missing`);
       await page.click('[data-testid="franchise-refine"]');
+      // M10: leaving a comparison may interpose a drift episode; the fragile
+      // path exercises the SKIP branch (rule stays locked).
+      const skipped = await skipDriftEpisodeIfOpen(page);
+      if (skipped) episodes.push({ episode: episodes.length === 0 ? 'thermostat' : 'trayCoating', ...skipped });
     } else if (!result.seasonSpent || !result.restartButton) {
       throw new Error('iteration 3: the honest season-end ending is missing');
     }
@@ -743,7 +834,7 @@ async function runFranchiseFragile(page, mock) {
       throw new Error(`fragile season board rows: ${JSON.stringify(log.map((r) => r.certification))}`);
     }
   }
-  return { outcome: 'franchise-fragile:never-certified', iterations };
+  return { outcome: 'franchise-fragile:never-certified', iterations, episodes };
 }
 
 /* ------------------------------------------------------------------- main */

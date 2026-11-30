@@ -496,6 +496,13 @@ describe('certification: store wiring (M09)', () => {
     return s;
   }
 
+  /** M10: a pending drift episode interposes when leaving a comparison; these
+   * tests are about the certification loop, so they skip the case. */
+  function skipEpisodes(state: GameState): GameState {
+    while (state.franchise?.stage === 'episode') state = run(state, { type: 'skipDriftEpisode' });
+    return state;
+  }
+
   it('a robust recipe certifies through the real action loop, and the stamp sticks', () => {
     let s = run(wonState(), { type: 'enterFranchise' }, { type: 'openCardEditor' });
     // Iteration 1: the default free cards — divergence, no stamp yet.
@@ -507,7 +514,7 @@ describe('certification: store wiring (M09)', () => {
     expect(freeIteration.reproducibility!).toBeLessThan(70);
 
     // Iteration 2: pin everything, compensate every kitchen's oven.
-    s = run(s, { type: 'refineCards' });
+    s = skipEpisodes(run(s, { type: 'refineCards' }));
     for (const profile of KITCHENS) {
       s = run(s, ...compensate(profile.id, COMPENSATED[profile.id]));
     }
@@ -524,25 +531,27 @@ describe('certification: store wiring (M09)', () => {
     s = bakeUntilComparison(s);
     expect(run(s, { type: 'goToGrandFinal' }).franchise?.stage).toBe('comparison');
 
-    s = run(s, { type: 'refineCards' });
+    s = skipEpisodes(run(s, { type: 'refineCards' }));
     for (const profile of KITCHENS) {
       s = run(s, ...compensate(profile.id, COMPENSATED[profile.id]));
     }
     s = bakeUntilComparison(s);
     expect(s.certified).toBe(true);
-    const final = run(s, { type: 'goToGrandFinal' });
+    // M10: the grand final concludes a season that has heard both episodes;
+    // pending ones interpose first, and skipping them lets the player through.
+    const final = skipEpisodes(run(s, { type: 'goToGrandFinal' }));
     expect(final.franchise?.stage).toBe('grandFinal');
   });
 
   it('the certification state round-trips through a save (coerceGameState)', () => {
     let s = run(wonState(), { type: 'enterFranchise' }, { type: 'openCardEditor' });
     s = bakeUntilComparison(s);
-    s = run(s, { type: 'refineCards' });
+    s = skipEpisodes(run(s, { type: 'refineCards' }));
     for (const profile of KITCHENS) {
       s = run(s, ...compensate(profile.id, COMPENSATED[profile.id]));
     }
     s = bakeUntilComparison(s);
-    s = run(s, { type: 'goToGrandFinal' });
+    s = skipEpisodes(run(s, { type: 'goToGrandFinal' }));
 
     const back = coerceGameState(JSON.parse(JSON.stringify(s)));
     expect(back).not.toBeNull();
@@ -615,6 +624,8 @@ describe('certification: corrupt-save hardening (reviewer M09 finding 1)', () =>
     );
     s = bakeUntilComparison(s);
     s = run(s, { type: 'refineCards' });
+    // M10: leaving comparison 1 interposes the first drift episode; skip it.
+    while (s.franchise?.stage === 'episode') s = run(s, { type: 'skipDriftEpisode' });
     for (const profile of KITCHENS) {
       s = run(s, ...compensate(profile.id, COMPENSATED[profile.id]));
     }

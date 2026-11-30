@@ -21,6 +21,15 @@
   color: var(--cocoa);
 }
 
+/* Dark primary (M10, M14 pattern): --choc fill with --panel text = 12.1:1 —
+   for NEW screens' primary actions, since the accent-fill pair is the §9
+   known-open ≈2.6:1 item (M12 polish gate owns that global decision). */
+.chunky-btn--dark {
+  background: var(--choc);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  color: var(--panel);
+}
+
 /* Press: translate down 3px, shadow collapses. :active covers mouse AND
    keyboard (Enter/Space) activation — no JS handlers needed. */
 .chunky-btn:active:not(:disabled) {
@@ -31,6 +40,9 @@
 }
 .chunky-btn--ghost:active:not(:disabled) {
   box-shadow: 0 1px 0 var(--tan);
+}
+.chunky-btn--dark:active:not(:disabled) {
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
 .chunky-btn:disabled {

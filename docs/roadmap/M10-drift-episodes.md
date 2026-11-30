@@ -17,12 +17,12 @@ Two detective episodes where one franchise kitchen silently drifts; the player p
 More than two episodes; any instructor-facing content (M13's debrief sheet handles the mapping).
 
 ## Acceptance checklist
-- [ ] Both episodes are solvable purely from map comparison + comments (no guessing needed)
-- [ ] Wrong accusations get a friendly, diagnostic response, not a dead end
-- [ ] Each episode ends with its real best-practice rule stated plainly
-- [ ] Rules persist on the summary screen for the rest of the game
-- [ ] Both episodes together take ≈3–4 min at normal play, keeping Phase 2 total within ±2 min of 10 min pure gameplay
-- [ ] `playtest-reviewer` solves both episodes and fails one deliberately to see the response
+- [x] Both episodes are solvable purely from map comparison + comments (no guessing needed) — reviewer solved both from scraped on-screen evidence only (evidence.json → deduction file → accusation); unit tests pin the map/comment signals
+- [x] Wrong accusations get a friendly, diagnostic response, not a dead end — wrong-kitchen and wrong-cause branches both verified through the real UI; escalation after 2 misses unit-pinned
+- [x] Each episode ends with its real best-practice rule stated plainly ("Calibrate your equipment" / "Document everything; don't improvise")
+- [x] Rules persist on the summary screen for the rest of the game — BestPractices board on the card editor; skipped cases show locked; reviewer verified solve + skip paths live
+- [x] Both episodes together take ≈3–4 min at normal play, keeping Phase 2 total within ±2 min of 10 min pure gameplay — turbo=1/dwell=1: 100.3s + 85.2s = 3.1 min combined; cert loop excluding episodes 189.5s (M09: 190.6s); Phase 2 ≈6.7 min (e2e-drift-episodes-pacing.json)
+- [x] `playtest-reviewer` solves both episodes and fails one deliberately to see the response — round 1 verdict PASS, no must-fix; both wrong-accusation branches exercised (DECISIONS.md)
 
 ## Session notes
 Spawn `scene-builder` for the episode framing; `sim-engineer` for the drift parameters. Comments must carry enough signal for the deduction to be fair — test with a reader who hasn't seen the answer.

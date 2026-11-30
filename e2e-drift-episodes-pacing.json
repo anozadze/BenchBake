@@ -1,0 +1,48 @@
+{
+  "scenario": "franchise",
+  "turbo": 1,
+  "dwell": 1,
+  "ok": true,
+  "outcome": "franchise:certified",
+  "iterations": [
+    {
+      "iteration": 1,
+      "wallSeconds": 65.09,
+      "stamp": false,
+      "grandFinalButton": false,
+      "restartButton": false,
+      "refine": true,
+      "seasonSpent": false,
+      "reproducibility": 0,
+      "fidelity": 60
+    },
+    {
+      "iteration": 2,
+      "wallSeconds": 104.367,
+      "stamp": true,
+      "grandFinalButton": true,
+      "restartButton": false,
+      "refine": false,
+      "seasonSpent": false,
+      "reproducibility": 85,
+      "fidelity": 93
+    }
+  ],
+  "episodes": [
+    {
+      "id": "thermostat",
+      "wallSeconds": 100.264,
+      "solved": true,
+      "wrongFirst": true
+    },
+    {
+      "id": "trayCoating",
+      "wallSeconds": 85.179,
+      "solved": true,
+      "wrongFirst": false
+    }
+  ],
+  "handoverToCertifySeconds": 289.797,
+  "totalPhase2WallSeconds": 883.761,
+  "consoleErrors": []
+}

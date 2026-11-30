@@ -37,6 +37,7 @@ import {
   type RunRequest,
   type Tray,
 } from './simulation';
+import type { DriftEpisodeProgress } from './driftEpisodes';
 
 /* ============================================================================
  * TUNABLES
@@ -118,6 +119,27 @@ export interface KitchenProfile {
    */
   houseLine: string;
   voice: KitchenVoice;
+  /**
+   * M10 drift episodes: a silent drift the EPISODES flip on for one bake.
+   * Pure data; certification iterations never set it, so their trays are
+   * byte-identical to a profile without the field (the fragile-recipe
+   * guarantees ride on those trays and must not move). The drift is applied
+   * AFTER the card logic in effectiveBatter/effectiveSettings — a kitchen
+   * whose thermostat or trays have changed produces a drifted tray even when
+   * the instruction card pins everything (that is the point: silent drift
+   * defeats a pinned card, and the episodes teach how to catch it).
+   */
+  episodeDrift?: EpisodeDrift;
+}
+
+/**
+ * M10: one episode's drift, as OFFSETS on the effective inputs (additive,
+ * clamped). Settings drift = the oven's dial truth bending (thermostat);
+ * batter drift = the mix/prep silently changing (evenness = prep/coating).
+ */
+export interface EpisodeDrift {
+  settings?: Partial<OvenSettings>;
+  batter?: Partial<BatterParams>;
 }
 
 /** Staff comment lines per dominant tray outcome (plain-English keys). */
@@ -166,11 +188,13 @@ export interface FranchiseIteration {
 /** The whole Phase 2 state — pure, serializable (save/resume friendly). */
 export interface FranchiseState {
   /**
-   * 'grandFinal' (M09) ends the season: reachable only once certified, it
-   * concludes Phase 2 with the certification stamp and the recipe's
-   * franchise story.
+   * 'episode' (M10) interposes one of the two "Find the drift" episodes
+   * where the player leaves a comparison (or before the grand final);
+   * 'grandFinal' (M09) ends the season: reachable only once certified AND
+   * both drift episodes heard, it concludes Phase 2 with the certification
+   * stamp and the recipe's franchise story.
    */
-  stage: 'handover' | 'cardEditor' | 'baking' | 'comparison' | 'grandFinal';
+  stage: 'handover' | 'cardEditor' | 'baking' | 'comparison' | 'episode' | 'grandFinal';
   /** 1-based iteration the player is on (1..MAX_CARD_ITERATIONS). */
   iteration: number;
   /** The draft cards being edited for the current iteration. */
@@ -189,6 +213,11 @@ export interface FranchiseState {
   playerTray: Tray;
   playerBatter: BatterParams;
   playerSettings: OvenSettings;
+  /**
+   * M10 drift-episode progress: which cases are solved (their best-practice
+   * rules), which were skipped, and the episode currently interposed.
+   */
+  episode: DriftEpisodeProgress;
 }
 
 /* ============================================================================
@@ -337,6 +366,38 @@ function withBias(settings: OvenSettings, bias: OvenSettings): OvenSettings {
   };
 }
 
+/**
+ * M10: a copy of a profile with one episode's drift flag flipped on. Never
+ * mutates the shared KITCHENS profile; certification bakes pass the plain
+ * profile and never see a drift. Offsets add on top of the card's effective
+ * inputs (applied in effectiveBatter/effectiveSettings).
+ */
+export function withEpisodeDrift(profile: KitchenProfile, drift: EpisodeDrift): KitchenProfile {
+  return { ...profile, episodeDrift: drift };
+}
+
+/** Additively merge an episode-drift partial into an OvenSettings value. */
+function applyDriftToSettings(settings: OvenSettings, drift: Partial<OvenSettings> | undefined): OvenSettings {
+  if (!drift) return settings;
+  return {
+    heat: clamp0to100(settings.heat + (drift.heat ?? 0)),
+    humidity: clamp0to100(settings.humidity + (drift.humidity ?? 0)),
+    fan: clamp0to100(settings.fan + (drift.fan ?? 0)),
+  };
+}
+
+/** Additively merge an episode-drift partial into a BatterParams value. */
+function applyDriftToBatter(batter: BatterParams, drift: Partial<BatterParams> | undefined): BatterParams {
+  if (!drift) return batter;
+  return {
+    chocolate: clamp0to100(batter.chocolate + (drift.chocolate ?? 0)),
+    flour: clamp0to100(batter.flour + (drift.flour ?? 0)),
+    eggs: clamp0to100(batter.eggs + (drift.eggs ?? 0)),
+    butter: clamp0to100(batter.butter + (drift.butter ?? 0)),
+    evenness: clamp0to100(batter.evenness + (drift.evenness ?? 0)),
+  };
+}
+
 /* ============================================================================
  * SEED DERIVATION (kitchen identity in the hash — reproducible trays)
  * ========================================================================== */
@@ -407,7 +468,10 @@ export function effectiveBatter(
   batter.evenness = card.spreadExact
     ? clamp0to100(playerBatter.evenness)
     : clamp0to100(profile.habitEvenness);
-  return batter;
+  // M10: an episode's silent drift applies ON TOP of the card (a thermostat
+  // or tray change defeats a pinned instruction — that is the episode's
+  // lesson). Certification bakes carry no episodeDrift: zero change there.
+  return applyDriftToBatter(batter, profile.episodeDrift?.batter);
 }
 
 /**
@@ -420,7 +484,9 @@ export function effectiveSettings(
   card: InstructionCard,
 ): OvenSettings {
   const base = card.ovenSettings ?? profile.habitSettings;
-  return withBias(base, profile.equipmentBias);
+  // M10: episode drift lands after the bias — the oven's own truth, applied
+  // even to a pinned card (the thermostat doesn't read your instructions).
+  return applyDriftToSettings(withBias(base, profile.equipmentBias), profile.episodeDrift?.settings);
 }
 
 /**
@@ -517,7 +583,17 @@ export function createFranchiseState(
     playerTray,
     playerBatter: { ...playerBatter },
     playerSettings: { ...playerSettings },
+    episode: freshDriftEpisodeProgress(),
   };
+}
+
+/**
+ * Fresh M10 drift-episode progress: no case heard yet. Lives here (not in
+ * driftEpisodes.ts) so franchise.ts keeps a one-direction runtime dependency
+ * (driftEpisodes → franchise; this file only imports the type).
+ */
+export function freshDriftEpisodeProgress(): DriftEpisodeProgress {
+  return { solved: [], dismissed: [], active: null, resume: 'cardEditor' };
 }
 
 /**
