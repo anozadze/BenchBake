@@ -109,6 +109,8 @@ Added M10 (same token language, no new colors/fonts): `BestPractices` — the se
 - Illustration: inline-SVG scene illustrations in a warm line style, brown ink, palette tokens only (`OvenIllustration`, `BakeryIllustration`) — sanctioned 2026-11-29 after owner feedback ("ovens and bakery should have real images and animations"). No raster/external assets.
 - Sound: optional; cozy, soft. Off by default, toggle in top bar. Defer until core loop works.
 
+> **M11 amendment (2026-11-30, audio wiring):** the sound toggle is a 44px round TopBar button (🔇/🔊 glyph, `aria-pressed` carries the state) rendered on every screen with audio — kitchen scenes, jury/insight/campaign-end, the franchise shell, the start screen and the class board — placed just left of the read-aloud toggle and reusing its exact token pair (`--cocoa` on `--panel-soft` = 7.01:1; `--oven-text` on `--choc` = 10.70:1) plus the same `:focus-visible` accent-dark ring (`.sound-toggle` in tokens.css). No new colors. The state persists in the save (`soundOn`, default false = OFF per §8); playback unlocks on the first pointerdown/keydown (autoplay policy); all cues/ambient live behind `src/game/audio.ts` per `docs/audio-design.md` — scenes only request named cues.
+
 ## 9. Accessibility floor
 
 - Text contrast ≥ 4.5:1 for body copy (Quicksand on cream passes at `--ink`/`--cocoa`; do not use `--tan` for body copy).

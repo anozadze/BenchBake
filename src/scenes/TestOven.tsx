@@ -7,6 +7,8 @@ import { CommentCard } from '../components/CommentCard';
 import { PixelIcon } from '../components/pixel';
 import { useCountUp } from '../components/useCountUp';
 
+import { playCue } from '../game/audio';
+
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -114,7 +116,10 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         <ChunkyButton
-          onClick={() => dispatch({ type: 'startRun', oven: 'test' })}
+          onClick={() => {
+            playCue('oven-start'); // M11: the door closes / preheat
+            dispatch({ type: 'startRun', oven: 'test' });
+          }}
           disabled={disabledReason !== null}
         >
           Bake!
@@ -156,7 +161,12 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
             </ul>
           </Panel>
           <div style={{ height: 16 }} />
-          <ChunkyButton onClick={() => onNavigate('Tasting Map')}>
+          <ChunkyButton
+            onClick={() => {
+              playCue('oven-door'); // M11: door opens to retrieve the piece
+              onNavigate('Tasting Map');
+            }}
+          >
             See the tasting map →
           </ChunkyButton>
         </>

@@ -9,6 +9,8 @@ import { CommentCard } from '../components/CommentCard';
 import { PixelIcon } from '../components/pixel';
 import type { Tray } from '../game/simulation';
 
+import { playCue } from '../game/audio';
+
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -203,7 +205,10 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
             <ChunkyButton
-              onClick={() => dispatch({ type: 'startRun', oven: 'service' })}
+              onClick={() => {
+                playCue('oven-start'); // M11: the door closes / preheat
+                dispatch({ type: 'startRun', oven: 'service' });
+              }}
               disabled={disabledReason !== null}
             >
               Bake a tray
@@ -279,7 +284,12 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
               </Panel>
             )}
 
-            <ChunkyButton onClick={() => onNavigate('Tasting Map')}>
+            <ChunkyButton
+              onClick={() => {
+                playCue('oven-door'); // M11: door opens to retrieve the tray
+                onNavigate('Tasting Map');
+              }}
+            >
               Open the Tasting Map →
             </ChunkyButton>
           </div>

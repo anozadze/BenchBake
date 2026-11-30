@@ -5,18 +5,27 @@ import { TimerPill } from './TimerPill';
  *  readout ("00:07" while a run counts down, "--:--" when idle).
  *  M14: optional read-aloud toggle right of the context line — rendered
  *  whenever `onToggleReadAloud` is passed (the shells wire it to the
- *  persisted `readAloud` preference; the start screen keeps its clean
- *  welcome chrome). 44px target; state carried by aria-pressed + label. */
+ *  persisted `readAloud` preference).
+ *  M11: sound toggle (STYLE.md §8 "off by default, toggle in top bar") —
+ *  rendered whenever `onToggleSound` is passed; every screen with audio
+ *  passes it. Same shape as the read-aloud toggle: 44px round button,
+ *  aria-pressed carries the state, 🔇/🔊 glyph, --choc fill when sound is
+ *  on (--oven-text on --choc = 10.70:1; --cocoa on --panel-soft = 7.01:1 —
+ *  both pass the §9 floors; no new colors). */
 export function TopBar({
   context,
   timerLabel = '--:--',
   readAloud,
   onToggleReadAloud,
+  soundOn,
+  onToggleSound,
 }: {
   context: string;
   timerLabel?: string;
   readAloud?: boolean;
   onToggleReadAloud?: () => void;
+  soundOn?: boolean;
+  onToggleSound?: () => void;
 }) {
   return (
     <header
@@ -49,6 +58,34 @@ export function TopBar({
       >
         {context}
       </span>
+      {onToggleSound && (
+        <button
+          type="button"
+          className="sound-toggle"
+          data-testid="sound-toggle"
+          aria-pressed={soundOn ?? false}
+          aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}
+          title={soundOn ? 'Turn sound off' : 'Turn sound on'}
+          onClick={onToggleSound}
+          style={{
+            minWidth: 44,
+            minHeight: 44,
+            borderRadius: 999,
+            border: 'none',
+            cursor: 'pointer',
+            fontSize: 20,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: soundOn ? 'var(--choc)' : 'var(--panel-soft)',
+            color: soundOn ? 'var(--oven-text)' : 'var(--cocoa)',
+            fontFamily: 'var(--font-display)',
+            /* NO inline outline: keyboard focus keeps the :focus-visible ring. */
+          }}
+        >
+          <span aria-hidden>{soundOn ? '🔊' : '🔇'}</span>
+        </button>
+      )}
       {onToggleReadAloud && (
         <button
           type="button"

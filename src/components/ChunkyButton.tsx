@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
+import { playCue } from '../game/audio';
+
 import './ChunkyButton.css';
 
 /** Chunky tactile button per STYLE.md: accent fill with darker same-hue
  *  bottom edge; pressing translates down 3px (mouse and keyboard).
- *  `ghost` = secondary soft tan. */
+ *  `ghost` = secondary soft tan.
+ *  M11: every press plays the warm `ui-click` cue (docs/audio-design.md §2). */
 export function ChunkyButton({
   children,
   onClick,
@@ -34,7 +37,10 @@ export function ChunkyButton({
   return (
     <button
       className={`chunky-btn ${variant}`}
-      onClick={onClick}
+      onClick={() => {
+        playCue('ui-click'); // M11: press feedback (dropped while muted)
+        onClick?.();
+      }}
       disabled={disabled}
       data-testid={testId}
       aria-pressed={pressed}

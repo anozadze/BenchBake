@@ -13,6 +13,8 @@ import { ChunkyButton } from '../components/ChunkyButton';
 import { BestPractices } from '../components/BestPractices';
 import { PixelFromEmoji } from '../components/pixel';
 
+import { playCue } from '../game/audio';
+
 /**
  * FreedomChoice — one "exact vs. their habit" card choice, rendered as a
  * two-button pair from the existing ChunkyButton inventory (no new
@@ -181,7 +183,10 @@ export function FranchiseCardEditor() {
       <div style={{ marginTop: 20, display: 'flex', justifyContent: 'center' }}>
         <ChunkyButton
           testId="franchise-send"
-          onClick={() => dispatch({ type: 'sendCards' })}
+          onClick={() => {
+            playCue('card-sent'); // M11: the paper "shff" as the cards go out
+            dispatch({ type: 'sendCards' });
+          }}
         >
           Send all four cards →
         </ChunkyButton>

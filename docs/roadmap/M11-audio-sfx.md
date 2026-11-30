@@ -16,11 +16,11 @@ Ambient bakery music, oven/buzzer sounds, and jury reaction stings — with a pe
 Voice acting. Music composition from scratch — use appropriately licensed free assets, license noted in `DECISIONS.md`.
 
 ## Acceptance checklist
-- [ ] Audio plays correctly on phone browsers (autoplay unlocked by first tap)
-- [ ] Mute persists across sessions and devices via the save state
-- [ ] No audio asset delays first load (lazy-loaded)
-- [ ] Licenses recorded in `DECISIONS.md`
-- [ ] `playtest-reviewer` plays a round with sound and verifies the mute path
+- [x] Audio plays correctly on phone browsers (autoplay unlocked by first tap) — `scripts/e2e/audio.mjs` (400×850): no AudioContext and zero audio fetches before the first interaction; a trusted first tap creates exactly one context and `resume()` reaches state `running`; cues then fetch + play. Unit: `src/game/audio.test.ts` (unlock gating, drop-before-unlock, drop-while-muted).
+- [x] Mute persists across sessions and devices via the save state — `soundOn` (default **false** = OFF per STYLE.md §8, which overrides this spec's "sound on" option) rides `GameState`, `coerceGameState` coerces pre-M11 saves to false, `setSoundOn` action; e2e reload test: toggle state survives reload both ways; cross-device via the M06 save (same serialized state). Unit: store.test.ts "sound preference" block.
+- [x] No audio asset delays first load (lazy-loaded) — WAVs are fetched + decoded on first cue request only, cached by name; e2e asserts zero `/audio/` fetches before the first interaction; ambient is not even fetched while muted. Unit: lazy-cache test in audio.test.ts.
+- [x] Licenses recorded in `DECISIONS.md` — all 25 WAVs are synthesized in-repo by `scripts/audio-gen.cjs` (deterministic); no third-party assets, recorded as "generated in-repo, public-domain-equivalent" in the M11 DECISIONS rows. Unit test pins every cue name to an existing file in `public/audio/`.
+- [ ] `playtest-reviewer` plays a round with sound and verifies the mute path — pending reviewer run at close-out.
 
 ## Session notes
 Spawn `scene-builder`. Keep an audio module in `src/game/` or a thin service; scenes only request named cues.

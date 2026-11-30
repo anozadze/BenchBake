@@ -118,3 +118,7 @@ node scripts/audio-gen.cjs
 - **Sound off by default:** STYLE.md §8 predates M11's "sound on" option; the style guide wins (a first visit should never surprise with audio). The toggle state is remembered thereafter.
 - **No music composition:** ambient = synthesized warm pads, not melodies — fits "never jarring" and avoids the M11 out-of-scope item (licensed music) entirely. If the owner later wants real music, the ambient slot swaps to licensed files without touching the contract above.
 - **One sting per failure state** instead of a shared generic sting: the diagnostic-tone idea mirrors the game's "failure teaches" principle and costs three small files.
+
+---
+
+**M11 implementation note (2026-11-30):** this contract is now implemented verbatim as `src/game/audio.ts` — one thin module (`playCue`/`setAmbient`/`setMuted`/`unlock`, `Cue`/`AmbientMood` types, gains as the `CUE_GAINS` constants from §2, `AMBIENT_GAIN` 0.2, 1 s crossfades, lazy fetch+decode cache, unlock-on-first-pointerdown/keydown). The wiring map (which scene/event requests which cue) and the mood mapping are logged in DECISIONS.md's M11 rows; STYLE.md §8's M11 amendment records the top-bar toggle's shape. Sound is OFF by default (`soundOn: false` in the save) per STYLE.md §8.

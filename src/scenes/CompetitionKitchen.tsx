@@ -6,6 +6,8 @@ import { Slider } from '../components/Slider';
 import { PixelIcon } from '../components/pixel';
 import type { OvenSettings } from '../game/simulation';
 
+import { playCue } from '../game/audio';
+
 function mmss(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -170,7 +172,10 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
           <ChunkyButton
-            onClick={() => dispatch({ type: 'startRun', oven: 'competition' })}
+            onClick={() => {
+              playCue('oven-start'); // M11: the big oven door closes
+              dispatch({ type: 'startRun', oven: 'competition' });
+            }}
             disabled={disabledReason !== null}
           >
             Bake the official tray
@@ -266,7 +271,13 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
         <div style={{ height: 20 }} />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-          <ChunkyButton ghost onClick={() => onNavigate('Tasting Map')}>
+          <ChunkyButton
+            ghost
+            onClick={() => {
+              playCue('oven-door'); // M11: door opens to retrieve the tray
+              onNavigate('Tasting Map');
+            }}
+          >
             Open the Tasting Map →
           </ChunkyButton>
           <ChunkyButton ghost onClick={() => onNavigate('Bakery')}>

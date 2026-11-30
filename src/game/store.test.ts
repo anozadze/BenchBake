@@ -29,6 +29,7 @@ import {
   gameReducer,
   isRoundOver,
   testRunInsights,
+  coerceGameState,
   type GameAction,
   type GameState,
 } from './store';
@@ -628,5 +629,39 @@ describe('failure states (M05 round logic)', () => {
     expect(landed.campaign.stage).toBe('insight');
     expect(landed.campaign.outcome).toEqual({ kind: 'lost', reason: 'crowdedTray' });
     expect(FAILURES.crowdedTray.title).toBe('Crowded Tray');
+  });
+});
+
+/* ------------------------------------------------- M11: sound preference */
+
+describe('sound preference (M11, STYLE.md §8: off by default)', () => {
+  it('createInitialState starts with soundOn false (sound OFF by default)', () => {
+    expect(createInitialState().soundOn).toBe(false);
+  });
+
+  it('setSoundOn toggles the flag and is a no-op when unchanged', () => {
+    const s1 = run(createInitialState(), { type: 'setSoundOn', on: true });
+    expect(s1.soundOn).toBe(true);
+    const s2 = run(s1, { type: 'setSoundOn', on: true });
+    expect(s2).toBe(s1); // unchanged → same state reference (pure reducer)
+    const s3 = run(s2, { type: 'setSoundOn', on: false });
+    expect(s3.soundOn).toBe(false);
+  });
+
+  it('coerceGameState: a pre-M11 save without soundOn loads with sound OFF', () => {
+    const legacy = JSON.parse(JSON.stringify(createInitialState())) as Record<string, unknown>;
+    delete legacy.soundOn;
+    const coerced = coerceGameState(legacy);
+    expect(coerced).not.toBeNull();
+    expect(coerced!.soundOn).toBe(false);
+  });
+
+  it('coerceGameState: a persisted soundOn true survives a save round-trip; garbage coerces to false', () => {
+    const on = run(createInitialState(), { type: 'setSoundOn', on: true });
+    const back = coerceGameState(JSON.parse(JSON.stringify(on)));
+    expect(back!.soundOn).toBe(true);
+    const garbage = JSON.parse(JSON.stringify(on)) as Record<string, unknown>;
+    garbage.soundOn = 'yes';
+    expect(coerceGameState(garbage)!.soundOn).toBe(false);
   });
 });

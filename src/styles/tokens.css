@@ -124,3 +124,10 @@ button {
   outline: 3px solid var(--accent-dark);
   outline-offset: 2px;
 }
+
+/* M11 sound toggle: same explicit keyboard focus ring as the read-aloud
+   toggle (same token pair, ≥ 3:1 non-text on both fills). */
+.sound-toggle:focus-visible {
+  outline: 3px solid var(--accent-dark);
+  outline-offset: 2px;
+}

@@ -316,6 +316,15 @@ export interface GameState {
    * like the tour flags. UI preference — the sim never reads it.
    */
   readAloud: boolean;
+  /**
+   * Sound preference (M11): OFF BY DEFAULT (STYLE.md §8 overrides the M11
+   * spec's "sound on" option — a first visit must never surprise with audio).
+   * When true, the shell unmutes the audio module (src/game/audio.ts) after
+   * the first-interaction unlock. Persisted in the save like the other UI
+   * flags; pre-M11 saves coerce to false (sound stays off). UI preference —
+   * the sim never reads it.
+   */
+  soundOn: boolean;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -421,7 +430,9 @@ export type GameAction =
   /** Same for the Phase 2 delta tour (shown when the franchise unlocks). */
   | { type: 'setFranchiseTourSeen' }
   /** Toggle the read-aloud preference (M14). Off by default. */
-  | { type: 'setReadAloud'; on: boolean };
+  | { type: 'setReadAloud'; on: boolean }
+  /** Toggle the sound preference (M11). Off by default (STYLE.md §8). */
+  | { type: 'setSoundOn'; on: boolean };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -463,6 +474,7 @@ export function createInitialState(): GameState {
     tourSeen: false,
     franchiseTourSeen: false,
     readAloud: false,
+    soundOn: false, // M11: sound OFF by default (STYLE.md §8)
   };
 }
 
@@ -954,6 +966,11 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return { ...state, readAloud: action.on };
     }
 
+    case 'setSoundOn': {
+      if (state.soundOn === action.on) return state;
+      return { ...state, soundOn: action.on };
+    }
+
     default: {
       // Exhaustiveness guard: a new action variant must be handled above.
       const _never: never = action;
@@ -1218,6 +1235,9 @@ export function coerceGameState(raw: unknown): GameState | null {
   const tourSeen = r.tourSeen === true;
   const franchiseTourSeen = r.franchiseTourSeen === true;
   const readAloud = r.readAloud === true;
+  // Sound preference (M11): pre-M11 saves have no `soundOn` — false, i.e.
+  // sound stays OFF (STYLE.md §8 default) for old saves too.
+  const soundOn = r.soundOn === true;
 
   // Franchise state (M08): null throughout Phase 1; a saved Phase 2 state is
   // validated at least as far as the franchise scenes read it — anything
@@ -1380,6 +1400,7 @@ export function coerceGameState(raw: unknown): GameState | null {
     tourSeen,
     franchiseTourSeen,
     readAloud,
+    soundOn,
     batter,
     ovenSettings,
     trays,

@@ -7,6 +7,7 @@ import {
   canRunAnyOven,
   canServeToJury,
   currentRound,
+  getTurboFactor,
   useGame,
   coerceGameState,
   buildScoreEntry,
@@ -34,6 +35,15 @@ import { TrayPopup, type PopupData } from './components/TrayPopup';
 import { GuidedTour } from './components/GuidedTour';
 import { ReadAloudEffect, readableText } from './components/ReadAloud';
 import { cancelSpeech, speak } from './game/speech';
+
+import {
+  TIMER_WARNING_SECONDS,
+  playCue,
+  setAmbient,
+  setMuted,
+  unlock,
+  type AmbientMood,
+} from './game/audio';
 import { PixelIcon, PixelFromEmoji } from './components/pixel';
 import { Bakery } from './scenes/Bakery';
 import { TestOven } from './scenes/TestOven';
@@ -130,11 +140,132 @@ function mmss(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+/**
+ * M11 audio wiring, always mounted under the Provider (both phases):
+ *
+ *  - AudioPrefs drives the module's mute from the persisted `soundOn` flag
+ *    (STYLE.md §8: sound OFF by default; the flag rides the save).
+ *  - AudioCues fires the STATE-DRIVEN named cues: jury reveal/score, win/loss,
+ *    the per-failure insight stings, times-up, the once-per-round timer
+ *    warning, and the Phase 2 cues (map-arrives, certify, grand-final,
+ *    drift-found/miss, rule-unlock). Scene-driven cues (button/slider/oven
+ *    clicks) live in the components themselves.
+ *
+ * All watches compare a prev-snapshot ref against current state, so StrictMode's
+ * double effect invocation can never double-fire a cue (M14 lesson: run-once
+ * refs get double-invoked; snapshot diffs do not).
+ */
+function AudioPrefs() {
+  const { state } = useGame();
+  useEffect(() => {
+    setMuted(!state.soundOn);
+  }, [state.soundOn]);
+  return null;
+}
+
+function AudioCues() {
+  const { state } = useGame();
+  const prev = useRef({
+    stage: state.campaign.stage,
+    secondsLeft: state.clock.secondsLeft,
+    outOfOptions: !canRunAnyOven(state),
+    certified: state.certified,
+    franchiseStage: state.franchise?.stage ?? null,
+    results: state.franchise?.results.length ?? 0,
+    episodePhase: state.franchise?.episode.active?.phase ?? null,
+    lastWrong: state.franchise?.episode.active?.lastWrong ?? null,
+    warningRound: -1,
+  });
+
+  useEffect(() => {
+    const p = prev.current;
+    const stage = state.campaign.stage;
+    let scoreTimer: ReturnType<typeof setTimeout> | null = null;
+
+    // Round timer enters its last 2 minutes — once per round (docs §2). The
+    // threshold scales with the ?turbo=N dev clock like every round constant.
+    const warnAt = TIMER_WARNING_SECONDS / getTurboFactor();
+    if (
+      stage === 'kitchen' &&
+      state.clock.secondsLeft <= warnAt &&
+      p.warningRound !== state.campaign.roundIndex
+    ) {
+      playCue('timer-warning');
+      p.warningRound = state.campaign.roundIndex;
+    }
+
+    // Round ended on its own (clock out / nothing affordable) → "time's up".
+    // A player-served early round (Serve button) is not a time-up.
+    if (p.stage === 'kitchen' && stage !== 'kitchen' && (p.secondsLeft <= 0 || p.outOfOptions)) {
+      playCue('times-up');
+    }
+
+    if (stage === 'jury' && p.stage !== 'jury') {
+      playCue('jury-reveal'); // the map reveal wave
+      scoreTimer = setTimeout(() => playCue('jury-score'), 600); // then the score
+    }
+    if (stage === 'campaignEnd' && p.stage !== 'campaignEnd') {
+      playCue(state.campaign.outcome?.kind === 'won' ? 'win' : 'loss');
+    }
+    if (stage === 'insight' && p.stage !== 'insight') {
+      const reason = state.campaign.outcome?.kind === 'lost' ? state.campaign.outcome.reason : null;
+      if (reason === 'testOvenChampion') playCue('insight-champion');
+      else if (reason === 'competitionGambler') playCue('insight-gambler');
+      else if (reason === 'crowdedTray') playCue('insight-crowded');
+    }
+
+    // Phase 2 cues.
+    const fStage = state.franchise?.stage ?? null;
+    if (fStage === 'comparison' && p.franchiseStage !== 'comparison' && state.franchise && state.franchise.results.length > p.results) {
+      playCue('map-arrives'); // the kitchens' maps came back
+    }
+    if (state.certified && !p.certified) playCue('certify'); // the stamp
+    if (fStage === 'grandFinal' && p.franchiseStage !== 'grandFinal') playCue('grand-final');
+    const ep = state.franchise?.episode.active ?? null;
+    if (ep?.phase === 'resolved' && p.episodePhase !== 'resolved') {
+      playCue('drift-found'); // correct accusation
+      playCue('rule-unlock'); // the best-practice rule is earned
+    }
+    if (ep?.lastWrong && JSON.stringify(ep.lastWrong) !== JSON.stringify(p.lastWrong)) {
+      playCue('drift-miss'); // wrong accusation — friendly, diagnostic
+    }
+
+    prev.current = {
+      stage,
+      secondsLeft: state.clock.secondsLeft,
+      outOfOptions: !canRunAnyOven(state),
+      certified: state.certified,
+      franchiseStage: fStage,
+      results: state.franchise?.results.length ?? 0,
+      episodePhase: ep?.phase ?? null,
+      lastWrong: ep?.lastWrong ?? null,
+      warningRound: p.warningRound,
+    };
+    return () => {
+      if (scoreTimer) clearTimeout(scoreTimer);
+    };
+  }, [state]);
+
+  return null;
+}
+
 /** Phase 2 shell: the franchise stages, same chrome (TopBar), no scene tabs. */
 function FranchiseShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   const { state, dispatch } = useGame();
   const franchise = state.franchise;
   if (!franchise) return null;
+
+  // M11 ambient mood for the franchise stages: calm desk work = bakery pad,
+  // kitchens baking / a drift case open = tense, the grand final = final.
+  const ambientMood: AmbientMood =
+    franchise.stage === 'baking' || franchise.stage === 'episode'
+      ? 'tense'
+      : franchise.stage === 'grandFinal'
+        ? 'final'
+        : 'bakery';
+  useEffect(() => {
+    setAmbient(ambientMood);
+  }, [ambientMood]);
 
   // The kitchens' parallel bake countdowns tick globally (same pattern as
   // the Phase 1 kitchen clock): one tick per second while anything bakes.
@@ -187,6 +318,8 @@ function FranchiseShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
         timerLabel={mmss(franchise.timeSpentSeconds)}
         readAloud={state.readAloud}
         onToggleReadAloud={() => dispatch({ type: 'setReadAloud', on: !state.readAloud })}
+        soundOn={state.soundOn}
+        onToggleSound={() => dispatch({ type: 'setSoundOn', on: !state.soundOn })}
       />
       <ReadAloudEffect scopeKey={`franchise-${franchise.stage}-${franchise.iteration}`} paused={deltaTour !== null} />
       <main
@@ -427,11 +560,23 @@ function RoomPoster() {
  * game — the greenhouse boots its board the same way. No game state, no
  * tour, no save writes; the board reads the same ?room= from the link.
  */
-function BoardScreen({ onExit }: { onExit: () => void }) {
+function BoardScreen({
+  onExit,
+  soundOn,
+  onToggleSound,
+}: {
+  onExit: () => void;
+  soundOn: boolean;
+  onToggleSound: () => void;
+}) {
   const room = getRoom();
   return (
     <>
-      <TopBar context={room ? `Class board · room “${room}”` : 'Class board'} />
+      <TopBar
+        context={room ? `Class board · room “${room}”` : 'Class board'}
+        soundOn={soundOn}
+        onToggleSound={onToggleSound}
+      />
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         <RoomBoard
           room={room}
@@ -453,6 +598,26 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   const Scene = SCENES[active];
   const stage = state.campaign.stage;
   const round = currentRound(state);
+
+  // M11 ambient mood per scene/stage (docs/audio-design.md §2): the final
+  // round and the jury/ceremony screens get the 'final' pad; Service and
+  // Competition ovens during a stressful qualifier get 'tense'; everything
+  // else (Bakery, Test Oven, Tasting Map, calm scenes) gets the 'bakery' pad.
+  // setAmbient crossfades ≈1 s and is idempotent; before the first
+  // interaction it only records the mood (nothing sounds — autoplay policy).
+  const ambientMood: AmbientMood =
+    stage === 'kitchen'
+      ? round.kind === 'final'
+        ? 'final'
+        : (active === 'Service Oven' || active === 'Competition Kitchen') && round.serviceStress > 0
+          ? 'tense'
+          : 'bakery'
+      : stage === 'insight'
+        ? 'tense'
+        : 'final'; // jury + campaignEnd: ceremony, not climax
+  useEffect(() => {
+    setAmbient(ambientMood);
+  }, [ambientMood]);
 
   // Save/resume (M06): a campaign without a continue code gets one as soon as
   // it exists (also covers restartCampaign, which resets to saveCode null).
@@ -487,6 +652,10 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
       const tray = state.trays[oven];
       if (tray && !seenSeeds.current.has(tray.seed)) {
         seenSeeds.current.add(tray.seed);
+        // M11: the bake finished and the tray landed on the rack — the two
+        // tray-ready cues from docs/audio-design.md §2, played as one moment.
+        playCue('oven-ding');
+        playCue('tray-land');
         const mean = tray.diagnostics.meanScore;
         let milestone: string | null = null;
         if (bestMeanRef.current === null) {
@@ -720,6 +889,8 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
         timerLabel={mmss(state.clock.secondsLeft)}
         readAloud={state.readAloud}
         onToggleReadAloud={toggleReadAloud}
+        soundOn={state.soundOn}
+        onToggleSound={() => dispatch({ type: 'setSoundOn', on: !state.soundOn })}
       />
       <SceneTabs
         scenes={MAIN_TABS}
@@ -821,6 +992,7 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
         <TrayPopup
           popup={popup}
           onOpenMap={() => {
+            playCue('oven-door'); // M11: door opens to retrieve the tray
             setPopup(null);
             setActive('Tasting Map');
           }}
@@ -856,6 +1028,19 @@ export function App() {
   // scenes. Flavor follows the save: a Phase 2 save gets the delta tour.
   const [tourRequest, setTourRequest] = useState<TourRequest>(null);
 
+  // M11: audio unlocks on the FIRST user interaction (pointerdown/keydown) —
+  // browser autoplay policy. Before it, every playCue/setAmbient call is
+  // silently dropped by the module (src/game/audio.ts). unlock() is
+  // idempotent, so the listeners can stay attached.
+  useEffect(() => {
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
   // Cloud save is optional (env absent ⇒ offline mode); the start screen says
   // so honestly instead of offering a code box that can never load.
   const cloudConfigured = isCloudConfigured();
@@ -880,6 +1065,8 @@ export function App() {
   if (route === 'board') {
     return (
       <BoardScreen
+        soundOn={state.soundOn}
+        onToggleSound={() => dispatch({ type: 'setSoundOn', on: !state.soundOn })}
         onExit={() => {
           // Drop the #board hash so a reload lands in the game again.
           try {
@@ -922,7 +1109,11 @@ export function App() {
   if (phase === 'start') {
     return (
       <>
-        <TopBar context="Welcome to the bakery" />
+        <TopBar
+          context="Welcome to the bakery"
+          soundOn={state.soundOn}
+          onToggleSound={() => dispatch({ type: 'setSoundOn', on: !state.soundOn })}
+        />
         <StartScreen
           saved={saved}
           cloudConfigured={cloudConfigured}
@@ -949,6 +1140,8 @@ export function App() {
   return (
     <GameContext.Provider value={{ state, dispatch }}>
       <SaveSync />
+      <AudioPrefs />
+      <AudioCues />
       <ScorePoster />
       <RoomPoster />
       {state.phase === 'franchise' ? (

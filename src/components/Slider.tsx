@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { PixelFromEmoji } from './pixel';
+
+import { playCue } from '../game/audio';
 import './Slider.css';
 
 /**
@@ -9,6 +11,8 @@ import './Slider.css';
  * `icon` shows a small emoji before the label (dial/ingredient symbols,
  * owner feedback 2026-11-29); `footer` renders extra content under the input
  * (e.g. the quantity pictograms).
+ * M11: every step the thumb crosses plays the soft `ui-tick` cue
+ * (docs/audio-design.md §2 "slider tick").
  */
 export function Slider({
   label,
@@ -54,7 +58,10 @@ export function Slider({
         max={100}
         step={1}
         value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => {
+          playCue('ui-tick'); // M11: one soft tick per step crossed
+          onChange(Number(e.target.value));
+        }}
       />
       {footer}
     </div>
