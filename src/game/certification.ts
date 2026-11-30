@@ -14,16 +14,22 @@
  *
  * Both use one transparent transform: 100 minus MAP_DEVIATION_TO_POINTS ×
  * the mean absolute per-piece difference. A score of 70 therefore means
- * "the maps agree within 5 points per piece on average" — explainable on
+ * "the maps agree within ~3.3 points per piece on average" — explainable on
  * screen without any statistics vocabulary.
  *
- * Thresholds (tuned, M09 acceptance "achievable but not free"): verified by
- * an exhaustive sweep over every Phase-1-winning recipe (competition mean ≥
- * 70) — free or naively-pinned cards never certify (reproducibility ≤ 48);
- * pinning + per-kitchen compensation certifies a robust recipe (≈90/95)
- * but NOT a lucky one (a winner with evenness ≤ 70 or a mix ≥ 5 points off
- * ideal tops out below the gate — the fragile-recipe payoff EMERGES from
- * the simulation, no forcing). See certification.test.ts.
+ * Thresholds (tuned, M09 acceptance "achievable but not free"; M17
+ * re-verification): verified by a CARD-SPACE SEARCH (hill-climb over
+ * pin/free × per-kitchen dials × spread/mix exactness, iterations 1–3) over
+ * the Phase-1-winning recipes — free or naively-pinned cards never certify;
+ * pinning + per-kitchen compensation certifies a robust recipe (≈85/93) but
+ * NOT a lucky one: winners with evenness ≤ 80 or a mix ≥ 5 points off ideal
+ * top out below the gate under EVERY searched card play (the fragile-recipe
+ * payoff EMERGES from the simulation, no forcing). The M17 review found the
+ * M09-era transform (6) let lucky winners claw back to the 70 gate via
+ * partially-pinned plays (best attempts reached the gate at evenness
+ * 65–80) — steepening 6 → 9 prices the inherited spreading wobble honestly:
+ * it is noise the dials cannot remove. See certification.test.ts (the guard
+ * there IS the search, not one fixed play).
  *
  * Pure module: no React/DOM, no Math.random, no Date.now.
  */
@@ -32,11 +38,12 @@ import type { Tray } from './simulation';
 
 /**
  * Score points lost per ONE point of mean per-piece map difference.
- * 6 → the certification gate (70) equals "maps agree within 5 points per
+ * 9 → the certification gate (70) equals "maps agree within ~3.3 points per
  * piece"; a 13-point divergence (all-free cards at the winning recipe)
- * scores 22 — a visible, honest failure.
+ * scores 0 — a visible, honest failure. M17: steepened from 6 — a wobbly
+ * recipe's noise floor must not be compensable back up to the gate.
  */
-export const MAP_DEVIATION_TO_POINTS = 6;
+export const MAP_DEVIATION_TO_POINTS = 9;
 
 /**
  * The certification gate (both scores must reach it). Tuned on the sweep

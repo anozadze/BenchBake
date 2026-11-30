@@ -22,7 +22,9 @@ import {
   effectiveSettings,
   exactCard,
   freeCard,
+  kitchenIds,
   kitchenSeed,
+  runFranchiseKitchen,
   type InstructionCard,
   type KitchenId,
 } from './franchise';
@@ -79,6 +81,103 @@ function scoresFor(batter: BatterParams, kind: 'free' | 'pinned' | 'compensated'
     }),
   );
   return { playerTray, ...evaluateCertification(playerTray, trays) };
+}
+
+/**
+ * The STRONGEST certification attempt for one batter at one iteration:
+ * a deterministic hill-climb over the real card space (the reviewer's M17
+ * method — one fixed play is not evidence). Starts from several openings,
+ * including the review's own counter-play; moves are per-kitchen dial
+ * nudges, exact-flag toggles and pin/unpin; the objective is the weaker of
+ * the two scores (both must clear the gate). Runs the REAL franchise path
+ * (runFranchiseKitchen — kitchen identity, seeds and biases included).
+ */
+function bestCertificationAttempt(
+  batter: BatterParams,
+  iteration: number,
+): { certified: boolean; reproducibility: number; fidelity: number; cards: Record<KitchenId, InstructionCard> } {
+  const playerTray = winningTray(batter);
+  const score = (cards: Record<KitchenId, InstructionCard>) => {
+    const trays = KITCHENS.map((profile) => runFranchiseKitchen(profile, cards[profile.id], iteration, batter));
+    return evaluateCertification(playerTray, trays);
+  };
+  const clone = (c: Record<KitchenId, InstructionCard>): Record<KitchenId, InstructionCard> => {
+    const out = {} as Record<KitchenId, InstructionCard>;
+    for (const id of kitchenIds()) {
+      const card = c[id];
+      out[id] = {
+        ovenSettings: card.ovenSettings ? { ...card.ovenSettings } : null,
+        mixExact: card.mixExact,
+        spreadExact: card.spreadExact,
+      };
+    }
+    return out;
+  };
+  const reviewCounterPlay: Record<KitchenId, InstructionCard> = {
+    corner: { ovenSettings: { heat: 55, humidity: 10, fan: 85 }, mixExact: true, spreadExact: true },
+    butter: { ovenSettings: { heat: 45, humidity: 25, fan: 100 }, mixExact: true, spreadExact: false },
+    mill: { ovenSettings: { heat: 50, humidity: 10, fan: 90 }, mixExact: false, spreadExact: false },
+    sunny: { ovenSettings: { heat: 45, humidity: 10, fan: 90 }, mixExact: false, spreadExact: false },
+  };
+  const starts: Record<KitchenId, InstructionCard>[] = [
+    cardsOf('free'),
+    cardsOf('pinned'),
+    cardsOf('compensated'),
+    reviewCounterPlay,
+  ];
+  const DELTAS = [10, 5, 2, 1, -1, -2, -5, -10];
+  let best = { s: score(starts[0]), cards: clone(starts[0]) };
+  for (const start of starts.slice(1)) {
+    const s = score(start);
+    if (Math.min(s.reproducibility, s.fidelity) > Math.min(best.s.reproducibility, best.s.fidelity)) {
+      best = { s, cards: clone(start) };
+    }
+  }
+  for (let sweep = 0; sweep < 40; sweep++) {
+    let improved = false;
+    for (const id of kitchenIds()) {
+      for (const key of ['mixExact', 'spreadExact'] as const) {
+        const trial = clone(best.cards);
+        trial[id] = { ...trial[id], [key]: !trial[id][key] };
+        const s = score(trial);
+        if (Math.min(s.reproducibility, s.fidelity) > Math.min(best.s.reproducibility, best.s.fidelity)) {
+          best = { s, cards: trial };
+          improved = true;
+        }
+      }
+      {
+        const trial = clone(best.cards);
+        trial[id] = { ...trial[id], ovenSettings: trial[id].ovenSettings === null ? { ...TUNED } : null };
+        const s = score(trial);
+        if (Math.min(s.reproducibility, s.fidelity) > Math.min(best.s.reproducibility, best.s.fidelity)) {
+          best = { s, cards: trial };
+          improved = true;
+        }
+      }
+      if (best.cards[id].ovenSettings !== null) {
+        for (const dial of ['heat', 'humidity', 'fan'] as const) {
+          for (const d of DELTAS) {
+            const trial = clone(best.cards);
+            const settings = { ...(trial[id].ovenSettings as OvenSettings) };
+            settings[dial] = Math.max(0, Math.min(100, settings[dial] + d));
+            trial[id] = { ...trial[id], ovenSettings: settings };
+            const s = score(trial);
+            if (Math.min(s.reproducibility, s.fidelity) > Math.min(best.s.reproducibility, best.s.fidelity)) {
+              best = { s, cards: trial };
+              improved = true;
+            }
+          }
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  return {
+    certified: best.s.certified,
+    reproducibility: best.s.reproducibility,
+    fidelity: best.s.fidelity,
+    cards: best.cards,
+  };
 }
 
 /* ------------------------------------------------- the scores from maps */
@@ -176,6 +275,43 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
     expect(tray.diagnostics.meanScore!).toBeGreaterThanOrEqual(WIN_BAR);
     const s = scoresFor(fragile, 'compensated');
     expect(s.certified).toBe(false);
+  });
+
+  it('THE PAYOFF HOLDS UNDER A CARD-SPACE SEARCH (M17 review finding): no lucky winner certifies', () => {
+    // The M09-era evidence played ONE fixed card family per recipe; the M17
+    // review hill-climbed the REAL card space and found certifying plays for
+    // lucky recipes. The guard below is that search: from several starts
+    // (including the review's own counter-play) it climbs pin/free ×
+    // per-kitchen dials × mix/spread exactness, at EVERY season iteration
+    // (seeds differ per iteration — a recipe certifying in any of them
+    // breaks the payoff). A lucky winner must stay under the gate.
+    const fragileProbes: BatterParams[] = [
+      { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 70 }, // the e2e's fragile recipe
+      { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 65 },
+      { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 75 },
+      { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 70 },
+      { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 },
+      { chocolate: 40, flour: 35, eggs: 12, butter: 16, evenness: 60 },
+    ];
+    for (const batter of fragileProbes) {
+      expect(winningTray(batter).diagnostics.meanScore!).toBeGreaterThanOrEqual(WIN_BAR);
+      for (const iteration of [1, 2, 3]) {
+        const attempt = bestCertificationAttempt(batter, iteration);
+        expect(
+          attempt.certified,
+          `fragile ${JSON.stringify(batter)} certified at iteration ${iteration} via ${JSON.stringify(attempt.cards)}`,
+        ).toBe(false);
+      }
+    }
+  });
+
+  it('the search is strong enough to be a guard: it certifies the ROBUST recipe from free cards', () => {
+    // Sanity for the guard above: the same climb, started from the all-free
+    // default a newcomer plays, must FIND a certifying card set for the
+    // robust recipe — otherwise "never certifies" would be vacuous.
+    const robust: BatterParams = { ...IDEAL_RECIPE, evenness: 100 };
+    const attempt = bestCertificationAttempt(robust, 1);
+    expect(attempt.certified).toBe(true);
   });
 
   it('pinning VISIBLY improves reproducibility at the winning recipe (M08 reviewer finding)', () => {
