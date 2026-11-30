@@ -91,12 +91,17 @@ function scoresFor(batter: BatterParams, kind: 'free' | 'pinned' | 'compensated'
  * nudges, exact-flag toggles and pin/unpin; the objective is the weaker of
  * the two scores (both must clear the gate). Runs the REAL franchise path
  * (runFranchiseKitchen — kitchen identity, seeds and biases included).
+ * `playerDials` varies the PLAYER's Phase-1 oven dials (a free UI choice
+ * that moves the deviation floor — review round 2): the player tray is baked
+ * at those dials, so the climb proves the payoff holds no matter what the
+ * player dialed in Phase 1.
  */
 function bestCertificationAttempt(
   batter: BatterParams,
   iteration: number,
+  playerDials: OvenSettings = TUNED,
 ): { certified: boolean; reproducibility: number; fidelity: number; cards: Record<KitchenId, InstructionCard> } {
-  const playerTray = winningTray(batter);
+  const playerTray = runSimulation({ batter, settings: playerDials, oven: 'competition' });
   const score = (cards: Record<KitchenId, InstructionCard>) => {
     const trays = KITCHENS.map((profile) => runFranchiseKitchen(profile, cards[profile.id], iteration, batter));
     return evaluateCertification(playerTray, trays);
@@ -119,10 +124,29 @@ function bestCertificationAttempt(
     mill: { ovenSettings: { heat: 50, humidity: 10, fan: 90 }, mixExact: false, spreadExact: false },
     sunny: { ovenSettings: { heat: 45, humidity: 10, fan: 90 }, mixExact: false, spreadExact: false },
   };
+  // Starts that adapt to the player's own dials: pin what you dialed, and
+  // pin each kitchen at (player dials − equipment bias) — the proper
+  // per-kitchen compensation for ANY Phase-1 dial set (the static
+  // COMPENSATED table only fits TUNED and leaves the Mill's +12 humidity
+  // bias uncorrected). Review round 2: without these the climb missed
+  // certifying plays the real UI reaches.
+  const pinnedAtDials = {} as Record<KitchenId, InstructionCard>;
+  const compensatedAtDials = {} as Record<KitchenId, InstructionCard>;
+  for (const profile of KITCHENS) {
+    const b = profile.equipmentBias;
+    pinnedAtDials[profile.id] = exactCard(playerDials);
+    compensatedAtDials[profile.id] = exactCard({
+      heat: Math.max(0, Math.min(100, playerDials.heat - b.heat)),
+      humidity: Math.max(0, Math.min(100, playerDials.humidity - b.humidity)),
+      fan: Math.max(0, Math.min(100, playerDials.fan - b.fan)),
+    });
+  }
   const starts: Record<KitchenId, InstructionCard>[] = [
     cardsOf('free'),
     cardsOf('pinned'),
     cardsOf('compensated'),
+    pinnedAtDials,
+    compensatedAtDials,
     reviewCounterPlay,
   ];
   const DELTAS = [10, 5, 2, 1, -1, -2, -5, -10];
@@ -284,34 +308,64 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
     // (including the review's own counter-play) it climbs pin/free ×
     // per-kitchen dials × mix/spread exactness, at EVERY season iteration
     // (seeds differ per iteration — a recipe certifying in any of them
-    // breaks the payoff). A lucky winner must stay under the gate.
+    // breaks the payoff) and across PLAYER DIAL SETS (review round 2: the
+    // player's Phase-1 dials are a free UI choice that moves the deviation
+    // floor). The shipped fragile boundary is the M09 line — winners with
+    // evenness ≤ 70 or a mix ≥ 5 points off ideal must never certify.
+    // (Winners at evenness ≈ 75–80 CAN certify with a partially-pinned play —
+    // evenness 80 is pinned by the next test; careful spreading is part of a
+    // reproducible process, so the claims stop at the measured line.)
     const fragileProbes: BatterParams[] = [
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 70 }, // the e2e's fragile recipe
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 65 },
-      { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 75 },
+      { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 60 },
       { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 70 },
-      { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 },
-      { chocolate: 40, flour: 35, eggs: 12, butter: 16, evenness: 60 },
+      { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 }, // mix 5 off ideal
+      { chocolate: 40, flour: 35, eggs: 12, butter: 16, evenness: 60 }, // butter 3 off ideal
+    ];
+    // Player dial sets: the harness/TUNED set, the review round-2 set, and a
+    // cooler, humidity-free set a careful newcomer might dial.
+    const playerDialSets: OvenSettings[] = [
+      TUNED,
+      { heat: 55, humidity: 10, fan: 85 },
+      { heat: 45, humidity: 0, fan: 90 },
     ];
     for (const batter of fragileProbes) {
-      expect(winningTray(batter).diagnostics.meanScore!).toBeGreaterThanOrEqual(WIN_BAR);
-      for (const iteration of [1, 2, 3]) {
-        const attempt = bestCertificationAttempt(batter, iteration);
-        expect(
-          attempt.certified,
-          `fragile ${JSON.stringify(batter)} certified at iteration ${iteration} via ${JSON.stringify(attempt.cards)}`,
-        ).toBe(false);
+      for (const playerDials of playerDialSets) {
+        const tray = runSimulation({ batter, settings: playerDials, oven: 'competition' });
+        // Only a legal Phase-1 WIN at these dials is a lucky winner; a
+        // losing recipe at other dials is out of the payoff's scope.
+        if ((tray.diagnostics.meanScore ?? 0) < WIN_BAR) continue;
+        for (const iteration of [1, 2, 3]) {
+          const attempt = bestCertificationAttempt(batter, iteration, playerDials);
+          expect(
+            attempt.certified,
+            `fragile ${JSON.stringify(batter)} at player dials ${JSON.stringify(playerDials)} certified at iteration ${iteration} via ${JSON.stringify(attempt.cards)}`,
+          ).toBe(false);
+        }
       }
     }
+  });
+
+  it('the measured boundary, pinned: evenness 80 CAN certify (claims stop at ≤ 70)', () => {
+    // Review round 2 proved this through the real gameReducer and the real
+    // UI; the shipped guard's own climb reproduces it (71/70 at iteration 1,
+    // harness dials). The shipped boundary is the M09 line (≤ 70); this test
+    // keeps the header honest in BOTH directions — a future retune must not
+    // silently re-widen the claim past the measured line.
+    const canCertify: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 80 };
+    const attempt = bestCertificationAttempt(canCertify, 1);
+    expect(attempt.certified).toBe(true);
   });
 
   it('the search is strong enough to be a guard: it certifies the ROBUST recipe from free cards', () => {
     // Sanity for the guard above: the same climb, started from the all-free
     // default a newcomer plays, must FIND a certifying card set for the
-    // robust recipe — otherwise "never certifies" would be vacuous.
+    // robust recipe — otherwise "never certifies" would be vacuous. Checked
+    // at two player dial sets (the payoff must not depend on Phase-1 dials).
     const robust: BatterParams = { ...IDEAL_RECIPE, evenness: 100 };
-    const attempt = bestCertificationAttempt(robust, 1);
-    expect(attempt.certified).toBe(true);
+    expect(bestCertificationAttempt(robust, 1).certified).toBe(true);
+    expect(bestCertificationAttempt(robust, 1, { heat: 55, humidity: 10, fan: 85 }).certified).toBe(true);
   });
 
   it('pinning VISIBLY improves reproducibility at the winning recipe (M08 reviewer finding)', () => {

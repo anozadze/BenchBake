@@ -19,12 +19,15 @@
  *
  * Thresholds (tuned, M09 acceptance "achievable but not free"; M17
  * re-verification): verified by a CARD-SPACE SEARCH (hill-climb over
- * pin/free × per-kitchen dials × spread/mix exactness, iterations 1–3) over
- * the Phase-1-winning recipes — free or naively-pinned cards never certify;
- * pinning + per-kitchen compensation certifies a robust recipe (≈85/93) but
- * NOT a lucky one: winners with evenness ≤ 80 or a mix ≥ 5 points off ideal
- * top out below the gate under EVERY searched card play (the fragile-recipe
- * payoff EMERGES from the simulation, no forcing). The M17 review found the
+ * pin/free × per-kitchen dials × spread/mix exactness, iterations 1–3, across
+ * player dial sets) over the Phase-1-winning recipes — free or naively-pinned
+ * cards never certify; pinning + per-kitchen compensation certifies a robust
+ * recipe (≈85/93) but NOT a lucky one: winners with evenness ≤ 70 or a mix
+ * ≥ 5 points off ideal top out below the gate under EVERY searched card play
+ * (the fragile-recipe payoff EMERGES from the simulation, no forcing). The
+ * measured boundary: winners at evenness 75–80 CAN certify with a
+ * partially-pinned, partially-compensated play — careful spreading is part of
+ * a reproducible process, so that is honest. The M17 review found the
  * M09-era transform (6) let lucky winners claw back to the 70 gate via
  * partially-pinned plays (best attempts reached the gate at evenness
  * 65–80) — steepening 6 → 9 prices the inherited spreading wobble honestly:
