@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-/** Rounded card per STYLE.md: radius 16–20px, soft offset shadow. */
+/** Rounded card per STYLE.md, re-skinned Warm Bakery (M12 §12): paper fill,
+ *  hairline --wb-border, soft warm shadow (the demo's card look). */
 export function Panel({
   title,
   children,
@@ -13,7 +14,8 @@ export function Panel({
       style={{
         background: 'var(--panel)',
         borderRadius: 'var(--radius)',
-        boxShadow: 'var(--shadow-panel)',
+        border: '1.5px solid var(--wb-border)',
+        boxShadow: 'var(--wb-shadow)',
         padding: '16px 18px',
       }}
     >

@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 
 /**
- * TrayPopup — the fixed bottom-right popup when a bake lands, restyled to
- * the pixel-art direction (square chunky card, near-black pixel border,
- * stepped pop-in via .bb-pop-in). Doubles as the milestone/improvement
- * celebratory popup (deferred feedback-item fold-in, 2026-11-29): a
- * milestone gets a trophy icon and a bold celebratory title. role=status,
+ * TrayPopup — the fixed bottom-right popup when a bake lands, re-skinned to
+ * Warm Bakery (M12): rounded card, soft warm shadow, hairline border, smooth
+ * pop-in (.bb-pop-in). Doubles as the milestone/improvement celebratory popup
+ * (first tray ever, first tray per oven, new-best trays). role=status,
  * auto-dismiss owned by the shell.
  */
 export interface PopupData {
@@ -38,9 +37,9 @@ export function TrayPopup({
         maxWidth: 320,
         padding: '12px 14px',
         background: 'var(--panel)',
-        borderRadius: 0,
-        border: '3px solid var(--px-outline)',
-        boxShadow: '0 0 0 3px var(--choc), var(--shadow-panel)',
+        borderRadius: 18,
+        border: '1.5px solid var(--wb-border)',
+        boxShadow: 'var(--wb-shadow)',
         display: 'grid',
         gap: 6,
       }}
@@ -80,14 +79,14 @@ export function TrayPopup({
             minHeight: 44,
             padding: '8px 14px',
             cursor: 'pointer',
-            border: '2px solid var(--px-outline)',
-            borderRadius: 0,
-            background: 'var(--choc)', /* dark pixel button: --panel label = 10:1 (§9) */
-            boxShadow: '0 3px 0 var(--px-outline)',
+            border: 'none',
+            borderRadius: 14,
+            background: 'var(--wb-shade)', /* new primary fill: white label 4.79:1 (§9, M12) */
+            boxShadow: '0 3px 0 var(--wb-deep)',
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
             fontSize: 14,
-            color: 'var(--panel)',
+            color: '#ffffff',
           }}
         >
           Open the Tasting Map →
@@ -98,14 +97,14 @@ export function TrayPopup({
             minHeight: 44,
             padding: '8px 14px',
             cursor: 'pointer',
-            border: '2px solid var(--px-outline)',
-            borderRadius: 0,
+            border: 'none',
+            borderRadius: 14,
             background: 'var(--panel-soft)',
             boxShadow: '0 3px 0 var(--tan)',
             fontFamily: 'var(--font-display)',
             fontWeight: 700,
             fontSize: 14,
-            color: 'var(--choc)',
+            color: 'var(--cocoa)',
           }}
         >
           Later

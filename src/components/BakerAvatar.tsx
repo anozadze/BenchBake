@@ -1,79 +1,26 @@
-import { PixelGroup } from './pixel';
+import { BakerFigure, useAvatar, type Pose } from './characters';
 
 /**
- * BakerAvatar — the pixel-art baker (owner Minecraft-style direction
- * 2026-11-29, inspiration docs/style-inspiration-minecraft.png: big square
- * head, chunky chef hat, apron). Palette tokens only; 2–3 tone shading per
- * part; outlines on the shared --px-outline ink. Pure presentation.
+ * BakerAvatar — the player's baker in the Warm Bakery flat-2D direction (M12).
  *
- * ChefFigure is the bare <g> version so the oven/bakery illustrations embed
- * the same baker with the same animation hooks (bb-arm / bb-arm--reach).
+ * The figure itself lives in characters.tsx (binding: benchbake-characters
+ * skill — natural proportions, grip-correct hands, pose library). This wrapper
+ * reads the persisted avatar variant from the store, so the same personalized
+ * baker appears everywhere a baker figure is drawn (bakery counter, oven
+ * scenes, start screen). Pure presentation.
  */
-
-const BODY = [
-  '....wwwwwwwwww......',
-  '...wwwwwwwwwwww.....',
-  '..wwwwwwwwwwwwww....',
-  '..wwwwwwwwwwwwww....',
-  '..wwwwwwwwwwwwww....',
-  '..kkkkkkkkkkkkkk....',
-  '..bbbbbbbbbbbbbb....',
-  '..bccccccccccccbb...',
-  '..bcckccccckkccbb...',
-  '..bccccccccccccbb...',
-  '..bcccddddccccbb....',
-  '..bccccccccccccbb...',
-  '..bbccccccccccbb....',
-  '...oooooooooooo.....',
-  '..ooowwwwwwwwooo....',
-  '..oowwwwwwwwwwwoo...',
-  '..oowwwwwwwwwwwoo...',
-  '..oowwwwwwwwwwwoo...',
-  '..oowwwwwwwwwwwoo...',
-  '...wwwwwwwwwwww.....',
-  '...kkkkkkkkkkkk.....',
-  '....bbbb..bbbb......',
-  '....bbbb..bbbb......',
-  '...kkkkk..kkkkk.....',
-];
-
-/** The arm: a short horizontal limb pointing LEFT (hand = cream). */
-const ARM = ['occccc', 'occccc'];
-
-/** Arm pivot in grid units (the shoulder). */
-export const ARM_ORIGIN = '5px 16px';
-
-/**
- * The baker as a bare <g> (20×24 grid units). Scale via the parent's
- * transform. `arm: 'reach'` lifts the arm toward the left (oven/bowl).
- */
-export function ChefFigure({ arm = 'rest' }: { arm?: 'rest' | 'reach' }) {
-  return (
-    <g>
-      <PixelGroup rows={BODY} />
-      <g
-        className={arm === 'reach' ? 'bb-arm bb-arm--reach' : 'bb-arm'}
-        style={{ transformOrigin: ARM_ORIGIN }}
-      >
-        <PixelGroup rows={ARM} dx={0} dy={15} />
-      </g>
-    </g>
-  );
-}
-
-/** Standalone avatar (64px wide) for panels and headers. */
-export function BakerAvatar({ reaching = false }: { reaching?: boolean }) {
+export function BakerAvatar({ pose = 'stand', size = 72 }: { pose?: Pose; size?: number }) {
+  const variant = useAvatar();
   return (
     <svg
-      viewBox="0 0 20 24"
-      width={64}
-      height={(64 * 24) / 20}
-      shapeRendering="crispEdges"
+      viewBox="0 0 64 110"
+      width={size}
+      height={(size * 110) / 64}
       role="img"
-      aria-label="Your pixel baker, wearing a chef hat and apron"
+      aria-label="Your baker, wearing a chef hat and apron"
       style={{ overflow: 'visible', display: 'block' }}
     >
-      <ChefFigure arm={reaching ? 'reach' : 'rest'} />
+      <BakerFigure variant={variant} pose={pose} />
     </svg>
   );
 }

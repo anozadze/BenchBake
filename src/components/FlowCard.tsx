@@ -15,7 +15,8 @@ export function FlowCard({ open, onToggle }: { open: boolean; onToggle: () => vo
         margin: '10px 16px 0',
         background: 'var(--panel)',
         borderRadius: 'var(--radius)',
-        boxShadow: 'var(--shadow-panel)',
+        border: '1.5px solid var(--wb-border)',
+        boxShadow: 'var(--wb-shadow)',
         overflow: 'hidden',
       }}
     >

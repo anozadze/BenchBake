@@ -9,14 +9,19 @@
   transition: transform 150ms ease, box-shadow 150ms ease;
 }
 
+/* M12 Warm Bakery: the primary fill becomes --wb-shade (#c05000) with a pure
+   white label = 4.78:1 — this RESOLVES the §9 known-open item (--panel on
+   --accent was ≈2.6:1, below the 4.5:1 small-text floor). The deep-amber bottom
+   edge keeps the chunky press; the soft warm shadow is the demo's CTA glow. */
 .chunky-btn--primary {
-  background: var(--accent);
-  box-shadow: 0 4px 0 var(--accent-dark);
-  color: var(--panel);
+  background: var(--wb-shade);
+  box-shadow: 0 4px 0 var(--wb-deep), 0 8px 18px rgba(150, 70, 0, 0.30);
+  color: #ffffff;
 }
 
 .chunky-btn--ghost {
   background: var(--panel-soft);
+  border: 1.5px solid var(--wb-border);
   box-shadow: 0 4px 0 var(--tan);
   color: var(--cocoa);
 }
@@ -36,7 +41,7 @@
   transform: translateY(3px);
 }
 .chunky-btn--primary:active:not(:disabled) {
-  box-shadow: 0 1px 0 var(--accent-dark);
+  box-shadow: 0 1px 0 var(--wb-deep), 0 2px 6px rgba(150, 70, 0, 0.30);
 }
 .chunky-btn--ghost:active:not(:disabled) {
   box-shadow: 0 1px 0 var(--tan);

@@ -73,17 +73,18 @@ export function isValidName(name: string): boolean {
  * coupling the two services; both read the same env pair)
  * ========================================================================== */
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-let client: SupabaseClient | null = null;
+let clientPromise: Promise<SupabaseClient> | null = null;
 
-function getClient(): SupabaseClient | null {
-  if (client) return client;
+/** M12: dynamic import — see saveService.getClient (bundle trim). */
+async function getClient(): Promise<SupabaseClient | null> {
+  if (clientPromise) return clientPromise;
   const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   if (!url || !key) return null;
-  client = createClient(url, key);
-  return client;
+  clientPromise = import('@supabase/supabase-js').then((m) => m.createClient(url, key));
+  return clientPromise;
 }
 
 /** True when the scoreboard could actually talk to Supabase (env present). */
@@ -151,7 +152,7 @@ function installOnlineHook(): void {
 
 /** Single INSERT attempt. Never throws — returns a result. */
 export async function submitCampaignScore(entry: ScoreEntry): Promise<CloudResult<null>> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return { ok: false, offline: true };
   try {
     const { error } = await db.from('scores').insert({
@@ -205,7 +206,7 @@ function toScoreRow(row: Record<string, unknown>): ScoreRow {
  * run holds the place, mirroring the view's own tie-break). Never throws.
  */
 export async function fetchTop(n: number): Promise<CloudResult<ScoreRow[]>> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return { ok: false, offline: true };
   try {
     const { data, error } = await db
@@ -223,7 +224,7 @@ export async function fetchTop(n: number): Promise<CloudResult<ScoreRow[]>> {
 
 /** The signed-in code's best row, or null when it has none yet. Never throws. */
 export async function fetchOwnRow(code: string): Promise<CloudResult<ScoreRow | null>> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return { ok: false, offline: true };
   try {
     const { data, error } = await db

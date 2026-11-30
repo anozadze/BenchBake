@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
- * useCountUp — stepped count-up for big score numbers (pixel-art juice,
- * 2026-11-29). The value advances in 8 discrete steps (Minecraft sprites
- * move in frames, not tweens) over ~0.5s; snaps straight to `target` under
- * prefers-reduced-motion. Pure UI — never touches game state.
+ * useCountUp — smooth count-up for big score numbers (M12 Warm Bakery: was a
+ * stepped pixel count-up at 2026-11-29). The value eases to `target` over
+ * ~0.5s; snaps straight to `target` under prefers-reduced-motion. Pure UI —
+ * never touches game state.
  */
 export function useCountUp(target: number): number {
   const [value, setValue] = useState(0);
@@ -33,8 +33,8 @@ export function useCountUp(target: number): number {
     let raf = 0;
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration);
-      const stepped = Math.ceil(t * 8) / 8; // 8 discrete frames
-      const v = Math.round(from + (target - from) * stepped);
+      const eased = 1 - (1 - t) * (1 - t); // gentle ease-out (M12 smooth juice)
+      const v = Math.round(from + (target - from) * eased);
       setValue(v);
       if (t < 1) {
         raf = requestAnimationFrame(tick);

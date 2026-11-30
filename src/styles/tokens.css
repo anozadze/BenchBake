@@ -1,13 +1,10 @@
 /* BenchBake design tokens — single source for all palette/typography values.
    Locked from STYLE.md v1.0 ("Cozy Bakery", V1 warm balanced). Do not invent
-   new values here; extend STYLE.md first, then mirror the change. */
-
-@font-face {
-  font-family: 'Baloo 2';
-  src: url('../assets/fonts/Baloo2-Variable.woff2') format('woff2');
-  font-weight: 400 800;
-  font-display: swap;
-}
+   new values here; extend STYLE.md first, then mirror the change.
+   M12 (Warm Bakery re-skin, STYLE.md §12): the display face becomes Lexend
+   (the demo's single family, weights 300..800 from the sanctioned Google
+   Fonts fetch), so the Baloo 2 @font-face is retired; Quicksand stays as the
+   self-hosted offline fallback for body text. */
 
 @font-face {
   font-family: 'Quicksand';
@@ -41,10 +38,10 @@
   --oven-warm: #5d3d24;
   --oven-text: #ffe9d2;
 
-  /* pixel-art palette (owner Minecraft-style direction 2026-11-29). Extracted
-     programmatically from docs/style-inspiration-minecraft.png — used ONLY by
-     the pixel illustration layer (pixel.tsx + scene illustrations), never for
-     text/UI chrome, so WCAG floors are unaffected. */
+  /* pixel-art palette (owner Minecraft-style direction 2026-11-29). DEMOTED at
+     M12 to icons/small glyphs only (owner confirmation): used ONLY by
+     pixel.tsx (the icon sprite renderer) — never for text/UI chrome or scene
+     illustrations, so WCAG floors are unaffected. */
   --px-outline: #202020;     /* sprite outlines (near-black) */
   --px-amber: #f0b050;       /* wall tiles, warm wood base */
   --px-amber-soft: #f0c070;  /* mid amber, highlights on wood */
@@ -53,12 +50,38 @@
   --px-cream: #f0e0b0;       /* highlight cream */
   --px-cream-soft: #f0d0a0;  /* soft highlight cream */
 
+  /* M12 Warm Bakery palette (owner-confirmed direction:
+     public/warm-bakery-demo.html — smooth flat 2D, warm extracted palette).
+     Scene-illustration layer + chrome accents ONLY: text keeps the §3 ink
+     tokens above, so every §9 contrast pair is computed on unchanged inks
+     (numeric audit in DECISIONS.md M12 rows). Documented per STYLE.md §12. */
+  --wb-amber: #f0c070;        /* mid amber — fills, wood, glow highlights */
+  --wb-orange: #e07000;       /* deep amber — primary fills, oven glow */
+  --wb-shade: #c05000;        /* primary button fill (white label = 4.78:1, §9) */
+  --wb-deep: #8a3d08;         /* deepest shade — button bottom edge */
+  --wb-cream: #f0e0b0;        /* highlight cream (illustration layer) */
+  --wb-ink: #202020;          /* illustration outlines (near-black) */
+  --wb-paper: #fdf6e9;        /* card paper */
+  --wb-border: #f0e2c2;       /* panel hairline border */
+  --wb-glow: #fbe8c8;         /* page top glow */
+  --wb-tile-a: #f3e3c6;       /* page tile */
+  --wb-tile-b: #f0dfbf;       /* page tile seam */
+  --wb-tab: #fff4dc;          /* active scene-tab fill */
+  --wb-tab-border: #ecd7ac;   /* active scene-tab border */
+  --wb-hint: #fff7e6;         /* hint-bar fill */
+  --wb-hint-border: #e7cf9d;  /* hint-bar dashed border */
+  --wb-topbar-a: #fbe3b7;     /* top-bar gradient start */
+  --wb-topbar-b: #f8d9a0;     /* top-bar gradient end */
+  --wb-topbar-border: #eed9ae;/* top-bar bottom border */
+  --wb-pill-text: #fff7e8;    /* timer-pill label (on --choc = 11.85:1) */
+  --wb-shadow: 0 10px 24px rgba(90, 55, 20, 0.14), 0 2px 6px rgba(90, 55, 20, 0.10);
+
   /* typography (M14: Lexend is the UI/body font — the greenhouse benchmark's
      dyslexia-friendly choice, loaded from Google Fonts with font-display
      swap; self-hosted Quicksand + system-ui stay as graceful fallbacks for
-     offline loads. The Baloo 2 display face is unchanged until M12's Warm
-     Bakery pass re-skins typography.) */
-  --font-display: 'Baloo 2', system-ui, sans-serif;
+     offline loads. M12: the Warm Bakery demo uses Lexend for display too, so
+     the display face is now Lexend 800 — Baloo 2 is retired, see §12.) */
+  --font-display: 'Lexend', 'Quicksand', system-ui, sans-serif;
   --font-body: 'Lexend', 'Quicksand', system-ui, sans-serif;
 
   /* shape & shadow (chunky, tactile) */
@@ -77,7 +100,12 @@ body {
 }
 
 body {
-  background: var(--bg);
+  /* M12 Warm Bakery page wash (demo): a soft top glow over faint warm tiles,
+     on the locked --bg base. Decorative only — no text sits on it directly. */
+  background:
+    radial-gradient(1200px 500px at 50% -100px, var(--wb-glow) 0%, rgba(251, 232, 200, 0) 60%),
+    repeating-linear-gradient(0deg, var(--wb-tile-a) 0 46px, var(--wb-tile-b) 46px 48px),
+    var(--bg);
   color: var(--choc);
   font-family: var(--font-body);
   font-size: 14px;
@@ -130,4 +158,15 @@ button {
 .sound-toggle:focus-visible {
   outline: 3px solid var(--accent-dark);
   outline-offset: 2px;
+}
+
+/* M12 (playtest-reviewer finding 2): scene tabs get the same explicit keyboard
+   focus ring as the other controls (3px accent-dark on the page = 3.62:1,
+   above the 3:1 non-text floor; mouse/touch never triggers :focus-visible). */
+.scene-tab:focus-visible {
+  outline: 3px solid var(--accent-dark);
+  outline-offset: 2px;
+}
+.scene-tab:focus:not(:focus-visible) {
+  outline: none;
 }

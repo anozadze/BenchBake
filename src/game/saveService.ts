@@ -15,7 +15,7 @@
  * (src/game/ is JSX-free by convention).
  */
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GameState } from './store';
 import { isCodeKnownExisting, markCodeKnownExisting } from './saveFile';
 
@@ -99,7 +99,6 @@ export type CloudResult<T> =
   | { ok: false; error: string; conflict?: boolean }; // conflict = code collision
 
 let config: { url: string; key: string } | null | undefined; // undefined = unread
-let client: SupabaseClient | null = null;
 
 /** Lazy env read + lazy Supabase client; null config ⇒ offline mode. */
 function getConfig(): { url: string; key: string } | null {
@@ -110,11 +109,21 @@ function getConfig(): { url: string; key: string } | null {
   return config;
 }
 
-function getClient(): SupabaseClient | null {
+let clientPromise: Promise<SupabaseClient> | null = null;
+
+/**
+ * M12 bundle trim: the Supabase client is loaded via dynamic import() so the
+ * ~400 kB dependency lands in a SEPARATE chunk fetched only when cloud is
+ * actually configured + used — never in the first-paint main bundle. The
+ * game logic itself is NOT code-split (brief rule).
+ */
+async function getClient(): Promise<SupabaseClient | null> {
   const cfg = getConfig();
   if (!cfg) return null;
-  if (!client) client = createClient(cfg.url, cfg.key);
-  return client;
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js').then((m) => m.createClient(cfg.url, cfg.key));
+  }
+  return clientPromise;
 }
 
 /** True when cloud save/resume is actually wired (env present). */
@@ -155,7 +164,7 @@ function isUniqueViolation(error: { code?: string; message?: string }): boolean 
 
 /** Upsert/insert the full state for a code. Never throws — returns a result. */
 export async function saveGame(code: string, state: GameState): Promise<CloudResult<null>> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return { ok: false, offline: true };
   const payload: SavePayload = { version: SAVE_PAYLOAD_VERSION, state };
   try {
@@ -189,7 +198,7 @@ export async function saveGame(code: string, state: GameState): Promise<CloudRes
 
 /** Fetch the saved state for a canonical code. Never throws — returns a result. */
 export async function loadGame(code: string): Promise<CloudResult<SavePayload>> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return { ok: false, offline: true };
   try {
     const { data, error } = await db

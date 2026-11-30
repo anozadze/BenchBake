@@ -2,6 +2,7 @@ import { useGame } from '../game/store';
 import { FAILURES, type FailureInfo, type FailureKind } from '../game/failures';
 import { InsightCard } from '../components/InsightCard';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { BakerFigure, useAvatar } from '../components/characters';
 
 /**
  * Defensive fallback: the shell only mounts this screen when the campaign
@@ -43,6 +44,7 @@ const BACKDROP_STYLE: React.CSSProperties = {
  */
 export function InsightScreen() {
   const { state, dispatch } = useGame();
+  const avatar = useAvatar();
 
   const outcome = state.campaign.outcome;
   const kind: FailureKind | null =
@@ -51,6 +53,12 @@ export function InsightScreen() {
 
   return (
     <div data-testid="insight-screen" style={BACKDROP_STYLE}>
+      {/* M12: the player's baker writes the lesson down (pose library) */}
+      <span aria-hidden style={{ flex: 'none' }}>
+        <svg viewBox="0 0 64 110" width={52} height={90} style={{ overflow: 'visible' }}>
+          <BakerFigure variant={avatar} pose="write" />
+        </svg>
+      </span>
       <InsightCard failure={failure} titleTestId="insight-title" />
       <ChunkyButton onClick={() => dispatch({ type: 'restartCampaign' })}>
         Take the lesson back to the bakery

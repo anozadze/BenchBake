@@ -76,7 +76,7 @@ Self-hosted variable fonts (owner decision: zero network dependency at runtime).
 
 Scale: scene titles 18–20px (Baloo 2, `--choc`), panel headings 16–18px, body 13–14px, map cell scores 16–18px (Baloo 2, white), timer 18–20px. System fallback stack: `'Baloo 2','Quicksand',system-ui,sans-serif`.
 
-> **M14 amendment (2026-11-29, guided tour & accessibility):** the BODY font becomes **Lexend** (the greenhouse benchmark's dyslexia-friendly choice) via `--font-body: 'Lexend','Quicksand',system-ui,sans-serif`, loaded from Google Fonts with `font-display: swap` (the one sanctioned runtime font fetch; self-hosted Quicksand remains the offline fallback). **Baloo 2 stays the display face** (headings, buttons, timer, map scores) until the M12 Warm-Bakery pass re-skins typography. All §9 floors apply unchanged to Lexend text.
+> **M14 amendment (2026-11-29, guided tour & accessibility):** the BODY font becomes **Lexend** (the greenhouse benchmark's dyslexia-friendly choice) via `--font-body: 'Lexend','Quicksand',system-ui,sans-serif`, loaded from Google Fonts with `font-display: swap` (the one sanctioned runtime font fetch; self-hosted Quicksand remains the offline fallback). **Baloo 2 stayed the display face until the M12 Warm-Bakery pass** — re-skinned to Lexend 800 at M12 (see §12); Baloo 2 is retired. All §9 floors apply unchanged to Lexend text.
 
 ## 5. The tasting map — shared visual language
 
@@ -114,13 +114,17 @@ Added M10 (same token language, no new colors/fonts): `BestPractices` — the se
 ## 9. Accessibility floor
 
 - Text contrast ≥ 4.5:1 for body copy (Quicksand on cream passes at `--ink`/`--cocoa`; do not use `--tan` for body copy).
-- Accent-colored **text** on light backgrounds must use `--accent-dark` (`#b9612a`, ≈3.6:1 on cream); raw `--accent` (`#e8833a`) is only 2.25:1 on cream and is reserved for fills, shadows and non-text decoration (found by M01 playtest review, 2026-11-29). Known open item: primary button label (`--panel` on `--accent` ≈ 2.6:1) — decide a sanctioned treatment before the M12 polish gate.
+- Accent-colored **text** on light backgrounds must use `--accent-dark` (`#b9612a`, ≈3.6:1 on cream); raw `--accent` (`#e8833a`) is only 2.25:1 on cream and is reserved for fills, shadows and non-text decoration (found by M01 playtest review, 2026-11-29). Known open item: primary button label (`--panel` on `--accent` ≈ 2.6:1) — **RESOLVED at M12**: primary buttons now use `--wb-shade` fill + white label = 4.78:1 (see §12).
 - All interactive elements keyboard-reachable; map cells focusable.
 - Never encode game meaning in color alone — the map keeps score numbers visible for this reason.
 
 ---
 
 ## 10. Pixel-art direction — "Blocky Bakery" (owner Minecraft-style pass, 2026-11-29)
+
+> **M12 demotion (2026-11-30, owner confirmation):** this direction now applies to ICONS and
+> small glyphs only (`pixel.tsx` sprite renderer). Scene illustrations and characters are
+> Warm Bakery flat 2D again — see §12. The §10 palette tokens stay for the icon layer.
 
 **Owner decision (interview, one round):** the app's graphics were too simple. New direction:
 Minecraft-like pixel art per `docs/style-inspiration-minecraft.png` (warm chunky pixel kitchen,
@@ -195,3 +199,68 @@ The spotlight overlay (`GuidedTour`) is sanctioned UI built ONLY from existing t
   motion` disables the glide/pulse.
 - Read-aloud toggle: a 44px round TopBar button (🔈/🔊 emoji glyph — the pixel layer is
   intentionally NOT extended in M14; M12 owns icon consistency), state via `aria-pressed`.
+
+---
+
+## 12. Warm Bakery re-skin (M12, 2026-11-30 — owner-confirmed direction)
+
+**Concept lock holds: the re-skin changes PRESENTATION ONLY** — never content, layout
+information architecture, or the sim. The confirmed visual reference is
+`public/warm-bakery-demo.html` (smooth flat 2D, warm extracted palette, soft shadows,
+gentle depth cues, Lexend, NO pixel grids on scene illustrations, NO blob characters).
+The §10 pixel-art direction is **demoted to icons/small glyphs** (owner confirmation):
+`src/components/pixel.tsx` keeps rendering the UI icon set (scene tabs, titles, hint bar,
+dial/ingredient icons, `PixelFromEmoji` aliases); scene illustrations and characters are
+Warm Bakery flat 2D again. §5's tasting map stays a continuous heat-map, pixel-identical
+everywhere.
+
+**New palette tokens** (illustration layer + chrome accents only, defined once in
+`src/styles/tokens.css`; text keeps the §3 inks so every §9 pair is computed on unchanged
+inks — numeric audit in DECISIONS.md M12 rows):
+
+```css
+--wb-amber:#f0c070; --wb-orange:#e07000; --wb-shade:#c05000; --wb-deep:#8a3d08;
+--wb-cream:#f0e0b0; --wb-ink:#202020; --wb-paper:#fdf6e9; --wb-border:#f0e2c2;
+--wb-glow:#fbe8c8; --wb-tile-a:#f3e3c6; --wb-tile-b:#f0dfbf; --wb-tab:#fff4dc;
+--wb-tab-border:#ecd7ac; --wb-hint:#fff7e6; --wb-hint-border:#e7cf9d;
+--wb-topbar-a:#fbe3b7; --wb-topbar-b:#f8d9a0; --wb-topbar-border:#eed9ae;
+--wb-pill-text:#fff7e8; --wb-shadow:0 10px 24px rgba(90,55,20,.14),0 2px 6px rgba(90,55,20,.10);
+```
+
+**Chrome language (one consistent look across all scenes):** page = soft top glow over faint
+warm tiles on `--bg`; TopBar = amber gradient with a chocolate-bar logo mark; scene tabs =
+pill cards, active = `--wb-tab` fill + `--wb-tab-border` + `--wb-shadow`; panels/cards =
+`--panel` paper + 1.5px `--wb-border` hairline + `--wb-shadow` (soft, not the old offset);
+hint bar = dashed `--wb-hint` card; timer pill = `--choc` with `--wb-pill-text` label and an
+inset bottom edge. Buttons keep the §2 chunky press mechanics.
+
+**Typography:** the display face becomes **Lexend 800** (the demo uses Lexend for
+everything; the M14 note's "until M12 re-skins typography" clause fires now):
+`--font-display: 'Lexend','Quicksand',system-ui,sans-serif`. Baloo 2 is retired (the woff2 is
+removed from the bundle); Quicksand stays the self-hosted offline fallback; the Google Fonts
+Lexend fetch remains the one sanctioned runtime font request (M14).
+
+**§9 known-open RESOLVED:** the primary button label pair (`--panel` on `--accent` ≈ 2.6:1)
+is replaced by `--wb-shade` (#c05000) fill + pure white label = **4.78:1** (AA small text),
+with a `--wb-deep` bottom edge. The `dark` (--choc) variant stays for ceremony screens.
+Also fixed at M12: `.slider__value` moved `--accent-dark` → `--choc` (4.20:1 at 15px/800 was
+below the 4.5 small floor — the M17-flagged pair; now 12.11:1).
+
+**Motion:** smooth and gentle (flat 2D, no stepped pixel frames): glow/steam/stir loops,
+door swing, pop-ins and the score count-up all ease in `src/styles/motion.css` /
+`useCountUp.ts`; `prefers-reduced-motion` freezes every loop at a natural pose.
+
+**Characters (binding: `.vibe/skills/benchbake-characters`):** all human figures are built
+in `src/components/characters.tsx` — natural proportions (head ≈ 1/5), neck, apron torso,
+two-segment arms with mitten hands that GRIP their tools (tool drawn inside the hand group,
+palm over the handle, finger lines over it — grip-correct in every keyframe), two-segment
+legs, grounded feet + soft shadow; the pose library (stand / mix / tray / peek / judge /
+explain / write) is reused per scene; joint-based smooth animation with reduced-motion
+freeze. The demo's blob-baker is gone. The player picks one of **6 avatar variants** (skin
+tone + apron color, `src/game/avatar.ts`) on the start screen; the pick persists in the save
+(`GameState.avatar`, coerce default) and the baker appears in the Bakery and oven scenes,
+the jury and the insight screens.
+
+**Scene illustrations:** layered flat-2D inline SVG (`BakeryIllustration`,
+`OvenIllustration`) with soft shadows + 1–2 depth cues (wall gradient, counter layering,
+vignette), `--wb-*` tokens + `--wb-ink` outlines, rounded friendly shapes.

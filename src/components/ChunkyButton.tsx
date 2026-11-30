@@ -19,9 +19,9 @@ export function ChunkyButton({
   children: ReactNode;
   onClick?: () => void;
   ghost?: boolean;
-  /** M10/M14: --choc fill with --panel text (12.1:1) — the primary action of
-   * NEW screens, meeting the §9 floor while the accent pair's decision is
-   * open for M12. */
+  /** M10/M14: --choc fill with --panel text (12.1:1). The M12 re-skin resolved
+   * the §9 known-open item — the default primary is now --wb-shade with a white
+   * label (4.79:1) — so `dark` remains for ceremony screens (tour, drift). */
   dark?: boolean;
   disabled?: boolean;
   /** Optional stable test hook for the e2e harness (no visual impact). */

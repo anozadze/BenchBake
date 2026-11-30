@@ -1,21 +1,16 @@
 /* Ambient scene-dressing loops (sanctioned 2026-11-29, owner feedback pass:
-   "ovens and bakery should have real images and animations"). Restyled to the
-   pixel-art direction (2026-11-29): chunky STEPPED animations — discrete
-   frames via steps(), not smooth tweens. These are decorative loops, not
-   interaction transitions — they never gate input and are disabled under
-   prefers-reduced-motion. */
+   "ovens and bakery should have real images and animations"). M12 Warm Bakery
+   re-skin: SMOOTH, gentle motion (flat 2D — no more stepped pixel frames).
+   These are decorative loops, not interaction transitions — they never gate
+   input and are disabled under prefers-reduced-motion. */
 
 @keyframes bb-glow {
   0%, 100% { opacity: 0.45; }
   50% { opacity: 0.9; }
 }
 .bb-glow {
-  /* stepped glow: two discrete brightness frames (pixel fire flicker) */
-  animation: bb-glow-steps 1.6s steps(2, jump-none) infinite;
-}
-@keyframes bb-glow-steps {
-  0% { opacity: 0.45; }
-  100% { opacity: 0.9; }
+  /* oven glow breathes smoothly (1.6s loop, §6 sanctioned) */
+  animation: bb-glow 1.6s ease-in-out infinite;
 }
 
 @keyframes bb-steam {
@@ -24,13 +19,7 @@
   100% { opacity: 0; transform: translateY(-8px); }
 }
 .bb-steam {
-  /* stepped steam: the puff jumps position, pixel style */
-  animation: bb-steam-steps 2.6s steps(4, jump-none) infinite;
-}
-@keyframes bb-steam-steps {
-  0% { opacity: 0; transform: translateY(4px); }
-  40% { opacity: 0.75; transform: translateY(-2px); }
-  100% { opacity: 0; transform: translateY(-8px); }
+  animation: bb-steam 2.6s ease-in-out infinite;
 }
 .bb-steam-2 {
   animation-delay: 1.3s;
@@ -41,52 +30,105 @@
   50% { transform: rotate(8deg); }
 }
 .bb-stir {
-  /* stepped stir: the spoon jumps between two frames */
-  animation: bb-stir-steps 3s steps(2, jump-none) infinite;
-}
-@keyframes bb-stir-steps {
-  0% { transform: rotate(-8deg); }
-  100% { transform: rotate(8deg); }
+  /* the spoon sweeps smoothly through the batter; the hand rides with it, so
+     the grip never detaches (benchbake-characters grip rule) */
+  animation: bb-stir 3s ease-in-out infinite;
 }
 
 /* Oven storyboard (owner feedback 2026-11-29): door drop-open, tray slide-in,
-   browning brownies, reaching baker arm — stepped per the pixel direction.
-   Door/arm use stepped transitions so the open/close lands in discrete
-   frames; the tray slide plays once per loading phase. */
+   browning brownies, reaching baker — smooth tweens in the Warm Bakery pass.
+   The tray slide plays once per loading phase. */
 .bb-door {
-  transition: transform 250ms steps(3, jump-none), opacity 250ms steps(3, jump-none);
+  transition: transform 250ms ease, opacity 250ms ease;
   transform-box: fill-box;
 }
 .bb-door--open {
   transform: translateY(12px) scaleY(0.3);
-}
-.bb-tray-in {
-  animation: bb-tray-in 1.9s steps(6, jump-none) both;
-}
-@keyframes bb-tray-in {
-  from { transform: translateX(70px); }
-  to { transform: translateX(0); }
 }
 @keyframes bb-bake-fill {
   from { fill: var(--tan); }
   to { fill: var(--cocoa); }
 }
 .bb-bake-fill {
-  /* browning in discrete shade steps */
-  animation: bb-bake-fill 3.5s steps(4, jump-none) infinite alternate;
+  animation: bb-bake-fill 3.5s ease-in-out infinite alternate;
 }
 .bb-arm {
-  transition: transform 250ms steps(3, jump-none);
+  transition: transform 250ms ease;
   transform-box: view-box;
 }
 .bb-arm--reach {
   transform: rotate(-20deg);
 }
 
-/* Pixel juice pop (tray popups, milestone celebrations, 2026-11-29):
-   stepped pop-in with an overshoot frame. */
+/* M12 Warm Bakery character joints (benchbake-characters: animate JOINTS, not
+   the whole figure). Each joint group is translated so its local origin IS the
+   joint, then rotates around it. Smooth 3–5 keyframe loops; the tool is drawn
+   inside the same group as the hand, so the working end stays on its target
+   through the whole cycle (grip-correct in every frame). */
+@keyframes wb-stir-forearm {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+.wb-forearm--stir {
+  animation: wb-stir-forearm 3s ease-in-out infinite;
+  transform-box: view-box;
+}
+@keyframes wb-spoon-sweep {
+  /* small arc around the elbow: the spoon tip stays inside the bowl */
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+.wb-spoon-arm {
+  animation: wb-spoon-sweep 2.6s ease-in-out infinite;
+  transform-box: view-box;
+}
+@keyframes wb-peek-head {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(6deg); }
+}
+.wb-head--peek {
+  animation: wb-peek-head 2.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+}
+@keyframes wb-gesture {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-14deg); }
+}
+.wb-forearm--gesture {
+  animation: wb-gesture 2.4s ease-in-out infinite;
+  transform-box: view-box;
+}
+@keyframes wb-write {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(2deg) translateY(1px); }
+}
+.wb-forearm--write {
+  animation: wb-write 1.8s ease-in-out infinite;
+  transform-box: view-box;
+}
+@keyframes wb-judge-tap {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+.wb-forearm--judge {
+  animation: wb-judge-tap 2s ease-in-out infinite;
+  transform-box: view-box;
+}
+@keyframes wb-idle-sway {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(1.2deg); }
+}
+.wb-torso--idle {
+  animation: wb-idle-sway 4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* Juice pop (tray popups, milestone celebrations): smooth pop-in with a
+   gentle overshoot (M12: was stepped pixel pop). */
 .bb-pop-in {
-  animation: bb-pop-in 280ms steps(4, jump-none) both;
+  animation: bb-pop-in 280ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 @keyframes bb-pop-in {
   0% { opacity: 0; transform: scale(0.6); }
@@ -97,9 +139,15 @@
   .bb-glow,
   .bb-steam,
   .bb-stir,
-  .bb-tray-in,
   .bb-bake-fill,
-  .bb-pop-in {
+  .bb-pop-in,
+  .wb-forearm--stir,
+  .wb-spoon-arm,
+  .wb-head--peek,
+  .wb-forearm--gesture,
+  .wb-forearm--write,
+  .wb-forearm--judge,
+  .wb-torso--idle {
     animation: none;
   }
   .bb-door,

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
+import { AvatarPicker, BakerFigure } from '../components/characters';
+import { AVATARS } from '../game/avatar';
 import { formatCode } from '../game/saveService';
 import { getRoom } from '../game/roomService';
 import type { LocalSave } from '../game/saveFile';
@@ -15,11 +17,13 @@ export type CodeEntryResult = { ok: true } | { ok: false; error: string };
  *
  * STYLE.md: Panel cards, ChunkyButtons (≥44px targets), --choc/--cocoa text,
  * --bad only for the error message, no new colors or fonts. The continue code
- * reads in Baloo 2 with letter spacing — display decoration only.
+ * reads in the display face with letter spacing — decoration only (Lexend 800 since M12).
  */
 export function StartScreen({
   saved,
   cloudConfigured,
+  avatar,
+  onPickAvatar,
   onContinue,
   onStartNew,
   onEnterCode,
@@ -28,6 +32,9 @@ export function StartScreen({
   saved: LocalSave | null;
   /** Whether Supabase env vars are present (cloud save/resume wired). */
   cloudConfigured: boolean;
+  /** The persisted baker avatar (M12 personalization). */
+  avatar: number;
+  onPickAvatar: (index: number) => void;
   onContinue: () => void;
   onStartNew: () => void;
   onEnterCode: (code: string) => Promise<CodeEntryResult>;
@@ -86,6 +93,39 @@ export function StartScreen({
       }}
     >
       <h1 style={{ margin: 0, fontSize: 22 }}>Welcome back to the bakery 🧁</h1>
+
+      {/* M12: avatar personalization — pick your baker on the start screen
+          (the menu); the choice persists in the save and the baker appears in
+          the bakery/oven illustrations. Rendered outside the Provider, so the
+          shell passes value + onPick down. */}
+      <Panel title="Pick your baker">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 14,
+            flexWrap: 'wrap',
+          }}
+        >
+          <svg
+            viewBox="0 0 64 110"
+            width={52}
+            height={90}
+            role="img"
+            aria-label="Your chosen baker"
+            data-testid="start-avatar-preview"
+            style={{ overflow: 'visible', flex: 'none' }}
+          >
+            <BakerFigure variant={AVATARS[Math.min(AVATARS.length - 1, Math.max(0, avatar))]} pose="stand" />
+          </svg>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <p style={{ margin: '0 0 10px', color: 'var(--cocoa)', fontSize: 13 }}>
+              This is you in the kitchen — your baker stirs the batter and slides the trays in.
+            </p>
+            <AvatarPicker value={avatar} onPick={onPickAvatar} />
+          </div>
+        </div>
+      </Panel>
 
       {/* M15: when the link carries a classroom room, say so — progress lands
           on the teacher's class board (greenhouse honesty). */}

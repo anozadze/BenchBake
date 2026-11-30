@@ -8,7 +8,7 @@ import { EMPTY_CELL_COLOR, scoreToColor } from './mapColors';
  * language (STYLE.md §5 — same geometry, same color function, white scores).
  *
  *   fill      = scoreToColor(average score of the piece across all maps)
- *   number    = that average, white Baloo 2 (the map's own numeral rule)
+ *   number    = that average, white display-face (the map's own numeral rule; Lexend 800 since M12)
  *   dark ring = the piece DISAGREES across the maps (spread over the ring
  *               threshold) — the selected-cell outline language, reused as
  *               a "look here" marker, so divergence is never color-alone.

@@ -21,7 +21,7 @@
  * (RoomPoster + RoomBoard host components call this module). No JSX here.
  */
 
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isValidName } from './scoreService';
 import { decodeResultCode } from './resultCode';
@@ -127,15 +127,16 @@ export function getRoom(): string | null {
  * than coupling the two services; both read the same env pair)
  * ========================================================================== */
 
-let client: SupabaseClient | null = null;
+let clientPromise: Promise<SupabaseClient> | null = null;
 
-function getClient(): SupabaseClient | null {
-  if (client) return client;
+/** M12: dynamic import — see saveService.getClient (bundle trim). */
+async function getClient(): Promise<SupabaseClient | null> {
+  if (clientPromise) return clientPromise;
   const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
   if (!url || !key) return null;
-  client = createClient(url, key);
-  return client;
+  clientPromise = import('@supabase/supabase-js').then((m) => m.createClient(url, key));
+  return clientPromise;
 }
 
 /** True when the room feature could actually talk to Supabase (env present). */
@@ -212,7 +213,7 @@ function installOnlineHook(): void {
 
 /** Single INSERT attempt into room_events. Never throws. */
 async function postRoomEvent(event: QueuedEvent): Promise<CloudResult<null>> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return { ok: false, offline: true };
   try {
     const { error } = await db.from('room_events').insert({
@@ -338,7 +339,7 @@ function toRoomEventRow(row: Record<string, unknown>): RoomEventRow {
 
 /** The room's newest event per player (the room_live view), newest first. */
 export async function fetchRoomEvents(room: string): Promise<CloudResult<RoomEventRow[]>> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return { ok: false, offline: true };
   try {
     const { data, error } = await db
@@ -493,7 +494,7 @@ export function addManualResultCode(
 
 /** Single INSERT attempt for a manual entry. Never throws, never retried. */
 async function insertManualEntry(entry: RoomEventRow): Promise<void> {
-  const db = getClient();
+  const db = await getClient();
   if (!db) return; // offline: the local copy still shows the row
   try {
     await db.from('room_events').insert({
