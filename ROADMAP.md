@@ -32,9 +32,9 @@ From an empty repo to the owner's definition of "final game", in small, session-
 | M17 | Butter/eggs split (batter model refinement) | M15 | [M17](M17-butter-eggs-split.md) | ☑ |
 | M10 | Drift episodes "Find the drift" ×2 | M17 | [M10](M10-drift-episodes.md) | ☑ |
 | M11 | Audio & SFX | M10 | [M11](M11-audio-sfx.md) | ☑ |
-| M18 | Competition MEA package & deeper progression | M11, owner digest | *(DRAFT — [M18](M18-mea-progression-DRAFT.md))* | ☑ |
+| M18 | Competition MEA package & deeper progression | M11, owner digest | [M18](M18-mea-progression-DRAFT.md) (implemented per the drafted answers, owner-authorized) | ☑ |
 | M12 | Phone & polish QA pass (incl. Warm Bakery re-skin) | M18 | [M12](M12-phone-polish-qa.md) | ☑ |
-| M13 | Instructor debrief sheet & launch hardening | M12 | [M13](M13-debrief-launch.md) | ☐ |
+| M13 | Instructor debrief sheet & launch hardening | M12 | [M13](M13-debrief-launch.md) | ☑ |
 
 Restructured 2026-11-29/30 (owner decisions, benchmark = self-driving greenhouse): M16 was retired by concept-lock v2 (no outside teaching concepts); plan v3 APPROVED — final order M14 → M15 → M17 → M10 → M11 → M18 → M12 → M13; M15+ start only with owner approval. See DECISIONS.md.
 
@@ -54,4 +54,16 @@ Status legend: ☐ not started · ◐ in progress · ☑ done (checklist in the 
 - **M04** — first public deploy; the URL lands in `DECISIONS.md` and becomes the standing live build.
 - **M09** — the fragile-recipe payoff is the pedagogical core; verify it deliberately, not by hope.
 - **M12** — not done until the reviewer's issue list is empty.
-- **M13** — final gate: the owner's done-definition verified item by item on the live URL.
+- **M13** — final gate: the owner's done-definition verified item by item on the live URL. **DONE 2026-11-30** (final playtest-reviewer run against the live URL, empty issue list; verification matrix in DECISIONS.md).
+
+## Deferred / retired items (final state, 2026-11-30 — see DECISIONS.md for the full rationale)
+
+- **M16 (economy + designed trap) — RETIRED** by concept-lock v2: no teaching concepts from other projects; only visuals + onboarding feel were adopted from the benchmark.
+- **Day-2 brownie "later levels" / tray gallery — not chosen** as stretch items (owner decision, 2026-11-29); revisit only by owner decision.
+- **M14-era gambler/crowded e2e breakage — FIXED**, not deferred: `gotoScene` now clicks the grouped "Ovens" tab before oven sub-tabs (coordinator, 2026-11-30); all 13 suites green.
+- **Supabase RLS honesty (standing tradeoff, documented in the migrations):** `saves` is protected only by the unguessable 20-bit continue code (anon can read/overwrite any save whose code is known); `scores`/`room_events` are INSERT-only for anon (abuse can add noise, never edit real rows); no captcha/rate limits — disproportionate at classroom scale, revisit only if abuse appears.
+- **Accepted-with-note findings** (dispositioned in DECISIONS.md, not new work): episode-2's map signal is weak for very low-evenness winners (staff comment carries it); `evaluateCertification` crashes only on synthetic saves missing tray `diagnostics` (coerce validates cells; hand-edited saves only); HintBar carries no oven-door cue; tray-land cues re-fire once after reload+Continue; one-shot entry fades not under the reduced-motion query (loops all frozen); audio.mjs decode race under CPU contention (harness-side, reproduced on origin/main).
+- **Fonts:** Lexend stays a Google-Fonts runtime fetch (the one sanctioned request, M14); self-hosting it was deliberately not done (bundle bytes); Quicksand woff2 is the offline fallback.
+- **Icons:** the §8 "real icon set (e.g. Lucide) before M12" item was superseded by owner-approved pixel icons (M12 demoted the pixel renderer to icons only) — a deliberate deviation, logged.
+- **Debrief sheet is static** (print-styled HTML, `public/debrief.html`); runtime per-class generation is the known decision boundary, not built.
+- **M09's "certification loop ≈ 6–7 min" figure was sized under the retired 10s/110s economy** — re-derived at the current 5s/150s constants: ≈3.2–4.9 min certification loop, Phase 2 total ≈6.7 min, Phase 1 measured 8.05–8.09 min (10 ± 2 window).
