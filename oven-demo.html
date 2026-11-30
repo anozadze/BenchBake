@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oven restyle demo — Warm Bakery (BenchBake)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* §3 locked inks (text) + §12 Warm Bakery illustration tokens — same values
+       as src/styles/tokens.css, copied so this demo is dependency-free. */
+    --bg:#f6e8d2; --panel:#fffaf0; --panel-soft:#f9f0de;
+    --choc:#4a2c1a; --cocoa:#6b4a2f; --tan:#a9825f;
+    --accent:#e8833a; --accent-dark:#b9612a; --good:#7aa05a; --bad:#c85a4a;
+    --oven-dark:#3c2413; --oven-warm:#5d3d24; --oven-text:#ffe9d2;
+    --wb-amber:#f0c070; --wb-orange:#e07000; --wb-shade:#c05000; --wb-deep:#8a3d08;
+    --wb-cream:#f0e0b0; --wb-ink:#202020; --wb-paper:#fdf6e9; --wb-border:#f0e2c2;
+    --wb-glow:#fbe8c8; --wb-tile-a:#f3e3c6; --wb-tile-b:#f0dfbf; --wb-tab:#fff4dc;
+    --wb-tab-border:#ecd7ac; --wb-hint:#fff7e6; --wb-hint-border:#e7cf9d;
+    --wb-shadow:0 10px 24px rgba(90,55,20,.14), 0 2px 6px rgba(90,55,20,.10);
+    --font-display:'Lexend','Quicksand',system-ui,sans-serif;
+    --font-body:'Lexend','Quicksand',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:var(--font-body); color:var(--choc); font-size:14px; line-height:1.45;
+    background:
+      radial-gradient(1200px 500px at 50% -100px, var(--wb-glow) 0%, rgba(251,232,200,0) 60%),
+      repeating-linear-gradient(0deg, var(--wb-tile-a) 0 46px, var(--wb-tile-b) 46px 48px),
+      var(--bg);
+    min-height:100vh; padding:20px 12px 48px; display:flex; flex-direction:column; align-items:center;
+  }
+  .note{max-width:980px;text-align:center;color:var(--cocoa);font-size:14px;margin:0 0 16px}
+  .note b{color:var(--choc)}
+  h1{font-family:var(--font-display);font-weight:800;font-size:20px;margin:0 0 4px;text-align:center}
+  .card{
+    width:min(980px,100%); background:var(--panel); border:1.5px solid var(--wb-border);
+    border-radius:22px; box-shadow:var(--wb-shadow); padding:16px; margin-bottom:18px;
+  }
+  .card h2{font-family:var(--font-display);font-weight:800;font-size:17px;margin:0}
+  .card .ref{font-size:12.5px;color:var(--cocoa);margin:2px 0 12px}
+  .card .ref code{font-size:11.5px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:680px){ .pair{grid-template-columns:1fr} }
+  .side{border-radius:16px;overflow:hidden;border:1.5px solid var(--wb-border);background:var(--wb-hint)}
+  .side svg{display:block;width:100%;height:auto}
+  .cap{
+    font-size:12px;font-weight:700;color:var(--cocoa);padding:7px 10px;border-top:1.5px solid var(--wb-border);
+    background:var(--panel-soft); display:flex; justify-content:space-between; gap:8px;
+  }
+  .cap .new{color:var(--accent-dark);font-weight:800}
+  .foot{font-size:11.5px;color:var(--cocoa);max-width:980px;text-align:center;margin-top:6px}
+  @keyframes demo-glow { 0%,100%{opacity:.55} 50%{opacity:.95} }
+  .demo-glow{ animation:demo-glow 1.6s ease-in-out infinite }
+  @media (prefers-reduced-motion: reduce){ .demo-glow{animation:none} }
+</style>
+</head>
+<body>
+
+<h1>Oven restyle demo — three real ovens</h1>
+<p class="note">Each game oven is shown <b>old (current game art)</b> vs <b>new (proposed restyle)</b>, side by side.
+The new versions mimic the owner's reference photos (<code>ovens/small.png</code>, <code>ovens/medium.jpg</code>,
+<code>ovens/large.jpg</code>) while staying in the Warm Bakery flat-2D language (soft shapes, --wb-* palette,
+consistent --wb-ink outlines — same as <code>src/components/OvenIllustration.tsx</code>). The oven interior stays
+readable: trays are visible through the glass / mouth, matching how <code>OvenWindow</code> shows trays.</p>
+
+<!-- ================= TEST OVEN — ovens/small.png ================= -->
+<section class="card" aria-label="Test Oven old versus new">
+  <h2>🥮 Test Oven — black countertop electric oven</h2>
+  <p class="ref">Reference: <code>ovens/small.png</code> — black body, glass door, silver handle across the door top, 3 control dials on the right side.</p>
+  <div class="pair">
+    <figure class="side" style="margin:0">
+      <!-- OLD: current game art (OvenIllustration layout, test) -->
+      <svg viewBox="0 0 440 190" role="img" aria-label="Current game art: Test Oven">
+        <defs>
+          <linearGradient id="to-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+          <linearGradient id="to-cav" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e07000"/></linearGradient>
+        </defs>
+        <rect width="440" height="190" fill="url(#to-wall)"/>
+        <rect y="150" width="440" height="40" fill="#f0c070"/>
+        <rect y="150" width="440" height="5" fill="#c05000" opacity="0.55"/>
+        <rect x="250" y="64" width="160" height="86" rx="14" fill="#fffaf0" stroke="#202020" stroke-width="2.5"/>
+        <rect x="258" y="70" width="144" height="10" rx="5" fill="#fffaf0" opacity="0.5"/>
+        <circle cx="268" cy="80" r="7" fill="#f9f0de" stroke="#202020" stroke-width="1.8"/><line x1="268" y1="80" x2="271.5" y2="75.5" stroke="#202020" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="294" cy="80" r="7" fill="#f9f0de" stroke="#202020" stroke-width="1.8"/><line x1="294" y1="80" x2="297.5" y2="75.5" stroke="#202020" stroke-width="2" stroke-linecap="round"/>
+        <rect x="266" y="96" width="128" height="40" rx="10" fill="#3c2413" stroke="#202020" stroke-width="2.5"/>
+        <rect x="270" y="100" width="120" height="32" rx="8" fill="url(#to-cav)" opacity="0.25"/>
+        <rect x="263" y="93" width="134" height="46" rx="10" fill="rgba(32,24,16,0.42)" stroke="#202020" stroke-width="2.5"/>
+        <path d="M 274 106 l 14 22" stroke="#fffaf0" stroke-width="4" stroke-linecap="round" opacity="0.35"/>
+        <rect x="258" y="84" width="144" height="8" rx="4" fill="#f0c070" stroke="#202020" stroke-width="1.8"/>
+      </svg>
+      <figcaption class="cap"><span>Current game art</span></figcaption>
+    </figure>
+    <figure class="side" style="margin:0">
+      <!-- NEW: black countertop electric (small.png) -->
+      <svg viewBox="0 0 440 190" role="img" aria-label="Proposed: black countertop oven with glass door, silver handle, 3 right-side dials">
+        <defs>
+          <linearGradient id="tn-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+          <linearGradient id="tn-cav" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e07000"/></linearGradient>
+        </defs>
+        <rect width="440" height="190" fill="url(#tn-wall)"/>
+        <rect y="150" width="440" height="40" fill="#f0c070"/>
+        <rect y="150" width="440" height="5" fill="#c05000" opacity="0.55"/>
+        <!-- black body -->
+        <rect x="112" y="54" width="216" height="96" rx="12" fill="#202020"/>
+        <rect x="120" y="60" width="200" height="9" rx="4.5" fill="#fffaf0" opacity="0.14"/>
+        <rect x="112" y="138" width="216" height="12" rx="6" fill="#000" opacity="0.25"/>
+        <!-- side vents -->
+        <g stroke="#f0e0b0" stroke-width="2" stroke-linecap="round" opacity="0.5">
+          <line x1="122" y1="76" x2="136" y2="76"/><line x1="122" y1="84" x2="136" y2="84"/><line x1="122" y1="92" x2="136" y2="92"/>
+        </g>
+        <!-- cavity: glow + rack + tray, visible THROUGH the glass -->
+        <rect x="132" y="74" width="152" height="62" rx="8" fill="#3c2413" stroke="#000" stroke-width="2"/>
+        <rect x="136" y="78" width="144" height="54" rx="6" fill="url(#tn-cav)" class="demo-glow" opacity="0.85"/>
+        <g stroke="#fffaf0" stroke-width="2" opacity="0.55"><line x1="136" y1="92" x2="280" y2="92"/><line x1="136" y1="106" x2="280" y2="106"/></g>
+        <rect x="150" y="118" width="112" height="9" rx="3" fill="#5d3d24" stroke="#202020" stroke-width="1.6"/>
+        <rect x="156" y="111" width="30" height="9" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.2"/>
+        <rect x="193" y="111" width="30" height="9" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.2"/>
+        <rect x="230" y="111" width="30" height="9" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.2"/>
+        <!-- glass door over the cavity -->
+        <rect x="128" y="70" width="160" height="70" rx="9" fill="rgba(32,24,16,0.30)" stroke="#000" stroke-width="2.5"/>
+        <path d="M 140 82 l 16 26" stroke="#fffaf0" stroke-width="4.5" stroke-linecap="round" opacity="0.35"/>
+        <path d="M 156 80 l 13 21" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" opacity="0.22"/>
+        <!-- silver handle across the door top -->
+        <rect x="124" y="60" width="168" height="9" rx="4.5" fill="#f0e0b0" stroke="#202020" stroke-width="2"/>
+        <!-- 3 control dials on the right panel -->
+        <g>
+          <circle cx="306" cy="80" r="8" fill="#f0e0b0" stroke="#202020" stroke-width="2"/><line x1="306" y1="80" x2="310" y2="74.5" stroke="#202020" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="306" cy="104" r="8" fill="#f0e0b0" stroke="#202020" stroke-width="2"/><line x1="306" y1="104" x2="306" y2="97" stroke="#202020" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="306" cy="128" r="8" fill="#f0e0b0" stroke="#202020" stroke-width="2"/><line x1="306" y1="128" x2="302" y2="122.5" stroke="#202020" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
+        <!-- feet -->
+        <rect x="126" y="150" width="16" height="6" rx="3" fill="#202020"/>
+        <rect x="298" y="150" width="16" height="6" rx="3" fill="#202020"/>
+      </svg>
+      <figcaption class="cap"><span>Proposed restyle</span><span class="new">from ovens/small.png</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ================= SERVICE OVEN — ovens/medium.jpg ================= -->
+<section class="card" aria-label="Service Oven old versus new">
+  <h2>🍞 Service Oven — white wood-fired range cooker</h2>
+  <p class="ref">Reference: <code>ovens/medium.jpg</code> — white body with steel trim and a top rail, firebox with visible flames on the left, separate bake compartment with a roasting dish on the right, drawer handles below.</p>
+  <div class="pair">
+    <figure class="side" style="margin:0">
+      <!-- OLD: current game art (OvenIllustration layout, service) -->
+      <svg viewBox="0 0 440 190" role="img" aria-label="Current game art: Service Oven">
+        <defs>
+          <linearGradient id="so-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+          <linearGradient id="so-cav" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e07000"/></linearGradient>
+        </defs>
+        <rect width="440" height="190" fill="url(#so-wall)"/>
+        <rect y="150" width="440" height="40" fill="#f0c070"/>
+        <rect y="150" width="440" height="5" fill="#c05000" opacity="0.55"/>
+        <rect x="226" y="52" width="190" height="98" rx="14" fill="#fffaf0" stroke="#202020" stroke-width="2.5"/>
+        <rect x="234" y="58" width="174" height="10" rx="5" fill="#fffaf0" opacity="0.5"/>
+        <circle cx="244" cy="68" r="7" fill="#f9f0de" stroke="#202020" stroke-width="1.8"/><line x1="244" y1="68" x2="247.5" y2="63.5" stroke="#202020" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="270" cy="68" r="7" fill="#f9f0de" stroke="#202020" stroke-width="1.8"/><line x1="270" y1="68" x2="273.5" y2="63.5" stroke="#202020" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="296" cy="68" r="7" fill="#f9f0de" stroke="#202020" stroke-width="1.8"/><line x1="296" y1="68" x2="299.5" y2="63.5" stroke="#202020" stroke-width="2" stroke-linecap="round"/>
+        <rect x="244" y="86" width="154" height="54" rx="10" fill="#3c2413" stroke="#202020" stroke-width="2.5"/>
+        <rect x="248" y="90" width="146" height="46" rx="8" fill="url(#so-cav)" opacity="0.25"/>
+        <rect x="241" y="83" width="160" height="60" rx="10" fill="rgba(32,24,16,0.42)" stroke="#202020" stroke-width="2.5"/>
+        <path d="M 254 96 l 14 22" stroke="#fffaf0" stroke-width="4" stroke-linecap="round" opacity="0.35"/>
+        <rect x="236" y="74" width="170" height="8" rx="4" fill="#f0c070" stroke="#202020" stroke-width="1.8"/>
+      </svg>
+      <figcaption class="cap"><span>Current game art</span></figcaption>
+    </figure>
+    <figure class="side" style="margin:0">
+      <!-- NEW: white wood-fired range (medium.jpg) -->
+      <svg viewBox="0 0 440 190" role="img" aria-label="Proposed: white range cooker with flames firebox, bake compartment with roasting dish, steel trim, rail, drawers">
+        <defs>
+          <linearGradient id="sn-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+          <linearGradient id="sn-cav" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e07000"/></linearGradient>
+          <radialGradient id="sn-fire" cx="0.5" cy="0.75" r="0.8"><stop offset="0" stop-color="#fbe8c8"/><stop offset="0.55" stop-color="#e07000"/><stop offset="1" stop-color="#3c2413"/></radialGradient>
+        </defs>
+        <rect width="440" height="190" fill="url(#sn-wall)"/>
+        <rect y="150" width="440" height="40" fill="#f0c070"/>
+        <rect y="150" width="440" height="5" fill="#c05000" opacity="0.55"/>
+        <!-- white range body + steel top slab -->
+        <rect x="84" y="44" width="272" height="106" rx="10" fill="#fffaf0" stroke="#202020" stroke-width="2.5"/>
+        <rect x="78" y="36" width="284" height="10" rx="5" fill="#f0e0b0" stroke="#202020" stroke-width="2"/>
+        <!-- top rail handle -->
+        <rect x="92" y="26" width="256" height="8" rx="4" fill="#f0e0b0" stroke="#202020" stroke-width="2"/>
+        <!-- FIREBOX (left) — open mouth with visible flames -->
+        <rect x="100" y="62" width="112" height="64" rx="6" fill="#3c2413" stroke="#a9825f" stroke-width="3"/>
+        <rect x="106" y="68" width="100" height="52" rx="4" fill="url(#sn-fire)" class="demo-glow"/>
+        <path d="M 122 112 c -6 -10 4 -14 2 -24 c 8 6 12 12 10 22 c 6 -4 6 -10 5 -16 c 8 8 8 18 0 26 c -6 6 -14 6 -17 -4 z" fill="#e07000" stroke="#202020" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M 140 114 c -4 -8 3 -11 2 -19 c 6 5 9 9 8 17 c 4 -3 4 -8 4 -12 c 6 6 6 13 0 20 c -5 5 -11 4 -14 -3 z" fill="#f0c070"/>
+        <path d="M 158 112 c -3 -6 2 -8 1 -14 c 4 4 6 6 5 12 c 3 -2 3 -6 3 -9 c 4 5 4 10 -1 15 c -3 3 -7 3 -8 -4 z" fill="#fbe8c8"/>
+        <rect x="94" y="58" width="8" height="72" rx="4" fill="#f0e2c2" stroke="#202020" stroke-width="1.8"/>
+        <!-- steel divider -->
+        <line x1="220" y1="52" x2="220" y2="126" stroke="#a9825f" stroke-width="3"/>
+        <!-- BAKE COMPARTMENT (right) — glow + roasting dish, through glass -->
+        <rect x="228" y="62" width="116" height="64" rx="6" fill="#3c2413" stroke="#a9825f" stroke-width="3"/>
+        <rect x="234" y="68" width="104" height="52" rx="4" fill="url(#sn-cav)" class="demo-glow" opacity="0.8"/>
+        <rect x="244" y="104" width="84" height="11" rx="3" fill="#5d3d24" stroke="#202020" stroke-width="1.6"/>
+        <rect x="250" y="97" width="20" height="9" rx="2.5" fill="#c05000" stroke="#202020" stroke-width="1.2"/>
+        <rect x="274" y="97" width="20" height="9" rx="2.5" fill="#e07000" stroke="#202020" stroke-width="1.2"/>
+        <rect x="298" y="97" width="20" height="9" rx="2.5" fill="#c05000" stroke="#202020" stroke-width="1.2"/>
+        <!-- glass door over the bake compartment + its handle -->
+        <rect x="224" y="58" width="124" height="72" rx="8" fill="rgba(32,24,16,0.30)" stroke="#202020" stroke-width="2.5"/>
+        <path d="M 238 70 l 13 21" stroke="#fffaf0" stroke-width="3.5" stroke-linecap="round" opacity="0.35"/>
+        <rect x="230" y="126" width="112" height="8" rx="4" fill="#f0e0b0" stroke="#202020" stroke-width="1.8"/>
+        <!-- drawers below with handles -->
+        <rect x="100" y="132" width="240" height="14" rx="4" fill="#f9f0de" stroke="#a9825f" stroke-width="2"/>
+        <rect x="128" y="136" width="56" height="6" rx="3" fill="#f0e0b0" stroke="#202020" stroke-width="1.6"/>
+        <rect x="256" y="136" width="56" height="6" rx="3" fill="#f0e0b0" stroke="#202020" stroke-width="1.6"/>
+      </svg>
+      <figcaption class="cap"><span>Proposed restyle</span><span class="new">from ovens/medium.jpg</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ================= COMPETITION KITCHEN — ovens/large.jpg ================= -->
+<section class="card" aria-label="Competition Kitchen old versus new">
+  <h2>🏆 Competition Kitchen — dark steel wood-fired bakehouse oven</h2>
+  <p class="ref">Reference: <code>ovens/large.jpg</code> — dark steel body, large arched fire mouth with flames and a brick-lined interior, brass towel rail below, wooden peel leaning beside.</p>
+  <div class="pair">
+    <figure class="side" style="margin:0">
+      <!-- OLD: current game art (OvenIllustration layout, competition) -->
+      <svg viewBox="0 0 440 190" role="img" aria-label="Current game art: Competition Kitchen">
+        <defs>
+          <linearGradient id="co-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+          <linearGradient id="co-cav" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e07000"/></linearGradient>
+        </defs>
+        <rect width="440" height="190" fill="url(#co-wall)"/>
+        <rect y="150" width="440" height="40" fill="#f0c070"/>
+        <rect y="150" width="440" height="5" fill="#c05000" opacity="0.55"/>
+        <rect x="206" y="40" width="222" height="110" rx="14" fill="#5d3d24" stroke="#202020" stroke-width="2.5"/>
+        <rect x="214" y="46" width="206" height="10" rx="5" fill="#fffaf0" opacity="0.12"/>
+        <rect x="228" y="52" width="18" height="7" rx="3.5" fill="#3c2413" stroke="#202020" stroke-width="1.4"/>
+        <rect x="258" y="52" width="18" height="7" rx="3.5" fill="#3c2413" stroke="#202020" stroke-width="1.4"/>
+        <rect x="288" y="52" width="18" height="7" rx="3.5" fill="#3c2413" stroke="#202020" stroke-width="1.4"/>
+        <rect x="318" y="52" width="18" height="7" rx="3.5" fill="#3c2413" stroke="#202020" stroke-width="1.4"/>
+        <rect x="348" y="52" width="18" height="7" rx="3.5" fill="#3c2413" stroke="#202020" stroke-width="1.4"/>
+        <rect x="226" y="74" width="180" height="68" rx="10" fill="#3c2413" stroke="#202020" stroke-width="2.5"/>
+        <rect x="230" y="78" width="172" height="60" rx="8" fill="url(#co-cav)" opacity="0.25"/>
+        <rect x="223" y="71" width="186" height="74" rx="10" fill="#3c2413" stroke="#202020" stroke-width="2.5"/>
+        <rect x="218" y="62" width="196" height="8" rx="4" fill="#3c2413" stroke="#202020" stroke-width="1.8"/>
+      </svg>
+      <figcaption class="cap"><span>Current game art</span></figcaption>
+    </figure>
+    <figure class="side" style="margin:0">
+      <!-- NEW: dark steel bakehouse oven (large.jpg) -->
+      <svg viewBox="0 0 440 190" role="img" aria-label="Proposed: dark steel bakehouse oven with arched flame mouth, brick lining, brass towel rail, wooden peel">
+        <defs>
+          <linearGradient id="cn-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+          <radialGradient id="cn-hearth" cx="0.5" cy="0.8" r="0.85"><stop offset="0" stop-color="#fbe8c8"/><stop offset="0.5" stop-color="#e07000"/><stop offset="1" stop-color="#3c2413"/></radialGradient>
+        </defs>
+        <rect width="440" height="190" fill="url(#cn-wall)"/>
+        <rect y="150" width="440" height="40" fill="#f0c070"/>
+        <rect y="150" width="440" height="5" fill="#c05000" opacity="0.55"/>
+        <!-- dark steel body + darker top band -->
+        <rect x="96" y="30" width="248" height="120" rx="10" fill="#5d3d24" stroke="#202020" stroke-width="2.5"/>
+        <rect x="96" y="30" width="248" height="18" rx="9" fill="#3c2413"/>
+        <rect x="96" y="40" width="248" height="8" fill="#3c2413"/>
+        <!-- steel plate with rivets above the mouth -->
+        <rect x="196" y="52" width="48" height="14" rx="2" fill="#f0e2c2" stroke="#202020" stroke-width="1.6"/>
+        <circle cx="202" cy="59" r="1.6" fill="#202020"/><circle cx="238" cy="59" r="1.6" fill="#202020"/>
+        <!-- large ARCHED fire mouth -->
+        <path d="M 140 132 L 140 92 Q 140 58 220 58 Q 300 58 300 92 L 300 132 Z" fill="#3c2413" stroke="#202020" stroke-width="3" stroke-linejoin="round"/>
+        <!-- brick-lined interior -->
+        <g stroke="#c05000" stroke-width="1.5" opacity="0.75">
+          <line x1="146" y1="76" x2="294" y2="76"/><line x1="146" y1="92" x2="294" y2="92"/>
+          <line x1="146" y1="108" x2="294" y2="108"/><line x1="146" y1="124" x2="294" y2="124"/>
+          <line x1="176" y1="58" x2="176" y2="76"/><line x1="264" y1="58" x2="264" y2="76"/>
+          <line x1="158" y1="76" x2="158" y2="92"/><line x1="220" y1="76" x2="220" y2="92"/><line x1="282" y1="76" x2="282" y2="92"/>
+          <line x1="176" y1="92" x2="176" y2="108"/><line x1="264" y1="92" x2="264" y2="108"/>
+          <line x1="158" y1="108" x2="158" y2="124"/><line x1="220" y1="108" x2="220" y2="124"/><line x1="282" y1="108" x2="282" y2="124"/>
+        </g>
+        <!-- hearth glow + flames -->
+        <ellipse cx="220" cy="122" rx="66" ry="13" fill="url(#cn-hearth)" class="demo-glow"/>
+        <path d="M 192 120 c -7 -11 4 -16 2 -27 c 9 7 13 13 11 24 c 7 -5 7 -11 6 -18 c 9 9 9 20 0 29 c -7 7 -16 7 -19 -8 z" fill="#e07000" stroke="#202020" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M 216 122 c -5 -9 3 -12 2 -21 c 7 5 10 10 9 19 c 5 -3 5 -9 5 -14 c 7 7 7 15 0 23 c -6 6 -13 5 -16 -7 z" fill="#f0c070"/>
+        <path d="M 238 120 c -4 -7 2 -9 1 -16 c 5 4 7 7 6 13 c 4 -2 4 -7 4 -10 c 5 5 5 11 -1 16 c -4 4 -8 3 -10 -3 z" fill="#fbe8c8"/>
+        <!-- tray with brownies on the hearth — interior stays readable -->
+        <rect x="192" y="118" width="56" height="8" rx="3" fill="#f0c070" stroke="#202020" stroke-width="1.6"/>
+        <rect x="197" y="111" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
+        <rect x="213" y="111" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
+        <rect x="229" y="111" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
+        <!-- brass towel rail + towel -->
+        <rect x="150" y="138" width="140" height="6" rx="3" fill="#f0c070" stroke="#202020" stroke-width="1.8"/>
+        <path d="M 206 138 h 24 v 14 q -12 4 -24 0 z" fill="#f0e0b0" stroke="#202020" stroke-width="1.6"/>
+        <!-- wooden peel leaning beside the oven -->
+        <g transform="rotate(12 366 150)">
+          <line x1="366" y1="66" x2="366" y2="150" stroke="#c98a4b" stroke-width="5" stroke-linecap="round"/>
+          <rect x="353" y="30" width="26" height="40" rx="11" fill="#c98a4b" stroke="#202020" stroke-width="2"/>
+          <line x1="359" y1="40" x2="373" y2="40" stroke="#a06a35" stroke-width="1.6"/>
+          <line x1="359" y1="50" x2="373" y2="50" stroke="#a06a35" stroke-width="1.6"/>
+          <line x1="359" y1="60" x2="373" y2="60" stroke="#a06a35" stroke-width="1.6"/>
+        </g>
+      </svg>
+      <figcaption class="cap"><span>Proposed restyle</span><span class="new">from ovens/large.jpg</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<p class="foot">Owner-confirmation demo only — nothing here is wired into the game. New versions keep the
+Warm Bakery flat-2D language of <code>src/components/OvenIllustration.tsx</code> / <code>OvenWindow.tsx</code>
+(soft shapes, --wb-* tokens, --wb-ink outlines, readable interior for the tray) while adopting the real ovens'
+silhouettes and details from the owner's photos in <code>ovens/</code>. Text uses the locked §3 inks (§9 floors).</p>
+
+</body>
+</html>
