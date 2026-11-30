@@ -32,7 +32,7 @@ From an empty repo to the owner's definition of "final game", in small, session-
 | M17 | Butter/eggs split (batter model refinement) | M15 | [M17](M17-butter-eggs-split.md) | ☑ |
 | M10 | Drift episodes "Find the drift" ×2 | M17 | [M10](M10-drift-episodes.md) | ☑ |
 | M11 | Audio & SFX | M10 | [M11](M11-audio-sfx.md) | ☑ |
-| M18 | Competition MEA package & deeper progression | M11, owner digest | *(DRAFT — [M18](M18-mea-progression-DRAFT.md))* | ☐ |
+| M18 | Competition MEA package & deeper progression | M11, owner digest | *(DRAFT — [M18](M18-mea-progression-DRAFT.md))* | ☑ |
 | M12 | Phone & polish QA pass (incl. Warm Bakery re-skin) | M18 | [M12](M12-phone-polish-qa.md) | ☑ |
 | M13 | Instructor debrief sheet & launch hardening | M12 | [M13](M13-debrief-launch.md) | ☐ |
 
