@@ -1,5 +1,7 @@
 import { TimerPill } from './TimerPill';
 
+import { playCue, setMuted } from '../game/audio';
+
 /** Top bar on every scene: wordmark left, round context center-left,
  *  kitchen timer pill right (STYLE.md §2). `timerLabel` is the LIVE clock
  *  readout ("00:07" while a run counts down, "--:--" when idle).
@@ -66,7 +68,17 @@ export function TopBar({
           aria-pressed={soundOn ?? false}
           aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'}
           title={soundOn ? 'Turn sound off' : 'Turn sound on'}
-          onClick={onToggleSound}
+          onClick={() => {
+            // M11 hotfix: immediate audible confirmation when turning sound ON
+            // (flip the module flag now — the save-driven AudioPrefs effect
+            // would unmute a tick later and drop this cue).
+            if (soundOn) setMuted(true);
+            else {
+              setMuted(false);
+              playCue('ui-click');
+            }
+            onToggleSound();
+          }}
           style={{
             minWidth: 44,
             minHeight: 44,

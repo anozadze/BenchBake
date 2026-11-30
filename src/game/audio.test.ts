@@ -188,6 +188,20 @@ describe('audio: autoplay gate (nothing before first interaction)', () => {
     expect(loops.length).toBe(2);
   });
 
+  it('decodes via the CALLBACK form when the promise form is unavailable (older WebKit)', async () => {
+    // Callback-only decodeAudioData: returns undefined, invokes the success cb.
+    ctxInstance.decodeAudioData = ((_raw: ArrayBuffer, ok?: (b: unknown) => void) => {
+      setTimeout(() => ok?.({ fakeBuffer: true }), 0);
+      return undefined;
+    }) as unknown as FakeAudioContext['decodeAudioData'];
+    unlock();
+    setMuted(false);
+    playCue('ui-click');
+    await flush();
+    await flush();
+    expect(ctxInstance.sources.filter((s) => !s.loop)).toHaveLength(1); // still played
+  });
+
   it('degrades to a silent no-op when AudioContext is unavailable', async () => {
     vi.stubGlobal('AudioContext', undefined);
     unlock();

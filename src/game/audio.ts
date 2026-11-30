@@ -131,7 +131,11 @@ interface AudioContextLike {
   resume: () => Promise<void>;
   createBufferSource: () => AudioBufferSourceLike;
   createGain: () => AudioNodeLike & { gain: AudioParamLike };
-  decodeAudioData: (data: ArrayBuffer) => Promise<unknown>;
+  decodeAudioData: (
+    data: ArrayBuffer,
+    successCallback?: (buffer: unknown) => void,
+    errorCallback?: (error: unknown) => void,
+  ) => Promise<unknown>;
   destination: AudioNodeLike;
 }
 
@@ -170,6 +174,43 @@ function audioContextCtor(): (new () => AudioContextLike) | null {
   return typeof ctor === 'function' ? ctor : null;
 }
 
+/**
+ * Decode an ArrayBuffer, supporting BOTH decodeAudioData forms: the modern
+ * promise form and the callback form (older WebKit/Safari return undefined
+ * and only invoke the callbacks — M11 hotfix after the live report).
+ */
+function decodeAudioData(ctx: AudioContextLike, raw: ArrayBuffer): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const ok = (buf: unknown) => {
+      if (!settled) {
+        settled = true;
+        resolve(buf);
+      }
+    };
+    const fail = (err: unknown) => {
+      if (!settled) {
+        settled = true;
+        reject(err instanceof Error ? err : new Error('audio: decodeAudioData failed'));
+      }
+    };
+    let result: unknown;
+    try {
+      result = ctx.decodeAudioData(
+        raw,
+        ok as (buffer: unknown) => void,
+        fail as (error: unknown) => void,
+      );
+    } catch (err) {
+      fail(err);
+      return;
+    }
+    if (result && typeof (result as Promise<unknown>).then === 'function') {
+      (result as Promise<unknown>).then(ok, fail);
+    }
+  });
+}
+
 /** Fetch + decode one WAV, cached by name (lazy: first request only). */
 function loadBuffer(name: string): Promise<unknown> {
   const cached = buffers.get(name);
@@ -179,7 +220,7 @@ function loadBuffer(name: string): Promise<unknown> {
     if (!res.ok) throw new Error(`audio: failed to load ${audioUrl(name)} (${res.status})`);
     const raw = await res.arrayBuffer();
     if (!ctx) throw new Error('audio: no context');
-    return ctx.decodeAudioData(raw);
+    return decodeAudioData(ctx, raw);
   })();
   buffers.set(name, pending);
   // A failed load must not poison the cache forever — drop it so a retry can fetch again.

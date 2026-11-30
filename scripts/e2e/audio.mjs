@@ -127,6 +127,7 @@ function installProbe(page) {
       sourceStarts: 0,
       loopSources: 0,
       decodes: 0,
+      decodePeaks: [],
       fetches: [],
     };
     const probe = window.__audioProbe;
@@ -154,7 +155,20 @@ function installProbe(page) {
           const origDecode = this.decodeAudioData.bind(this);
           this.decodeAudioData = (d) => {
             probe.decodes += 1;
-            return origDecode(d);
+            const r = origDecode(d);
+            if (r && r.then) {
+              r.then((buf) => {
+                // Peak of the DECODED audio — the guard against shipping
+                // silent WAVs (M11 hotfix: headers were valid, samples zero).
+                try {
+                  const ch = buf.getChannelData(0);
+                  let pk = 0;
+                  for (let i = 0; i < ch.length; i += 50) pk = Math.max(pk, Math.abs(ch[i]));
+                  probe.decodePeaks.push(pk);
+                } catch { /* non-audio buffer */ }
+              });
+            }
+            return r;
           };
           const origResume = this.resume.bind(this);
           this.resume = () => {
@@ -272,11 +286,18 @@ async function main() {
     p = await probe(page);
     if (p.sourceStarts < 2) throw new Error(`expected ≥2 started sources (ui-click + oven-start), got ${p.sourceStarts}`);
     if (p.decodes < 2) throw new Error(`expected ≥2 decoded buffers, got ${p.decodes}`);
+    // The decoded audio must be NON-SILENT (peak ≈ 0.5 after normalization).
+    const maxPeak = Math.max(0, ...p.decodePeaks);
+    if (maxPeak < 0.2) throw new Error(`decoded audio is silent (peak ${maxPeak}) — the WAVs ship zero samples`);
     summary.checks.cueFiresAfterToggle = {
       fetches: await audioFetches(page),
       sourceStarts: p.sourceStarts,
       decodes: p.decodes,
+      decodedPeak: maxPeak,
     };
+    // Turning sound ON gives immediate audible feedback (the toggle's own ui-click).
+    const toggleClicks = (await audioFetches(page)).filter((u) => u.includes('ui-click.wav'));
+    if (toggleClicks.length < 1) throw new Error('no ui-click fired on the sound toggle itself');
 
     // Ambient started on unmute (kitchen scene → bakery pad, loop source).
     await until(
