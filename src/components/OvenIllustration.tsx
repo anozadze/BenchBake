@@ -1,6 +1,6 @@
 import type { OvenKind } from '../game/simulation';
 
-import { BakerFigure, useAvatar } from './characters';
+import { BakerFigure, TrayPalm, TRAY_HANDS, useAvatar } from './characters';
 
 /**
  * The four animation phases (owner storyboard, 2026-11-29): idle → loading
@@ -56,15 +56,15 @@ const LAYOUT: Record<
   }
 > = {
   test: {
-    bx: 200, bodyX: 250, bodyW: 160, bodyTop: 64, bodyFill: 'var(--panel)',
+    bx: 204, bodyX: 250, bodyW: 160, bodyTop: 64, bodyFill: 'var(--panel)',
     bodyStroke: INK, cavX: 266, cavY: 96, cavW: 128, cavH: 40, glassDoor: true, knobs: 2,
   },
   service: {
-    bx: 178, bodyX: 226, bodyW: 190, bodyTop: 52, bodyFill: 'var(--panel)',
+    bx: 182, bodyX: 226, bodyW: 190, bodyTop: 52, bodyFill: 'var(--panel)',
     bodyStroke: INK, cavX: 244, cavY: 86, cavW: 154, cavH: 54, glassDoor: true, knobs: 3,
   },
   competition: {
-    bx: 158, bodyX: 206, bodyW: 222, bodyTop: 40, bodyFill: 'var(--oven-warm)',
+    bx: 164, bodyX: 206, bodyW: 222, bodyTop: 40, bodyFill: 'var(--oven-warm)',
     bodyStroke: INK, cavX: 226, cavY: 74, cavW: 180, cavH: 68, glassDoor: false, knobs: 0,
   },
 };
@@ -82,11 +82,15 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
 
   const pose = phase === 'loading' ? 'tray' : phase === 'baking' && L.glassDoor ? 'peek' : 'stand';
 
-  // The tray pose holds the tray at figure-local x 38..86, y 76..86 → scene coords.
-  const trayX = L.bx + 38;
-  const trayY = BY + 76;
+  // Tray geometry (owner fix 2026-11-30: the tray slides FULLY IN and sits
+  // CENTERED in the cavity). The tray pose holds the tray at figure-local
+  // x 38..86, y 76..86; the start position is half-in at the cavity mouth, and
+  // the loading phase slides it by `trayDx` to the cavity center.
   const trayW = 48;
   const trayH = 10;
+  const trayStartX = L.bx + 38; // = cavX - trayW/2: half-in at the mouth
+  const trayCenterX = L.cavX + (L.cavW - trayW) / 2; // centered in the cavity
+  const trayDx = trayCenterX - trayStartX;
 
   return (
     <svg
@@ -172,11 +176,11 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
           />
           {trayInCavity && (
             <g>
-              <rect x={trayX + 14} y={L.cavY + L.cavH - 18} width={trayW} height={trayH} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.6} />
+              <rect x={trayCenterX} y={L.cavY + L.cavH - 18} width={trayW} height={trayH} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.6} />
               {Array.from({ length: 3 }, (_, i) => (
                 <rect
                   key={i}
-                  x={trayX + 18 + i * 15}
+                  x={trayCenterX + 5 + i * 15}
                   y={L.cavY + L.cavH - 25}
                   width={12}
                   height={9}
@@ -233,19 +237,25 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
         </g>
       )}
 
-      {/* the tray at the oven mouth during loading (both hands on its edge) */}
-      {phase === 'loading' && (
-        <g>
-          <rect x={trayX} y={trayY} width={trayW} height={trayH} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.8} />
-          {Array.from({ length: 3 }, (_, i) => (
-            <rect key={i} x={trayX + 5 + i * 15} y={trayY - 8} width={12} height={9} rx={2.5} fill="var(--cocoa)" stroke={INK} strokeWidth={1.2} />
-          ))}
-        </g>
-      )}
-
-      {/* the player's baker (personalized variant) */}
+      {/* the player's baker (personalized variant). During loading the tray +
+          both palms ride one slide group (bb-tray-in, 1.9s — the original
+          timing kept): the palms sit on the tray's rear edge in EVERY frame,
+          so the grip never detaches while the tray slides fully in and centers. */}
       <g transform={`translate(${L.bx}, ${BY})`}>
-        <BakerFigure variant={variant} pose={pose} />
+        <BakerFigure variant={variant} pose={pose} traySlide={pose === 'tray' ? trayDx : undefined} />
+        {phase === 'loading' && (
+          <g
+            className="bb-tray-in"
+            style={{ ['--tray-dx' as string]: `${trayDx}px` } as React.CSSProperties}
+          >
+            <rect x={38} y={76} width={trayW} height={trayH} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.8} />
+            {Array.from({ length: 3 }, (_, i) => (
+              <rect key={i} x={38 + 5 + i * 15} y={76 - 8} width={12} height={9} rx={2.5} fill="var(--cocoa)" stroke={INK} strokeWidth={1.2} />
+            ))}
+            <TrayPalm v={variant} at={TRAY_HANDS[0]} />
+            <TrayPalm v={variant} at={TRAY_HANDS[1]} />
+          </g>
+        )}
       </g>
 
       {/* vignette depth cue */}

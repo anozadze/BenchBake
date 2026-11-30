@@ -74,8 +74,8 @@ function Legs({ bent = false }: { bent?: boolean }) {
 /** Torso (shoulders ≈ 1.6 × head width, tapered to the waist) + apron with
  *  straps over the shoulders + neck + head + arms. `lean` rotates the whole
  *  upper body around the hips (mix / write poses). */
-function Torso({ v, pose }: { v: AvatarVariant; pose: Pose }) {
-  const lean = pose === 'mix' ? -4 : pose === 'write' ? -5 : 0;
+function Torso({ v, pose, traySlide }: { v: AvatarVariant; pose: Pose; traySlide?: number }) {
+  const lean = pose === 'mix' ? -6 : pose === 'write' ? -5 : 0;
   const idle = pose === 'stand';
   return (
     <g transform={lean ? `rotate(${lean} 32 64)` : undefined}>
@@ -96,7 +96,7 @@ function Torso({ v, pose }: { v: AvatarVariant; pose: Pose }) {
         <path d="M24.5,33 L27.5,40.5" stroke={v.strap} strokeWidth={2.6} strokeLinecap="round" fill="none" />
         <path d="M39.5,33 L36.5,40.5" stroke={v.strap} strokeWidth={2.6} strokeLinecap="round" fill="none" />
         <Head v={v} peek={pose === 'peek'} />
-        <ArmsForPose v={v} pose={pose} />
+        <ArmsForPose v={v} pose={pose} traySlide={traySlide} />
       </g>
     </g>
   );
@@ -138,11 +138,19 @@ interface ArmSpec {
   tool?: (v: AvatarVariant) => React.JSX.Element;
   /** Hand rests on something flat (tray edge / bowl rim / pad). */
   flat?: boolean;
+  /**
+   * Tray-slide support (owner fix 2026-11-30): the forearm stroke is extended
+   * by `reach` and the palm is NOT drawn here — the scene draws the palm inside
+   * the sliding tray group, so the hand rides the tray edge in every frame
+   * (grip-correct through the whole slide).
+   */
+  reach?: Pt;
 }
 
 function Arm({ spec, v }: { spec: ArmSpec; v: AvatarVariant }) {
-  const { s, e, w, cls, tool, flat } = spec;
+  const { s, e, w, cls, tool, flat, reach } = spec;
   const mid: Pt = [(e[0] + w[0]) / 2, (e[1] + w[1]) / 2];
+  const wristEnd: Pt = reach ? [w[0] + reach[0], w[1] + reach[1]] : w;
   return (
     <>
       {/* upper arm (sleeve) */}
@@ -153,20 +161,44 @@ function Arm({ spec, v }: { spec: ArmSpec; v: AvatarVariant }) {
         style={cls ? { transformBox: 'view-box', transformOrigin: `${e[0]}px ${e[1]}px` } : undefined}
       >
         {tool?.(v)}
-        {/* sleeve ends mid-forearm, then skin */}
+        {/* sleeve ends mid-forearm, then skin (extended by `reach` for the
+            tray slide: the palm slides along this stroke) */}
         <line x1={e[0]} y1={e[1]} x2={mid[0]} y2={mid[1]} stroke={v.apron} strokeWidth={6.5} strokeLinecap="round" />
-        <line x1={mid[0]} y1={mid[1]} x2={w[0]} y2={w[1]} stroke={v.skin} strokeWidth={5} strokeLinecap="round" />
-        {/* mitten hand: palm over the tool handle, thumb notch, finger lines */}
-        <circle cx={w[0]} cy={w[1]} r={4.4} fill={v.skin} stroke={INK} strokeWidth={1.5} />
-        <circle cx={w[0] + 2.6} cy={w[1] - 1.8} r={1.9} fill={v.skin} stroke={INK} strokeWidth={1.2} />
-        {!flat && (
+        <line x1={mid[0]} y1={mid[1]} x2={wristEnd[0]} y2={wristEnd[1]} stroke={v.skin} strokeWidth={5} strokeLinecap="round" />
+        {!reach && (
+          /* mitten hand: palm over the tool handle, thumb notch, finger lines */
           <>
-            <line x1={w[0] - 2.2} y1={w[1] - 1.2} x2={w[0] + 2.4} y2={w[1] - 2.6} stroke={INK} strokeWidth={1} strokeLinecap="round" />
-            <line x1={w[0] - 1.8} y1={w[1] + 1.4} x2={w[0] + 2.8} y2={w[1] - 0.2} stroke={INK} strokeWidth={1} strokeLinecap="round" />
+            <circle cx={w[0]} cy={w[1]} r={4.4} fill={v.skin} stroke={INK} strokeWidth={1.5} />
+            <circle cx={w[0] + 2.6} cy={w[1] - 1.8} r={1.9} fill={v.skin} stroke={INK} strokeWidth={1.2} />
+            {!flat && (
+              <>
+                <line x1={w[0] - 2.2} y1={w[1] - 1.2} x2={w[0] + 2.4} y2={w[1] - 2.6} stroke={INK} strokeWidth={1} strokeLinecap="round" />
+                <line x1={w[0] - 1.8} y1={w[1] + 1.4} x2={w[0] + 2.8} y2={w[1] - 0.2} stroke={INK} strokeWidth={1} strokeLinecap="round" />
+              </>
+            )}
           </>
         )}
       </g>
     </>
+  );
+}
+
+/** The tray pose's palm positions (the scene's slide group renders the hands here). */
+export const TRAY_HANDS: readonly Pt[] = [
+  [41, 80],
+  [44, 82],
+];
+
+/** One mitten palm for the tray-slide group (drawn inside the sliding group). */
+export function TrayPalm({ v, at }: { v: AvatarVariant; at: Pt }) {
+  const [x, y] = at;
+  return (
+    <g>
+      <circle cx={x} cy={y} r={4.4} fill={v.skin} stroke={INK} strokeWidth={1.5} />
+      <circle cx={x + 2.6} cy={y - 1.8} r={1.9} fill={v.skin} stroke={INK} strokeWidth={1.2} />
+      <line x1={x - 2.2} y1={y - 1.2} x2={x + 2.4} y2={y - 2.6} stroke={INK} strokeWidth={1} strokeLinecap="round" />
+      <line x1={x - 1.8} y1={y + 1.4} x2={x + 2.8} y2={y - 0.2} stroke={INK} strokeWidth={1} strokeLinecap="round" />
+    </g>
   );
 }
 
@@ -196,37 +228,44 @@ function pencilTool(wrist: Pt, tip: Pt) {
 /* Pose library — one construction, absolute coords in 0 0 64 110      */
 /* ------------------------------------------------------------------ */
 
-function ArmsForPose({ v, pose }: { v: AvatarVariant; pose?: Pose }) {
+function reachFor(_pose: Pose, traySlide: number | undefined): Pt {
+  return traySlide ? [traySlide, 0] : [0, 0];
+}
+
+function ArmsForPose({ v, pose, traySlide }: { v: AvatarVariant; pose?: Pose; traySlide?: number }) {
   // Default (stand): arms hang at the sides.
   const L: ArmSpec = { s: [20.5, 35], e: [17.5, 46], w: [19, 57] };
   const R: ArmSpec = { s: [43.5, 35], e: [46.5, 46], w: [45, 57] };
   switch (pose) {
     case 'mix':
-      // Mixing arm (right) bent at the elbow, spoon IN the bowl AND in the
-      // hand; left hand steadies the bowl rim. Bowl anchor (scene-drawn) ≈
-      // local (16, 92) — on the counter line (y≈102).
+      // Working AT the work table (owner fix 2026-11-30): the bowl stands ON
+      // the table surface, the mixing hand holds the spoon IN the batter, the
+      // other hand steadies the bowl rim, torso leaning over the bowl. Bowl
+      // anchor (scene-drawn table-top) ≈ local (16, 70); rim at y≈64.
       return (
         <>
-          <Arm v={v} spec={{ ...L, e: [12, 58], w: [14, 86], flat: true }} />
+          <Arm v={v} spec={{ ...L, e: [12, 50], w: [14, 64], flat: true }} />
           <Arm
             v={v}
             spec={{
               s: R.s,
-              e: [48, 62],
-              w: [30, 82],
+              e: [48, 52],
+              w: [30, 62],
               cls: 'wb-spoon-arm',
-              tool: () => spoonTool([30, 82], [19, 91]),
+              tool: () => spoonTool([30, 62], [19, 69]),
             }}
           />
         </>
       );
     case 'tray':
       // Both hands on the tray's near edge; the scene draws the tray at local
-      // x 40..88, y 78..84 and slides tray+hand-palms into the oven mouth.
+      // x 38..86, y 76..86 and slides tray + palms (rendered via TRAY_HANDS in
+      // the scene's slide group) fully into the cavity. `reach` extends the
+      // forearm strokes so the palms stay on the strokes through the slide.
       return (
         <>
-          <Arm v={v} spec={{ ...L, e: [30, 60], w: [41, 80], flat: true }} />
-          <Arm v={v} spec={{ s: R.s, e: [47, 57], w: [44, 82], flat: true }} />
+          <Arm v={v} spec={{ ...L, e: [30, 60], w: TRAY_HANDS[0], flat: true, reach: reachFor(pose, traySlide) }} />
+          <Arm v={v} spec={{ s: R.s, e: [47, 57], w: TRAY_HANDS[1], flat: true, reach: reachFor(pose, traySlide) }} />
         </>
       );
     case 'peek':
@@ -302,13 +341,22 @@ function ArmsForPose({ v, pose }: { v: AvatarVariant; pose?: Pose }) {
 /* The figure                                                          */
 /* ------------------------------------------------------------------ */
 
-export function BakerFigure({ variant, pose = 'stand' }: { variant: AvatarVariant; pose?: Pose }) {
+export function BakerFigure({
+  variant,
+  pose = 'stand',
+  traySlide,
+}: {
+  variant: AvatarVariant;
+  pose?: Pose;
+  /** Tray-slide distance (local units): the tray pose's palms ride the slide. */
+  traySlide?: number;
+}) {
   const bent = pose === 'tray';
   return (
     <g>
       <GroundShadow />
       <Legs bent={bent} />
-      <Torso v={variant} pose={pose} />
+      <Torso v={variant} pose={pose} traySlide={traySlide} />
     </g>
   );
 }

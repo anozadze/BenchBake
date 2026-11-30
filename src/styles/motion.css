@@ -56,6 +56,17 @@
   transition: transform 250ms ease;
   transform-box: view-box;
 }
+
+/* Oven loading slide (owner fix 2026-11-30 — the tray slides fully in and sits
+   centered in the cavity). Original 1.9s timing kept; the distance comes from
+   the scene via --tray-dx. The palms ride the same group (grip in every frame). */
+.bb-tray-in {
+  animation: bb-tray-in 1.9s ease both;
+}
+@keyframes bb-tray-in {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--tray-dx, 70px)); }
+}
 .bb-arm--reach {
   transform: rotate(-20deg);
 }
@@ -140,6 +151,7 @@
   .bb-steam,
   .bb-stir,
   .bb-bake-fill,
+  .bb-tray-in,
   .bb-pop-in,
   .wb-forearm--stir,
   .wb-spoon-arm,

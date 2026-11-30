@@ -14,18 +14,21 @@ import { BakerFigure, useAvatar } from './characters';
 
 const INK = 'var(--wb-ink)';
 
-/** Figure placement: feet (local y=102) on the counter/floor line y=150. */
-const BX = 292;
+/** Figure placement: feet (local y=102) on the floor line y=150. */
+const BX = 312;
 const BY = 48;
+/** The work table: top surface at world y = BY + 78 = 126 (the mix pose's bowl
+ *  stands ON it — owner fix 2026-11-30). */
+const TABLE_TOP = 126;
 
 export function BakeryIllustration() {
   const variant = useAvatar();
   // Pose anchors in figure-local coords → scene coords: the mix pose's bowl
-  // anchor is local (16, 92), so the scene bowl sits at BX+16, BY+92 and the
-  // spoon (drawn inside the figure's hand group — grip-correct in every frame)
-  // lands in the batter.
+  // anchor is local (16, 70) — the bowl stands ON the work table (top y=126),
+  // and the spoon (drawn inside the figure's hand group — grip-correct in every
+  // frame) lands in the batter. Table surface = local y 78.
   const bowlCx = BX + 16;
-  const bowlCy = BY + 92;
+  const bowlCy = BY + 70;
 
   return (
     <svg
@@ -82,7 +85,12 @@ export function BakeryIllustration() {
       <ellipse cx="104" cy="144" rx="13" ry="7" fill="#f3b13c" stroke={INK} strokeWidth={1.8} />
       <ellipse cx="132" cy="145" rx="9" ry="6" fill="#fffaf0" stroke={INK} strokeWidth={1.8} />
 
-      {/* mixing bowl on the counter — the spoon tip lands inside it */}
+      {/* work table — the baker works AT it: top at y=126, legs to the floor */}
+      <rect x={268} y={TABLE_TOP} width={74} height={8} rx={4} fill="#c98a4b" stroke={INK} strokeWidth={1.8} />
+      <rect x={272} y={TABLE_TOP + 8} width={7} height={150 - TABLE_TOP - 8} fill="#a06a35" stroke={INK} strokeWidth={1.6} />
+      <rect x={330} y={TABLE_TOP + 8} width={7} height={150 - TABLE_TOP - 8} fill="#a06a35" stroke={INK} strokeWidth={1.6} />
+
+      {/* mixing bowl standing ON the table surface — the spoon tip lands inside it */}
       <path
         d={`M ${bowlCx - 13} ${bowlCy - 6} Q ${bowlCx - 13} ${bowlCy + 8} ${bowlCx} ${bowlCy + 8} Q ${bowlCx + 13} ${bowlCy + 8} ${bowlCx + 13} ${bowlCy - 6} Z`}
         fill="var(--panel)"
