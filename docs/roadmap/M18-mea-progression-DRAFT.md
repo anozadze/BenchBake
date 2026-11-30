@@ -26,6 +26,15 @@ questions and the constraint frame; it becomes the binding spec after the owner'
 6. **Constraints check**: does either item change what the PAPER's learning goals require, or
    are they strictly formative scaffolding around the existing goals?
 
+## Proposed answers (DRAFT — prepared by the M12 session 2026-11-30 while the owner is away; owner confirms/edits at review. Concept lock stands: nothing here is binding until the owner answers.)
+
+1. **MEA = Model-Eliciting Activity — confirmed reading.** It matches the paper's assessment language (teams produce an artifact that reveals their model). The Competition Kitchen is the natural eliciting context.
+2. **Ask for a written protocol sheet** (temps, times, order — filled before the blind bake) **plus a one-line post-bake justification** ("why do you expect this tray to match the Service Oven's?"). The protocol sheet directly serves the paper's "protocol reproducibility between labs" goal; the prediction-vs-actual check already exists as the jury reveal's map comparison, so no separate prediction artifact is needed.
+3. **Placement:** protocol sheet in the pre-competition prep (Competition Kitchen sidebar); the filled artifact is shown next to the actual tasting map at the jury reveal. Insight screen stays as-is.
+4. **Grading: formative/ungraded for the first pass.** The jury score stays sim-derived (determinism constraint: any graded artifact must compute from serializable state — a free-text sheet cannot). A later pass could stamp certification on MEA completion, but not in the first implementation.
+5. **Deepen via replay tiers + persistent baker profile.** Qualifier → higher-stress replay tiers with new drift events, and a rank/title per certification + best scores — both already have plumbing (save state, scores table, rooms board). Unlockables tied to certification are a later pass; the classroom ladder already exists as the M15 room board.
+6. **Constraints check: both items are formative scaffolding around the existing goals** (protocol reproducibility via the sheet; the MEA artifact reveals the team's model of the oven). No new teaching concepts, no sim changes.
+
 ## Constraint frame (binding for whoever implements)
 
 - Concept lock: no new teaching concepts beyond the paper (GDE bridging, protocol

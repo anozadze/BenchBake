@@ -51,3 +51,11 @@ create policy "saves: anon update" on public.saves
   for update to anon
   using (true)
   with check (true);
+
+-- Table-level privileges for the anon role. RLS policies alone do NOT grant
+-- access: a table created through the SQL editor has no default grants for
+-- anon, and PostgREST then answers 401 "permission denied for table saves"
+-- even with a valid policy (this was the live deployment's 401 at M15 — the
+-- migration had run, the grants did not exist). Grants are idempotent.
+grant usage on schema public to anon;
+grant insert, select, update on public.saves to anon;

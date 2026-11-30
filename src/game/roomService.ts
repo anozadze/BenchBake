@@ -25,6 +25,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isValidName } from './scoreService';
 import { decodeResultCode } from './resultCode';
+import { isCloudUnavailableError } from './cloudError';
 
 /* ============================================================================
  * TYPES
@@ -230,6 +231,7 @@ async function postRoomEvent(event: QueuedEvent): Promise<CloudResult<null>> {
       certification: event.input.certification === true,
       source: 'player',
     });
+    if (isCloudUnavailableError(error)) return { ok: false, offline: true };
     if (error) return { ok: false, error: error.message };
     return { ok: true, data: null };
   } catch {
@@ -348,6 +350,7 @@ export async function fetchRoomEvents(room: string): Promise<CloudResult<RoomEve
       .eq('room', room)
       .order('created_at', { ascending: false })
       .limit(50);
+    if (isCloudUnavailableError(error)) return { ok: false, offline: true };
     if (error) return { ok: false, error: error.message };
     return { ok: true, data: (data ?? []).map(toRoomEventRow) };
   } catch {
