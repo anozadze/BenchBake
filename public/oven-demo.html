@@ -193,13 +193,15 @@ readable: trays are visible through the glass / mouth, matching how <code>OvenWi
         <rect x="94" y="58" width="8" height="72" rx="4" fill="#f0e2c2" stroke="#202020" stroke-width="1.8"/>
         <!-- steel divider -->
         <line x1="220" y1="52" x2="220" y2="126" stroke="#a9825f" stroke-width="3"/>
-        <!-- BAKE COMPARTMENT (right) — glow + roasting dish, through glass -->
+        <!-- BAKE COMPARTMENT (right) — the roasting dish sits ON the stone bake
+             surface (ledge), ABOVE the flame chamber — never inside the fire -->
         <rect x="228" y="62" width="116" height="64" rx="6" fill="#3c2413" stroke="#a9825f" stroke-width="3"/>
         <rect x="234" y="68" width="104" height="52" rx="4" fill="url(#sn-cav)" class="demo-glow" opacity="0.8"/>
-        <rect x="244" y="104" width="84" height="11" rx="3" fill="#5d3d24" stroke="#202020" stroke-width="1.6"/>
-        <rect x="250" y="97" width="20" height="9" rx="2.5" fill="#c05000" stroke="#202020" stroke-width="1.2"/>
-        <rect x="274" y="97" width="20" height="9" rx="2.5" fill="#e07000" stroke="#202020" stroke-width="1.2"/>
-        <rect x="298" y="97" width="20" height="9" rx="2.5" fill="#c05000" stroke="#202020" stroke-width="1.2"/>
+        <rect x="234" y="94" width="104" height="5" rx="2" fill="#f0e2c2" stroke="#202020" stroke-width="1.4"/>
+        <rect x="244" y="85" width="84" height="9" rx="3" fill="#5d3d24" stroke="#202020" stroke-width="1.6"/>
+        <rect x="250" y="78" width="20" height="8" rx="2.5" fill="#c05000" stroke="#202020" stroke-width="1.2"/>
+        <rect x="274" y="78" width="20" height="8" rx="2.5" fill="#e07000" stroke="#202020" stroke-width="1.2"/>
+        <rect x="298" y="78" width="20" height="8" rx="2.5" fill="#c05000" stroke="#202020" stroke-width="1.2"/>
         <!-- glass door over the bake compartment + its handle -->
         <rect x="224" y="58" width="124" height="72" rx="8" fill="rgba(32,24,16,0.30)" stroke="#202020" stroke-width="2.5"/>
         <path d="M 238 70 l 13 21" stroke="#fffaf0" stroke-width="3.5" stroke-linecap="round" opacity="0.35"/>
@@ -209,7 +211,7 @@ readable: trays are visible through the glass / mouth, matching how <code>OvenWi
         <rect x="128" y="136" width="56" height="6" rx="3" fill="#f0e0b0" stroke="#202020" stroke-width="1.6"/>
         <rect x="256" y="136" width="56" height="6" rx="3" fill="#f0e0b0" stroke="#202020" stroke-width="1.6"/>
       </svg>
-      <figcaption class="cap"><span>Proposed restyle</span><span class="new">from ovens/medium.jpg</span></figcaption>
+      <figcaption class="cap"><span>Proposed restyle — roasting dish on the bake surface above the fire</span><span class="new">from ovens/medium.jpg</span></figcaption>
     </figure>
   </div>
 </section>
@@ -271,16 +273,18 @@ readable: trays are visible through the glass / mouth, matching how <code>OvenWi
           <line x1="176" y1="92" x2="176" y2="108"/><line x1="264" y1="92" x2="264" y2="108"/>
           <line x1="158" y1="108" x2="158" y2="124"/><line x1="220" y1="108" x2="220" y2="124"/><line x1="282" y1="108" x2="282" y2="124"/>
         </g>
-        <!-- hearth glow + flames -->
-        <ellipse cx="220" cy="122" rx="66" ry="13" fill="url(#cn-hearth)" class="demo-glow"/>
-        <path d="M 192 120 c -7 -11 4 -16 2 -27 c 9 7 13 13 11 24 c 7 -5 7 -11 6 -18 c 9 9 9 20 0 29 c -7 7 -16 7 -19 -8 z" fill="#e07000" stroke="#202020" stroke-width="1.6" stroke-linejoin="round"/>
-        <path d="M 216 122 c -5 -9 3 -12 2 -21 c 7 5 10 10 9 19 c 5 -3 5 -9 5 -14 c 7 7 7 15 0 23 c -6 6 -13 5 -16 -7 z" fill="#f0c070"/>
-        <path d="M 238 120 c -4 -7 2 -9 1 -16 c 5 4 7 7 6 13 c 4 -2 4 -7 4 -10 c 5 5 5 11 -1 16 c -4 4 -8 3 -10 -3 z" fill="#fbe8c8"/>
-        <!-- tray with brownies on the hearth — interior stays readable -->
-        <rect x="192" y="118" width="56" height="8" rx="3" fill="#f0c070" stroke="#202020" stroke-width="1.6"/>
-        <rect x="197" y="111" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
-        <rect x="213" y="111" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
-        <rect x="229" y="111" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
+        <!-- flame chamber at the hearth (bottom of the mouth) -->
+        <ellipse cx="220" cy="134" rx="60" ry="11" fill="url(#cn-hearth)" class="demo-glow"/>
+        <path d="M 196 134 c -7 -11 4 -16 2 -27 c 9 7 13 13 11 24 c 7 -5 7 -11 6 -18 c 9 9 9 20 0 29 c -7 7 -16 7 -19 -8 z" fill="#e07000" stroke="#202020" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M 220 136 c -5 -9 3 -12 2 -21 c 7 5 10 10 9 19 c 5 -3 5 -9 5 -14 c 7 7 7 15 0 23 c -6 6 -13 5 -16 -7 z" fill="#f0c070"/>
+        <path d="M 240 134 c -4 -7 2 -9 1 -16 c 5 4 7 7 6 13 c 4 -2 4 -7 4 -10 c 5 5 5 11 -1 16 c -4 4 -8 3 -10 -3 z" fill="#fbe8c8"/>
+        <!-- stone bake ledge ABOVE the fire — the tray with brownies sits on it
+             (bake surface above the flame chamber, per ovens/large.jpg) -->
+        <rect x="150" y="100" width="140" height="6" rx="3" fill="#f0e2c2" stroke="#202020" stroke-width="1.6"/>
+        <rect x="192" y="91" width="56" height="9" rx="3" fill="#f0c070" stroke="#202020" stroke-width="1.6"/>
+        <rect x="197" y="84" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
+        <rect x="213" y="84" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
+        <rect x="229" y="84" width="13" height="8" rx="2.5" fill="#6b4a2f" stroke="#202020" stroke-width="1.1"/>
         <!-- brass towel rail + towel -->
         <rect x="150" y="138" width="140" height="6" rx="3" fill="#f0c070" stroke="#202020" stroke-width="1.8"/>
         <path d="M 206 138 h 24 v 14 q -12 4 -24 0 z" fill="#f0e0b0" stroke="#202020" stroke-width="1.6"/>
@@ -293,7 +297,7 @@ readable: trays are visible through the glass / mouth, matching how <code>OvenWi
           <line x1="359" y1="60" x2="373" y2="60" stroke="#a06a35" stroke-width="1.6"/>
         </g>
       </svg>
-      <figcaption class="cap"><span>Proposed restyle</span><span class="new">from ovens/large.jpg</span></figcaption>
+      <figcaption class="cap"><span>Proposed restyle — tray on the bake ledge above the flames</span><span class="new">from ovens/large.jpg</span></figcaption>
     </figure>
   </div>
 </section>

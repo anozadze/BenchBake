@@ -43,7 +43,6 @@
   @media (max-width:760px){ .wrap{grid-template-columns:1fr} }
   h1{margin:0; font-family:var(--font-display); font-weight:800; font-size:20px}
   .sub{margin:2px 0 0; font-size:12.5px; color:var(--cocoa)}
-  /* old vs new comparison strip */
   .compare{display:grid; grid-template-columns:1fr 1fr; gap:12px; grid-column:1 / -1}
   @media (max-width:560px){ .compare{grid-template-columns:1fr} }
   .cmp{border-radius:16px; overflow:hidden; border:1.5px solid var(--wb-border); background:var(--wb-hint)}
@@ -53,7 +52,6 @@
     background:var(--panel-soft);
   }
   .cap .new{color:var(--accent-dark); font-weight:800}
-  /* stage */
   .art{border-radius:18px; overflow:hidden; border:1.5px solid var(--wb-border); box-shadow:var(--wb-shadow); background:var(--wb-hint)}
   .art svg{display:block; width:100%; height:auto}
   .readout{
@@ -62,7 +60,6 @@
   }
   .readout b{color:var(--choc); font-family:var(--font-display)}
   .poses{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
-  /* option groups */
   .group{margin-top:12px}
   .group h2{margin:0 0 6px; font-family:var(--font-display); font-weight:800; font-size:14px; color:var(--choc)}
   .opts{display:flex; flex-wrap:wrap; gap:8px}
@@ -76,15 +73,22 @@
   .opt:focus-visible{ outline:3px solid var(--accent-dark); outline-offset:2px }
   .opt .sw{flex:none; display:inline-flex}
   .presets .opt{ font-family:var(--font-display); font-weight:700 }
-  /* proposed rule changes */
+  .checks{
+    margin-top:10px; padding:10px 12px; background:var(--wb-hint); border:1.5px solid var(--wb-hint-border);
+    border-radius:12px; font-size:12px; color:var(--cocoa);
+  }
+  .checks h2{margin:0 0 4px; font-family:var(--font-display); font-weight:800; font-size:12.5px; color:var(--choc)}
+  .checks ul{margin:0; padding:0; list-style:none}
+  .checks li{margin:2px 0}
+  .checks .ok{color:var(--choc)}
+  .checks.fail{border-color:var(--bad)}
+  .checks .fail li.bad{color:var(--choc); font-weight:700}
   .rules{margin:14px 0 0; padding:12px 14px; background:var(--wb-hint); border:1.5px dashed var(--wb-hint-border); border-radius:14px; font-size:12.5px; color:var(--cocoa)}
   .rules h2{margin:0 0 6px; font-family:var(--font-display); font-weight:800; font-size:13.5px; color:var(--choc)}
   .rules ol{margin:0; padding-left:18px}
   .rules li{margin:3px 0}
   .rules code{font-size:11px}
   .foot{font-size:11.5px;color:var(--cocoa);max-width:920px;text-align:center;margin-top:14px}
-  /* motion (mirrors src/styles/motion.css; the tool lives inside the animated
-     hand group so the grip stays correct in every frame) */
   @keyframes wb-spoon-sweep { 0%,100%{transform:rotate(-5deg)} 50%{transform:rotate(5deg)} }
   .wb-spoon-arm{ animation:wb-spoon-sweep 2.6s ease-in-out infinite; transform-box:view-box }
   @keyframes bb-steam { 0%{opacity:0; transform:translateY(4px)} 35%{opacity:.75} 100%{opacity:0; transform:translateY(-8px)} }
@@ -97,16 +101,17 @@
 </head>
 <body>
 
-<p class="note"><b>Character personalization — new shape probe</b> for BenchBake. The owner's target
-(<code>references/characters/baker-flat-vector-proportions-target.png</code>: natural ~7-head proportions, realistic-but-flat
-hands and stance) replaces the current <code>src/components/characters.tsx</code> figure — shown <b>old vs new</b> below.
-Pick top to bottom (skin → hair → colour → apron), a pose, or a complete baker; clicking any option re-renders live.
-Photo refs for natural female characters and real actions: <code>baker-photo-female-peel-load.png</code>,
-<code>baker-photo-female-tray-carry.png</code>.</p>
+<p class="note"><b>Character personalization — new shape probe</b> for BenchBake (owner revision 2: slimmer torso,
+visible waist→hip silhouette, corrected poses, color-named aprons). Target:
+<code>references/characters/baker-flat-vector-proportions-target.png</code> (natural ~7-head proportions, realistic-but-flat
+hands); old vs new shown below. Photo refs for natural female characters and real actions:
+<code>baker-photo-female-peel-load.png</code>, <code>baker-photo-female-tray-carry.png</code>. Pick top to bottom
+(skin → hair → colour → apron), a pose, or a complete baker; every click re-renders live and re-runs the
+<b>pose-contact checks</b> (owner-requested: contact mistakes can't ship silently — same checks run in
+<code>npm test</code> via <code>public/character-poses.js</code>).</p>
 
 <div class="wrap">
 
-  <!-- old vs new comparison (the "new" side follows the live selection) -->
   <div class="compare">
     <figure class="cmp" style="margin:0">
       <div id="old-fig" role="img" aria-label="Current in-game figure (characters.tsx, M12 shape)"></div>
@@ -118,16 +123,18 @@ Photo refs for natural female characters and real actions: <code>baker-photo-fem
     </figure>
   </div>
 
-  <!-- live stage -->
   <section aria-label="Your baker, live preview">
     <h1>Your baker</h1>
     <p class="sub">New natural shape, grip-correct hands. Switch pose to see the actions.</p>
     <div class="art" id="stage"></div>
     <div class="poses" id="pose-opts" role="group" aria-label="Pose"></div>
     <p class="readout" id="readout" aria-live="polite"></p>
+    <div class="checks" id="checks" data-testid="pose-contact-checks">
+      <h2>Pose-contact checks (live)</h2>
+      <ul id="checks-list"></ul>
+    </div>
   </section>
 
-  <!-- controls -->
   <section aria-label="Customization options">
     <div class="group presets">
       <h2>Complete bakers (one click)</h2>
@@ -154,9 +161,9 @@ Photo refs for natural female characters and real actions: <code>baker-photo-fem
       <h2>Proposed construction-rule changes (for the benchbake-characters skill, after owner confirmation)</h2>
       <ol>
         <li><b>Head-to-body ratio:</b> head ≈ 1/5 of height → ≈ <b>1/7</b> (head r=10.5 in a 150-unit figure; canvas <code>0 0 64 110</code> → <code>0 0 72 150</code>).</li>
-        <li><b>Shoulders:</b> 1.6× head width → <b>2.0× head width</b>; torso tapers to a defined waist, then hips over the legs.</li>
-        <li><b>Limb taper:</b> uniform 6.5-unit strokes → tapered segments (upper arm 7u → forearm 4.6u skin; thigh 8u → shin 6u), elbow/knee joints visibly overlap.</li>
-        <li><b>Hand construction:</b> mitten circle + thumb notch → realistic-but-flat hand: palm + 3 fingers with separation lines + thumb; when gripping, fingers wrap <i>over</i> the handle (handle → palm → finger lines, grip-correct in every frame).</li>
+        <li><b>Shoulders + torso:</b> 1.6× head width, blocky torso → slimmer shoulders (≈1.7× head width) with a <b>visible waist→hip silhouette</b> (shoulders 34u → waist 24u → hips 30u) so the body reads torso / waist / hips — matters for female-presenting variants.</li>
+        <li><b>Limb taper:</b> uniform 6.5-unit strokes → tapered segments (upper arm 6.6u → forearm 4.4u skin; thigh 7.4u → shin 5.6u), elbow/knee joints visibly overlap.</li>
+        <li><b>Hand construction:</b> mitten circle + thumb notch → realistic-but-flat hand: palm + 3 fingers with separation lines + thumb; when gripping, fingers wrap <i>over</i> the handle (handle → palm → finger lines). Pose-contact checks (blade-in-bowl, hand-on-handle, hands-on-tray/peel, feet grounded) are enforced in <code>public/character-poses.js</code> + <code>npm test</code>.</li>
         <li><b>Feet:</b> plain rounded rects → shoe with toe box + heel, both feet planted on the floor line above the ground shadow.</li>
         <li><b>Clothing layering:</b> apron as the whole torso → shirt base with apron bib + waist skirt + shoulder straps; sleeves end mid-forearm, skin forearm below.</li>
       </ol>
@@ -169,6 +176,7 @@ Warm Bakery flat-2D language (soft shapes, --wb-ink outlines, --wb-* palette) at
 combination can later be wired into <code>src/game/avatar.ts</code> + <code>characters.tsx</code> without a redraw once the
 skill amendment is confirmed. Text uses the locked §3 inks (§9 floors); illustration uses the §12 --wb-* tokens.</p>
 
+<script src="character-poses.js"></script>
 <script>
 'use strict';
 
@@ -199,11 +207,12 @@ const HAIR_COLORS = [
   { id: 'honey',    label: 'Honey',    hex: '#d9a05b' },
 ];
 
+/* Apron options are labeled with plain color descriptors (owner feedback). */
 const APRONS = [
-  { id: 'tangerine', label: 'Tangerine apron', apron: '#e07000', strap: '#c05000' },
-  { id: 'teal',      label: 'Teal apron',      apron: '#3f7f8c', strap: '#2f6470' },
-  { id: 'leaf',      label: 'Leaf apron',      apron: '#7aa05a', strap: '#5d7f45' },
-  { id: 'cream',     label: 'Cream apron',     apron: '#fffaf0', strap: '#d8cbb0' },
+  { id: 'orange', label: 'Orange apron', apron: '#e07000', strap: '#c05000' },
+  { id: 'blue',   label: 'Blue apron',   apron: '#3f7f8c', strap: '#2f6470' },
+  { id: 'green',  label: 'Green apron',  apron: '#7aa05a', strap: '#5d7f45' },
+  { id: 'white',  label: 'White apron',  apron: '#fffaf0', strap: '#d8cbb0' },
 ];
 
 const POSES = [
@@ -225,8 +234,10 @@ const PRESETS = [
 const state = { skin: 0, hair: 0, hairColor: 1, apron: 0, preset: 'sunny', pose: 'stir' };
 
 /* ================================================================== */
-/* NEW figure — natural ~7-head proportions, realistic-but-flat hands. */
-/* viewBox 0 0 72 150, floor line y=148.                               */
+/* NEW figure — natural ~7-head proportions, slim torso with a        */
+/* visible waist→hip silhouette, realistic-but-flat hands.            */
+/* viewBox 0 0 72 150, floor line y=148. Anchors match                 */
+/* public/character-poses.js (the pose-contact checks read them).      */
 /* ================================================================== */
 
 const INK = '#202020';
@@ -235,7 +246,6 @@ const TROUSERS = '#4a3524';
 const SHOE = '#2f1e10';
 const PEEL_WOOD = '#c98a4b';
 
-/** Hair sits ON the head circle (cx=36 cy=14.5 r=10.5) — never replaces it. */
 function hairSVG(style, color) {
   const cap = `<path d="M25.8,12.5 Q26.5,4 36,4 Q45.5,4 46.2,12.5 Q41,8.4 36,8.4 Q31,8.4 25.8,12.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
   switch (style) {
@@ -266,28 +276,25 @@ function hairSVG(style, color) {
   }
 }
 
-/** Realistic-but-flat hand: palm + 3 fingers + thumb. When `grip` is set the
- *  tool handle was drawn BEFORE this, so the palm sits over the handle and
- *  the finger lines over the palm — grip-correct. */
-function handSVG(x, y, angDeg, grip) {
+/** Realistic-but-flat hand: palm + 3 fingers + thumb. The tool handle was
+ *  drawn BEFORE this, so the palm sits over the handle and the finger lines
+ *  over the palm — grip-correct. */
+function handSVG(x, y, angDeg, skin) {
   const a = (angDeg * Math.PI) / 180;
-  const fx = Math.cos(a), fy = Math.sin(a);       // along the arm
-  const px = -fy, py = fx;                        // across the palm
-  const lines = grip ? 3 : 3;
+  const fx = Math.cos(a), fy = Math.sin(a);
+  const px = -fy, py = fx;
   let fingers = '';
-  for (let i = 0; i < lines; i++) {
+  for (let i = 0; i < 3; i++) {
     const t = -2.2 + i * 2.2;
     fingers += `<line x1="${x + px * t - fx * 1.2}" y1="${y + py * t - fy * 1.2}" x2="${x + px * t + fx * 3.4}" y2="${y + py * t + fy * 3.4}" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>`;
   }
   return `<g transform="rotate(${angDeg} ${x} ${y})">
-    <ellipse cx="${x}" cy="${y}" rx="4.9" ry="4" fill="${'SKIN'}" stroke="${INK}" stroke-width="1.4"/>
-    <circle cx="${x + 4.2}" cy="${y - 2.4}" r="1.8" fill="${'SKIN'}" stroke="${INK}" stroke-width="1.1"/>
+    <ellipse cx="${x}" cy="${y}" rx="4.9" ry="4" fill="${skin}" stroke="${INK}" stroke-width="1.4"/>
+    <circle cx="${x + 4.2}" cy="${y - 2.4}" r="1.8" fill="${skin}" stroke="${INK}" stroke-width="1.1"/>
     ${fingers}
   </g>`;
 }
 
-/** One arm: shoulder → elbow (shirt sleeve) → wrist (skin below mid-forearm),
- *  optional tool drawn inside the forearm group before the palm (grip rule). */
 function armNewSVG(c, s, e, w, opts = {}) {
   const mid = [(e[0] + w[0]) / 2, (e[1] + w[1]) / 2];
   const ang = Math.atan2(w[1] - e[1], w[0] - e[0]) * 57.3;
@@ -298,59 +305,60 @@ function armNewSVG(c, s, e, w, opts = {}) {
     tool = `<line x1="${w[0]}" y1="${w[1]}" x2="${tip[0]}" y2="${tip[1]}" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>` +
       `<ellipse cx="${tip[0]}" cy="${tip[1]}" rx="3.6" ry="2.8" fill="#a89a80" stroke="${INK}" stroke-width="1" transform="rotate(${tang} ${tip[0]} ${tip[1]})"/>`;
   }
-  if (opts.peelAt) {
-    // the long wooden peel passes through BOTH hands; drawn per-hand here is
-    // wrong — the peel is drawn once in the figure, hands grip over it.
-  }
-  const palm = opts.flat ? '' : handSVG(w[0], w[1], ang, !!opts.grip).replaceAll('SKIN', c.skin);
-  return `<line x1="${s[0]}" y1="${s[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${SHIRT}" stroke-width="7" stroke-linecap="round"/>` +
-    `<g class="${opts.cls || ''}" ${opts.cls ? `style="transform-origin:${e[0]}px ${e[1]}px"` : ''}>` +
-    tool +
-    `<line x1="${e[0]}" y1="${e[1]}" x2="${mid[0]}" y2="${mid[1]}" stroke="${SHIRT}" stroke-width="6.4" stroke-linecap="round"/>` +
-    `<line x1="${mid[0]}" y1="${mid[1]}" x2="${w[0]}" y2="${w[1]}" stroke="${c.skin}" stroke-width="4.6" stroke-linecap="round"/>` +
+  const palm = opts.flat ? '' : handSVG(w[0], w[1], ang, c.skin);
+  return `<line x1="${s[0]}" y1="${s[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${SHIRT}" stroke-width="6.6" stroke-linecap="round"/>` +
+    `<g class="${opts.cls || ''}" ${opts.cls ? `style="transform-origin:${e[0]}px ${e[1]}px"` : ''}>` + tool +
+    `<line x1="${e[0]}" y1="${e[1]}" x2="${mid[0]}" y2="${mid[1]}" stroke="${SHIRT}" stroke-width="6" stroke-linecap="round"/>` +
+    `<line x1="${mid[0]}" y1="${mid[1]}" x2="${w[0]}" y2="${w[1]}" stroke="${c.skin}" stroke-width="4.4" stroke-linecap="round"/>` +
     palm + `</g>`;
 }
 
-/** Legs: tapered two-segment legs + shoe shapes planted on the floor line. */
 function legsNewSVG(bent) {
   const L = bent ? { h: [30, 90], k: [24, 116], a: [26, 140], shoeX: 19.5 } : { h: [30, 90], k: [28.5, 118], a: [29, 141], shoeX: 22.5 };
   const R = bent ? { h: [42, 90], k: [48, 114], a: [45, 140], shoeX: 38.5 } : { h: [42, 90], k: [43.5, 118], a: [43, 141], shoeX: 36 };
   const leg = (g) =>
-    `<line x1="${g.h[0]}" y1="${g.h[1]}" x2="${g.k[0]}" y2="${g.k[1]}" stroke="${TROUSERS}" stroke-width="8" stroke-linecap="round"/>` +
-    `<line x1="${g.k[0]}" y1="${g.k[1]}" x2="${g.a[0]}" y2="${g.a[1]}" stroke="${TROUSERS}" stroke-width="6" stroke-linecap="round"/>` +
+    `<line x1="${g.h[0]}" y1="${g.h[1]}" x2="${g.k[0]}" y2="${g.k[1]}" stroke="${TROUSERS}" stroke-width="7.4" stroke-linecap="round"/>` +
+    `<line x1="${g.k[0]}" y1="${g.k[1]}" x2="${g.a[0]}" y2="${g.a[1]}" stroke="${TROUSERS}" stroke-width="5.6" stroke-linecap="round"/>` +
     `<rect x="${g.shoeX}" y="139.5" width="13.5" height="7" rx="3.4" fill="${SHOE}"/>`;
   return leg(L) + leg(R);
 }
 
-/** The NEW figure in the requested pose. Pose anchors are figure-local. */
 function figureNewSVG(c, pose) {
   const lean = pose === 'stir' ? -6 : pose === 'peel' ? -8 : pose === 'tray' ? -3 : 0;
   const bent = pose === 'tray' || pose === 'peel';
+  const headTilt = pose === 'peel' ? ' transform="rotate(-7 36 26)"' : '';
   let arms = '';
-  let props = '';
+  let under = '';   // drawn before the arms (the peel handle — hands grip over it)
+  let props = '';   // drawn after the arms (the tray — palms rest on its edge)
   if (pose === 'stir') {
+    // spoon blade submerged in the batter (tip below the rim, inside the bowl),
+    // gripping hand ON the handle, other hand on the bowl rim OUTSIDE the bowl
     arms =
-      armNewSVG(c, [17.5, 38], [8, 60], [4, 90], { flat: true }) +
-      armNewSVG(c, [54.5, 38], [64, 56], [46, 80], { cls: 'wb-spoon-arm', spoon: true, spoonTip: [10, 94], grip: true });
+      armNewSVG(c, [17.5, 38], [8, 58], [-11, 89], { flat: true }) +
+      armNewSVG(c, [54.5, 38], [64, 56], [46, 80], { cls: 'wb-spoon-arm', spoon: true, spoonTip: [6, 93] });
   } else if (pose === 'tray') {
     arms =
-      armNewSVG(c, [17.5, 38], [24, 56], [32, 72], { grip: true }) +
-      armNewSVG(c, [54.5, 38], [66, 54], [74, 72], { grip: true });
+      armNewSVG(c, [17.5, 38], [24, 56], [32, 72], {}) +
+      armNewSVG(c, [54.5, 38], [64, 54], [74, 72], {});
     props = `<rect x="26" y="70" width="54" height="11" rx="3" fill="#5d3d24" stroke="${INK}" stroke-width="1.8"/>
       <rect x="31" y="63" width="13" height="9" rx="2.5" fill="#6b4a2f" stroke="${INK}" stroke-width="1.2"/>
       <rect x="47" y="63" width="13" height="9" rx="2.5" fill="#6b4a2f" stroke="${INK}" stroke-width="1.2"/>
       <rect x="63" y="63" width="13" height="9" rx="2.5" fill="#6b4a2f" stroke="${INK}" stroke-width="1.2"/>`;
   } else if (pose === 'peel') {
-    // the long peel is drawn FIRST; both hands grip over it (grip rule)
-    const p1 = [8, 100], p2 = [68, 26];
-    const ang = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]) * 57.3;
-    props = `<g transform="rotate(${ang} ${p1[0]} ${p1[1]})">
-        <line x1="${p1[0]}" y1="${p1[1]}" x2="${p2[0]}" y2="${p2[1]}" stroke="${PEEL_WOOD}" stroke-width="4" stroke-linecap="round"/>
-        <ellipse cx="${p1[0] - 4}" cy="${p1[1]}" rx="7.5" ry="5.2" fill="${PEEL_WOOD}" stroke="${INK}" stroke-width="1.6"/>
+    // peel load (rebuilt from baker-photo-female-peel-load.png): baker beside the
+    // oven, BOTH hands on the long handle, blade low carrying the loaf INTO the
+    // mouth, body leaning into the push, head watching the loaf, feet grounded
+    const h1 = [-52, 104], h2 = [64, 36];
+    const ang = Math.atan2(h2[1] - h1[1], h2[0] - h1[0]) * 57.3;
+    under = `<g>
+        <line x1="${h1[0]}" y1="${h1[1]}" x2="${h2[0]}" y2="${h2[1]}" stroke="${PEEL_WOOD}" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="${h1[0]}" cy="${h1[1]}" rx="9" ry="5.5" fill="${PEEL_WOOD}" stroke="${INK}" stroke-width="1.6" transform="rotate(${ang} ${h1[0]} ${h1[1]})"/>
+        <circle cx="-46" cy="110" r="6" fill="#f0e0b0" stroke="${INK}" stroke-width="1.5"/>
+        <path d="M-49 107 q3 -2.5 6 0" stroke="#c98a4b" stroke-width="1.4" fill="none" stroke-linecap="round"/>
       </g>`;
     arms =
-      armNewSVG(c, [17.5, 38], [20, 58], [30, 74], { grip: true }) +
-      armNewSVG(c, [54.5, 38], [62, 44], [54, 47], { grip: true });
+      armNewSVG(c, [17.5, 38], [10, 54], [12, 67], {}) +
+      armNewSVG(c, [54.5, 38], [48, 44], [41, 50], {});
   } else {
     arms =
       armNewSVG(c, [17.5, 38], [14, 58], [16, 78], {}) +
@@ -361,19 +369,22 @@ function figureNewSVG(c, pose) {
     ${legsNewSVG(bent)}
     <g transform="${lean ? `rotate(${lean} 36 88)` : ''}">
       <rect x="33.2" y="23" width="5.6" height="9" fill="${c.skin}"/>
-      <path d="M16,36 Q36,27.5 56,36 L52.5,82 Q36,88 19.5,82 Z" fill="${SHIRT}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M21,62 L51,62 L53,84 Q36,90 19,84 Z" fill="${c.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M27.5,38 L44.5,38 L43.5,64 L28.5,64 Z" fill="${c.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M23.5,34.5 L28,40" stroke="${c.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-      <path d="M48.5,34.5 L44,40" stroke="${c.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
-      <circle cx="36" cy="14.5" r="10.5" fill="${c.skin}" stroke="${INK}" stroke-width="2"/>
-      <circle cx="26.2" cy="15.5" r="2.1" fill="${c.skin}" stroke="${INK}" stroke-width="1.2"/>
-      ${hairSVG(c.hairId, c.hairColorHex)}
-      <circle cx="32.4" cy="14.8" r="1.35" fill="${INK}"/>
-      <circle cx="39.6" cy="14.8" r="1.35" fill="${INK}"/>
-      <path d="M30.6,11.6 q1.8,-1.2 3.4,-0.4" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>
-      <path d="M40,11.2 q1.6,-0.8 3.4,0.4" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>
-      <path d="M32.8,19 Q36,21.6 39.2,19" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M19,36 Q36,28 53,36 L48,62 Q47,68 50,76 L51.5,84 Q36,90 20.5,84 L22,76 Q25,68 24,62 Z" fill="${SHIRT}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M24,62 L48,62 L51,84 Q36,90 21,84 Z" fill="${c.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M28,38 L44,38 L43,63 L29,63 Z" fill="${c.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M24.5,34.5 L28.5,40" stroke="${c.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <path d="M47.5,34.5 L43.5,40" stroke="${c.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <g${headTilt}>
+        <circle cx="36" cy="14.5" r="10.5" fill="${c.skin}" stroke="${INK}" stroke-width="2"/>
+        <circle cx="26.2" cy="15.5" r="2.1" fill="${c.skin}" stroke="${INK}" stroke-width="1.2"/>
+        ${hairSVG(c.hairId, c.hairColorHex)}
+        <circle cx="32.4" cy="14.8" r="1.35" fill="${INK}"/>
+        <circle cx="39.6" cy="14.8" r="1.35" fill="${INK}"/>
+        <path d="M30.6,11.6 q1.8,-1.2 3.4,-0.4" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M40,11.2 q1.6,-0.8 3.4,0.4" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>
+        <path d="M32.8,19 Q36,21.6 39.2,19" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      </g>
+      ${under}
       ${arms}
       ${props}
     </g>
@@ -381,9 +392,7 @@ function figureNewSVG(c, pose) {
 }
 
 /* ================================================================== */
-/* OLD figure — the current in-game shape (characters.tsx M12, stand, */
-/* chef hat), rendered static for the side-by-side comparison.         */
-/* viewBox 0 0 64 110.                                                 */
+/* OLD figure — current in-game shape (static comparison).             */
 /* ================================================================== */
 
 function figureOldSVG(v) {
@@ -423,18 +432,18 @@ function figureOldSVG(v) {
 /* ================================================================== */
 
 const BX = 258, BY = 22;           // new figure: feet (local 148) on floor y=170
-const OLD_BX = 30, OLD_BY = 30;    // old figure: feet (local 102) on floor y=132 in its own panel
 
 function sceneNewSVG(c, pose) {
   const bowl = pose === 'stir';
-  const bowlCx = BX + 8, bowlCy = BY + 96;    // stir-pose bowl anchor, on the table, left of the legs
-  const tableTop = 126;
+  const bowlCx = BX + 6, bowlRimCy = BY + 90, tableTop = BY + 104;  // bowl sits ON the table
+  const peel = pose === 'peel';
   return `<svg viewBox="0 0 396 200" aria-hidden="true">
     <defs>
       <linearGradient id="n-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
       <radialGradient id="n-vig" cx="0.5" cy="0.42" r="0.85">
         <stop offset="0.62" stop-color="#5b3a1e" stop-opacity="0"/><stop offset="1" stop-color="#5b3a1e" stop-opacity="0.14"/>
       </radialGradient>
+      <radialGradient id="n-hearth" cx="0.5" cy="0.85" r="0.85"><stop offset="0" stop-color="#fbe8c8"/><stop offset="0.5" stop-color="#e07000"/><stop offset="1" stop-color="#3c2413"/></radialGradient>
     </defs>
     <rect width="396" height="200" fill="url(#n-wall)"/>
     <rect x="24" y="40" width="128" height="8" rx="4" fill="#c98a4b" stroke="${INK}" stroke-width="1.6"/>
@@ -450,23 +459,35 @@ function sceneNewSVG(c, pose) {
     <rect y="175" width="396" height="25" fill="#c05000" opacity="0.28"/>
     <rect x="24" y="152" width="34" height="18" rx="4" fill="#5b3a1e" stroke="${INK}" stroke-width="1.8"/>
     <ellipse cx="104" cy="164" rx="13" ry="7" fill="#f3b13c" stroke="${INK}" stroke-width="1.8"/>
+    ${peel ? `
+    <!-- deck oven the baker loads (peel-load pose, per baker-photo-female-peel-load.png) -->
+    <rect x="140" y="40" width="110" height="130" rx="9" fill="#5d3d24" stroke="${INK}" stroke-width="2.5"/>
+    <g stroke="#c05000" stroke-width="1.4" opacity="0.55">
+      <line x1="144" y1="56" x2="246" y2="56"/><line x1="144" y1="72" x2="246" y2="72"/><line x1="144" y1="88" x2="246" y2="88"/>
+      <line x1="144" y1="104" x2="246" y2="104"/><line x1="144" y1="120" x2="246" y2="120"/><line x1="144" y1="136" x2="246" y2="136"/><line x1="144" y1="152" x2="246" y2="152"/>
+    </g>
+    <path d="M 160 170 L 160 110 Q 160 88 195 88 Q 230 88 230 110 L 230 170 Z" fill="#3c2413" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+    <ellipse cx="195" cy="158" rx="30" ry="10" fill="url(#n-hearth)" class="demo-glow"/>
+    <path d="M 184 158 c -5 -8 3 -11 2 -19 c 6 5 9 9 8 16 c 4 -3 4 -7 4 -11 c 6 6 6 13 0 19 c -5 5 -11 4 -14 -3 z" fill="#e07000" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M 202 160 c -3 -6 2 -8 1 -14 c 4 4 6 6 5 11 c 3 -2 3 -5 3 -8 c 4 4 4 9 -1 13 c -3 3 -7 2 -8 -2 z" fill="#f0c070"/>
+    ` : `
     <rect x="206" y="${tableTop}" width="104" height="8" rx="4" fill="#c98a4b" stroke="${INK}" stroke-width="1.8"/>
     <rect x="210" y="${tableTop + 8}" width="7" height="${170 - tableTop - 8}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
     <rect x="296" y="${tableTop + 8}" width="7" height="${170 - tableTop - 8}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
-    ${bowl ? `<path d="M ${bowlCx - 14} ${bowlCy - 8} Q ${bowlCx - 14} ${bowlCy + 6} ${bowlCx} ${bowlCy + 6} Q ${bowlCx + 14} ${bowlCy + 6} ${bowlCx + 14} ${bowlCy - 8} Z" fill="#fffaf0" stroke="${INK}" stroke-width="2.2"/>
-    <ellipse cx="${bowlCx}" cy="${bowlCy - 8}" rx="14" ry="4.4" fill="#8a5a2b" stroke="${INK}" stroke-width="1.8"/>
-    <ellipse cx="${bowlCx - 3}" cy="${bowlCy - 9}" rx="5" ry="1.7" fill="#a9744a"/>
+    ${bowl ? `<path d="M ${bowlCx - 14} ${bowlRimCy} Q ${bowlCx - 14} ${tableTop} ${bowlCx} ${tableTop} Q ${bowlCx + 14} ${tableTop} ${bowlCx + 14} ${bowlRimCy} Z" fill="#fffaf0" stroke="${INK}" stroke-width="2.2"/>
+    <ellipse cx="${bowlCx}" cy="${bowlRimCy}" rx="14" ry="4.4" fill="#8a5a2b" stroke="${INK}" stroke-width="1.8"/>
+    <ellipse cx="${bowlCx - 3}" cy="${bowlRimCy - 1}" rx="5" ry="1.7" fill="#a9744a"/>
     <g fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" opacity="0.8">
-      <path class="bb-steam" d="M ${bowlCx - 5} ${bowlCy - 16} c 3 -4 -3 -7 0 -11"/>
-      <path class="bb-steam bb-steam-2" d="M ${bowlCx + 6} ${bowlCy - 17} c 3 -4 -3 -7 0 -11"/>
+      <path class="bb-steam" d="M ${bowlCx - 5} ${bowlRimCy - 8} c 3 -4 -3 -7 0 -11"/>
+      <path class="bb-steam bb-steam-2" d="M ${bowlCx + 6} ${bowlRimCy - 9} c 3 -4 -3 -7 0 -11"/>
     </g>` : ''}
+    `}
     <g transform="translate(${BX}, ${BY})">${figureNewSVG(c, pose)}</g>
     <rect width="396" height="200" fill="url(#n-vig)"/>
   </svg>`;
 }
 
 function sceneOldSVG() {
-  // the current BakeryIllustration-style backdrop, old figure standing
   return `<svg viewBox="0 0 396 200" aria-hidden="true">
     <defs>
       <linearGradient id="o-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
@@ -487,7 +508,7 @@ function bareNewSVG(c) {
 }
 
 /* ================================================================== */
-/* Controls                                                            */
+/* Controls + live pose-contact checks                                 */
 /* ================================================================== */
 
 function headSwatchNew(hairId, colorHex, skinHex) {
@@ -522,6 +543,21 @@ function currentConfig() {
   return { skin: skin.hex, hairId: hair.id, hairColorHex: hc.hex, apron: apron.apron, strap: apron.strap };
 }
 
+function renderChecks() {
+  const checks = globalThis.BB_POSE_CONTACT_CHECK(state.pose);
+  const allOk = checks.every(k => k.ok);
+  const list = document.getElementById('checks-list');
+  list.innerHTML = checks.map(k =>
+    `<li class="${k.ok ? 'ok' : 'bad'}">${k.ok ? '✓' : '✗'} ${k.name} <span style="opacity:.75">— ${k.detail}</span></li>`
+  ).join('');
+  const panel = document.getElementById('checks');
+  panel.classList.toggle('fail', !allOk);
+  panel.setAttribute('aria-live', 'polite');
+  if (!allOk) console.error('POSE CONTACT CHECK FAILED for pose', state.pose, checks);
+  else console.assert(true);
+  return allOk;
+}
+
 function render() {
   const c = currentConfig();
   document.getElementById('stage').innerHTML = sceneNewSVG(c, state.pose);
@@ -532,6 +568,7 @@ function render() {
     `<b>${p ? p.label : 'Custom'}</b> — ${SKINS[state.skin].label.toLowerCase()} skin, ` +
     `${HAIRSTYLES[state.hair].label.toLowerCase()} ${HAIR_COLORS[state.hairColor].label.toLowerCase()} hair, ` +
     `${APRONS[state.apron].label.toLowerCase()}, pose: ${POSES.find(x => x.id === state.pose).label}`;
+  renderChecks();
   const mark = (containerId, key) => {
     for (const b of document.getElementById(containerId).children)
       b.setAttribute('aria-pressed', b.dataset.key === key ? 'true' : 'false');
