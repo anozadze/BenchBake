@@ -10,7 +10,7 @@ From an empty repo to the owner's definition of "final game", in small, session-
 
 **Phase 1 ≈ 10 min and Phase 2 ≈ 10 min of *pure gameplay*** (menus, intros and failure-insight screens are extra on top). Normal playing speed, measured, not estimated.
 
-- **Phase 1:** 2–3 qualifier rounds + final; round lengths and per-oven time costs are tuned (M04/M05) to land the full phase at ≈10 min of gameplay. Keep the oven cost ratio roughly Test : Service : Competition ≈ 1 : 3 : 7 within a round.
+- **Phase 1:** 2–3 qualifier rounds + final; round lengths and per-oven time costs are tuned (M04/M05) to land the full phase at ≈10 min of gameplay. Oven cost ratio within a round is Test : Service : Competition = 1 : 3 : 10 in the shipped build (owner decision 2026-11-29, overrides the old ≈1 : 3 : 7 in the briefs; see DECISIONS.md and `src/game/simulation.ts`).
 - **Phase 2:** up to 3 instruction-card iterations. Certification loop sized to ≈6–7 min, the two drift episodes together ≈3–4 min — both inside the same ≈10 min budget.
 - Playtime measurement is part of the acceptance criteria of M05, M09 and M13 (timed full playthroughs at normal speed).
 
