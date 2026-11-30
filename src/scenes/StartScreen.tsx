@@ -5,6 +5,8 @@ import { AvatarPicker, BakerFigure } from '../components/characters';
 import { AVATARS } from '../game/avatar';
 import { formatCode } from '../game/saveService';
 import { getRoom } from '../game/roomService';
+
+import { BUILD_STAMP } from '../game/versionCheck';
 import type { LocalSave } from '../game/saveFile';
 
 /** Result of the async continue-code load, rendered inline (never an alert). */
@@ -264,6 +266,16 @@ export function StartScreen({
       <ChunkyButton ghost testId="start-tour" onClick={onShowTour}>
         👋 Show me around
       </ChunkyButton>
+
+      {/* Cache-busting build stamp: lets the owner (and support) see which
+          build a phone is actually running when a cached shell is suspected.
+          Small, non-intrusive; --cocoa on the page = 6.6:1 (§9 floor met). */}
+      <p
+        data-testid="build-badge"
+        style={{ margin: 0, fontSize: 11, color: 'var(--cocoa)', fontFamily: 'var(--font-body)' }}
+      >
+        Build {BUILD_STAMP}
+      </p>
       <style>{`
         /* Keyboard focus indicator (STYLE.md §9): inline outline:none kills the
            default ring, so restore it for keyboard focus only (accent-dark is

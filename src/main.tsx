@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+
+import { VersionToast } from './components/VersionToast';
 import { parseTurboFactor, setTurboFactor } from './game/store';
 import './styles/tokens.css';
 import './styles/motion.css';
@@ -13,5 +15,8 @@ setTurboFactor(parseTurboFactor(window.location.search));
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    {/* Stale-shell detection (cache-busting): mounted above every route so a
+        cached SPA shell on any screen can offer the reload. */}
+    <VersionToast />
   </StrictMode>,
 );
