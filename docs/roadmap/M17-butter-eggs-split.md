@@ -48,4 +48,4 @@ Roadmap position: after M15, BEFORE M10 — every later milestone tunes on the f
       coerce migration); 121+ tests green; build green.
 - [x] e2e: win + all failure paths + franchise + franchise-fragile green at turbo=10;
       background turbo=1 pacing re-run logged in DECISIONS.md (target still 10 ± 2 min).
-- [ ] playtest-reviewer verdict PASS; M17 ☑ in ROADMAP.md; decisions appended; committed.
+- [x] playtest-reviewer verdict PASS; M17 ☑ in ROADMAP.md; decisions appended; committed.
