@@ -54,6 +54,8 @@ import { Jury } from './scenes/Jury';
 import { InsightScreen } from './scenes/InsightScreen';
 import type { OvenKind } from './game/simulation';
 import { StartScreen, type CodeEntryResult } from './scenes/StartScreen';
+import { WarmStory } from './components/WarmStory';
+import { hasSeenStory, isStoryAutoSkipped, markStorySeen } from './game/storySeen';
 import { Scoreboard, type BoardRowView, type BoardStatus } from './scenes/Scoreboard';
 import { RoomBoard } from './components/RoomBoard';
 import { FranchiseHandover } from './scenes/FranchiseHandover';
@@ -1036,6 +1038,12 @@ export function App() {
   // M14: "Show me around" (StartScreen) → replay the tour over the live
   // scenes. Flavor follows the save: a Phase 2 save gets the delta tour.
   const [tourRequest, setTourRequest] = useState<TourRequest>(null);
+  // Landing pass (vibe/landing-pixel-intro, restyled to Warm Bakery): the
+  // kickoff story plays before a fresh campaign, ONCE per device (persisted
+  // flag), skippable, replayable from the start screen. Harness runs (any
+  // ?turbo=… URL) skip it deterministically. `target` remembers where to go
+  // after the story: into the fresh kitchen ('play') or back to the cards.
+  const [story, setStory] = useState<null | { target: 'start' | 'play' }>(null);
 
   // M11: audio unlocks on the FIRST user interaction (pointerdown/keydown) —
   // browser autoplay policy. Before it, every playCue/setAmbient call is
@@ -1127,7 +1135,7 @@ export function App() {
           saved={saved}
           cloudConfigured={cloudConfigured}
           avatar={state.avatar}
-          onPickAvatar={(index) => dispatch({ type: 'setAvatar', index })}
+          onPickAvatar={(patch) => dispatch({ type: 'setAvatar', patch })}
           playerName={state.playerName}
           onSetStartName={(name) => dispatch({ type: 'setStartName', name })}
           onContinue={() => {
@@ -1135,7 +1143,15 @@ export function App() {
             dispatch({ type: 'hydrateSave', state: saved.state });
             setPhase('play');
           }}
-          onStartNew={() => setPhase('play')}
+          onStartNew={() => {
+            // Kickoff story first for a fresh device (shown once, persisted);
+            // harness runs (?turbo) and returning players go straight in.
+            if (!hasSeenStory() && !isStoryAutoSkipped(window.location.search)) {
+              setStory({ target: 'play' });
+            } else {
+              setPhase('play');
+            }
+          }}
           onEnterCode={enterCode}
           onShowTour={() => {
             // Replay the tour over the live scenes (M14: replayable from the
@@ -1145,7 +1161,18 @@ export function App() {
             setTourRequest(saved?.state.phase === 'franchise' ? 'franchise' : 'phase1');
             setPhase('play');
           }}
+          onShowStory={() => setStory({ target: 'start' })}
         />
+        {story && (
+          <WarmStory
+            onDone={() => {
+              markStorySeen();
+              const target = story.target;
+              setStory(null);
+              if (target === 'play') setPhase('play');
+            }}
+          />
+        )}
       </>
     );
   }

@@ -70,7 +70,7 @@ import {
   type DriftCause,
   type DriftEpisodeProgress,
 } from './driftEpisodes';
-import { coerceAvatar, DEFAULT_AVATAR } from './avatar';
+import { coerceAvatar, DEFAULT_AVATAR, mergeAvatarChoice, type AvatarChoice } from './avatar';
 
 /* ============================================================================
  * TUNABLES
@@ -327,12 +327,15 @@ export interface GameState {
    */
   soundOn: boolean;
   /**
-   * The player's baker avatar (M12 personalization): an index into
-   * AVATARS (src/game/avatar.ts) — skin tone + apron color. Persisted in the
-   * save like the other UI flags; pre-M12 saves coerce to DEFAULT_AVATAR.
-   * Presentation only — the sim never reads it.
+   * The player's baker avatar (M12 personalization; wiring session: the FULL
+   * option matrix — 4 skins × 6 hairstyles × 4 hair colors × 4 aprons +
+   * 6 presets, src/game/avatar.ts): an AvatarChoice (one index per group).
+   * Persisted in the save like the other UI flags; pre-matrix saves held a
+   * NUMBER (old 6-variant index) and coerce to the nearest preset via
+   * LEGACY_AVATAR_MAP (mapping logged in DECISIONS.md). Presentation only —
+   * the sim never reads it.
    */
-  avatar: number;
+  avatar: AvatarChoice;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -450,10 +453,11 @@ export type GameAction =
   /** Toggle the sound preference (M11). Off by default (STYLE.md §8). */
   | { type: 'setSoundOn'; on: boolean }
   /**
-   * Pick the player's baker avatar (M12): `index` is clamped into the
-   * AVATARS range. Presentation only; rides the save.
+   * Pick the player's baker avatar (M12 + wiring session): `patch` merges
+   * into the current AvatarChoice (one field per option group, or a whole
+   * preset choice); every field is clamped into range. Presentation only.
    */
-  | { type: 'setAvatar'; index: number };
+  | { type: 'setAvatar'; patch: Partial<AvatarChoice> };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -496,7 +500,7 @@ export function createInitialState(): GameState {
     franchiseTourSeen: false,
     readAloud: false,
     soundOn: false, // M11: sound OFF by default (STYLE.md §8)
-    avatar: DEFAULT_AVATAR, // M12: default baker variant
+    avatar: { ...DEFAULT_AVATAR }, // M12: default baker variant (full matrix since the wiring session)
   };
 }
 
@@ -1003,8 +1007,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'setAvatar': {
-      const avatar = coerceAvatar(action.index);
-      if (state.avatar === avatar) return state;
+      const avatar = mergeAvatarChoice(state.avatar, action.patch);
+      if (
+        avatar.skin === state.avatar.skin &&
+        avatar.hair === state.avatar.hair &&
+        avatar.hairColor === state.avatar.hairColor &&
+        avatar.apron === state.avatar.apron
+      ) {
+        return state;
+      }
       return { ...state, avatar };
     }
 
@@ -1276,8 +1287,10 @@ export function coerceGameState(raw: unknown): GameState | null {
   // sound stays OFF (STYLE.md §8 default) for old saves too.
   const soundOn = r.soundOn === true;
 
-  // Baker avatar (M12): pre-M12 saves have no `avatar` — the default variant.
-  // Garbage values clamp into range rather than rejecting the whole save.
+  // Baker avatar (M12 + wiring session): pre-matrix saves have no `avatar`
+  // (default) or a NUMBER (old 6-variant index → nearest preset via
+  // LEGACY_AVATAR_MAP); the new object form is field-clamped. Garbage coerces
+  // to the default rather than rejecting the whole save.
   const avatar = coerceAvatar(r.avatar);
 
   // Franchise state (M08): null throughout Phase 1; a saved Phase 2 state is

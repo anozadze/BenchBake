@@ -112,7 +112,7 @@ function JuryTasting() {
       >
         {/* M12: the player's baker judges the tray (pose library, grip-correct) */}
         <span aria-hidden style={{ flex: 'none' }}>
-          <svg viewBox="0 0 64 110" width={56} height={96} style={{ overflow: 'visible' }}>
+          <svg viewBox="0 0 72 150" width={56} height={117} style={{ overflow: 'visible' }}>
             <BakerFigure variant={avatar} pose="judge" />
           </svg>
         </span>

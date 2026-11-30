@@ -13,11 +13,11 @@ export function BakerAvatar({ pose = 'stand', size = 72 }: { pose?: Pose; size?:
   const variant = useAvatar();
   return (
     <svg
-      viewBox="0 0 64 110"
+      viewBox="0 0 72 150"
       width={size}
-      height={(size * 110) / 64}
+      height={(size * 150) / 72}
       role="img"
-      aria-label="Your baker, wearing a chef hat and apron"
+      aria-label="Your baker, with your chosen hairstyle and apron"
       style={{ overflow: 'visible', display: 'block' }}
     >
       <BakerFigure variant={variant} pose={pose} />

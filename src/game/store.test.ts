@@ -33,7 +33,7 @@ import {
   type GameAction,
   type GameState,
 } from './store';
-import { AVATAR_COUNT, DEFAULT_AVATAR } from './avatar';
+import { DEFAULT_AVATAR, PRESETS } from './avatar';
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -667,40 +667,41 @@ describe('sound preference (M11, STYLE.md §8: off by default)', () => {
   });
 });
 
-/* ------------------------------------- M12: baker avatar personalization */
+/* ------------------- M12 + wiring session: baker avatar (full matrix) --- */
 
-describe('baker avatar (M12 personalization, presentation-only flag)', () => {
-  it('createInitialState starts on the default avatar', () => {
-    expect(createInitialState().avatar).toBe(DEFAULT_AVATAR);
-    expect(createInitialState().avatar).toBeGreaterThanOrEqual(0);
-    expect(createInitialState().avatar).toBeLessThan(AVATAR_COUNT);
+describe('baker avatar (full option matrix, presentation-only flag)', () => {
+  it('createInitialState starts on the default avatar choice', () => {
+    expect(createInitialState().avatar).toEqual(DEFAULT_AVATAR);
   });
 
-  it('setAvatar stores the pick and clamps out-of-range indexes; unchanged is a no-op', () => {
-    const s1 = run(createInitialState(), { type: 'setAvatar', index: 3 });
-    expect(s1.avatar).toBe(3);
-    const s2 = run(s1, { type: 'setAvatar', index: 3 });
+  it('setAvatar merges a patch and clamps out-of-range fields; unchanged is a no-op', () => {
+    const s1 = run(createInitialState(), { type: 'setAvatar', patch: { skin: 3 } });
+    expect(s1.avatar).toEqual({ ...DEFAULT_AVATAR, skin: 3 });
+    const s2 = run(s1, { type: 'setAvatar', patch: { skin: 3 } });
     expect(s2).toBe(s1); // unchanged → same state reference (pure reducer)
-    expect(run(s1, { type: 'setAvatar', index: 99 }).avatar).toBe(AVATAR_COUNT - 1);
-    expect(run(s1, { type: 'setAvatar', index: -4 }).avatar).toBe(DEFAULT_AVATAR);
+    expect(run(s1, { type: 'setAvatar', patch: { skin: 99, hair: -4 } }).avatar.skin).toBe(3); // clamped to SKINS range
+    expect(run(s1, { type: 'setAvatar', patch: { hair: -4 } }).avatar.hair).toBe(0);
   });
 
-  it('coerceGameState: a pre-M12 save without avatar loads with the default', () => {
+  it('coerceGameState: a pre-matrix save without avatar loads with the default', () => {
     const legacy = JSON.parse(JSON.stringify(createInitialState())) as Record<string, unknown>;
     delete legacy.avatar;
     const coerced = coerceGameState(legacy);
     expect(coerced).not.toBeNull();
-    expect(coerced!.avatar).toBe(DEFAULT_AVATAR);
+    expect(coerced!.avatar).toEqual(DEFAULT_AVATAR);
   });
 
-  it('coerceGameState: a persisted avatar survives a save round-trip; garbage clamps to range', () => {
-    const picked = run(createInitialState(), { type: 'setAvatar', index: 4 });
+  it('coerceGameState: a persisted matrix choice survives a save round-trip; legacy numbers map to presets; garbage → default', () => {
+    const picked = run(createInitialState(), { type: 'setAvatar', patch: { skin: 2, hair: 4, hairColor: 3, apron: 1 } });
     const back = coerceGameState(JSON.parse(JSON.stringify(picked)));
-    expect(back!.avatar).toBe(4);
+    expect(back!.avatar).toEqual({ skin: 2, hair: 4, hairColor: 3, apron: 1 });
     const garbage = JSON.parse(JSON.stringify(picked)) as Record<string, unknown>;
     garbage.avatar = 'baker';
-    expect(coerceGameState(garbage)!.avatar).toBe(DEFAULT_AVATAR);
-    garbage.avatar = 42;
-    expect(coerceGameState(garbage)!.avatar).toBe(AVATAR_COUNT - 1);
+    expect(coerceGameState(garbage)!.avatar).toEqual(DEFAULT_AVATAR);
+    // legacy numeric form (old 6-variant index) → nearest preset by position
+    garbage.avatar = 4; // old "cocoa" → Willow
+    expect(coerceGameState(garbage)!.avatar).toEqual(PRESETS[4].choice);
+    garbage.avatar = 42; // out-of-range legacy index → clamped → last preset
+    expect(coerceGameState(garbage)!.avatar).toEqual(PRESETS[5].choice);
   });
 });

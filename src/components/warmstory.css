@@ -1,0 +1,178 @@
+/* WarmStory — kickoff story + landing banner, restyled from the merged
+   pixel-art PixelStory (vibe/landing-pixel-intro) to the Warm Bakery flat-2D
+   language: --wb-* tokens, soft shapes, Lexend, smooth gentle motion per
+   STYLE.md §6/§12. Every loop is decorative, never gates input, and switches
+   off under prefers-reduced-motion. */
+
+.ws-story {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: ws-scene-in 300ms ease;
+}
+
+/* The "recede into the background" exit: shrink + fade, then unmount. */
+.ws-story--leaving {
+  animation: ws-story-out 500ms ease forwards;
+}
+
+@keyframes ws-story-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.92); }
+}
+
+@keyframes ws-scene-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.ws-story__stage {
+  width: 100%;
+  max-width: 880px;
+}
+
+.ws-scene {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius);
+  box-shadow: var(--wb-shadow);
+  background: var(--bg);
+}
+
+.ws-story__caption {
+  margin: 18px 0 10px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 19px;
+  color: var(--choc);
+  text-align: center;
+  animation: ws-scene-in 300ms ease;
+}
+
+.ws-story__dots {
+  display: flex;
+  gap: 8px;
+}
+
+.ws-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--panel-soft);
+  box-shadow: inset 0 0 0 2px var(--tan);
+}
+
+.ws-dot--on {
+  background: var(--wb-orange);
+  box-shadow: inset 0 0 0 2px var(--wb-shade);
+}
+
+/* Landing banner: the calm kitchen loop, framed like a panel. */
+.ws-banner {
+  width: 100%;
+  max-width: 1080px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--wb-shadow);
+  border: 2px solid var(--wb-border);
+}
+
+.ws-banner .ws-scene {
+  height: 150px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ---------------------------------------------------------- animations */
+
+/* Gentle idle bob (jurors tasting). */
+.ws-bob {
+  animation: ws-bob 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes ws-bob {
+  from { transform: translateY(0); }
+  to { transform: translateY(2px); }
+}
+
+/* Crowd cheer: quick little hops, staggered per character. */
+.ws-cheer {
+  animation: ws-cheer 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes ws-cheer {
+  from { transform: translateY(0); }
+  to { transform: translateY(-5px); }
+}
+
+/* Oven glow fading in (tray went in) or looping softly (idle windows). */
+.ws-glow-in {
+  animation: ws-glow-in 900ms ease 3.2s both;
+}
+
+@keyframes ws-glow-in {
+  from { opacity: 0; }
+  to { opacity: 0.95; }
+}
+
+.ws-glow-loop {
+  animation: ws-glow-loop 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes ws-glow-loop {
+  from { opacity: 0.55; }
+  to { opacity: 0.95; }
+}
+
+/* Tray slide: counter → the bake compartment (inside scene 1's 4.2s window). */
+.ws-tray-in {
+  animation: ws-tray-in 1.4s ease-in 2.2s both;
+}
+
+@keyframes ws-tray-in {
+  from { transform: translateX(0); opacity: 1; }
+  85% { opacity: 1; }
+  to { transform: translateX(96px); opacity: 0; }
+}
+
+/* Score bubbles pop in over the jury. */
+.ws-pop {
+  animation: ws-pop 320ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  transform-origin: center;
+  transform-box: fill-box;
+}
+
+@keyframes ws-pop {
+  from { opacity: 0; transform: scale(0.4); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Confetti falling past the franchise scene. */
+.ws-confetti {
+  animation: ws-confetti 2.4s linear infinite;
+}
+
+@keyframes ws-confetti {
+  from { transform: translateY(-8px); opacity: 1; }
+  80% { opacity: 1; }
+  to { transform: translateY(140px); opacity: 0; }
+}
+
+/* STYLE.md §6/§12: every loop switches off for reduced-motion users; the
+   story still advances (static scenes + captions tell it). */
+@media (prefers-reduced-motion: reduce) {
+  .ws-bob, .ws-cheer, .ws-glow-loop, .ws-confetti, .bb-steam {
+    animation: none;
+  }
+  .ws-glow-in { animation: none; opacity: 0.95; }
+  .ws-tray-in { animation: none; transform: translateX(96px); opacity: 0.9; }
+  .ws-pop { animation-duration: 1ms; }
+  .ws-story--leaving { animation-duration: 1ms; }
+}

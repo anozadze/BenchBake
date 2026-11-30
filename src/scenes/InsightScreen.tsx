@@ -55,7 +55,7 @@ export function InsightScreen() {
     <div data-testid="insight-screen" style={BACKDROP_STYLE}>
       {/* M12: the player's baker writes the lesson down (pose library) */}
       <span aria-hidden style={{ flex: 'none' }}>
-        <svg viewBox="0 0 64 110" width={52} height={90} style={{ overflow: 'visible' }}>
+        <svg viewBox="0 0 72 150" width={52} height={108} style={{ overflow: 'visible' }}>
           <BakerFigure variant={avatar} pose="write" />
         </svg>
       </span>
