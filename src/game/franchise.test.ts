@@ -47,7 +47,8 @@ import {
 const WINNING_BATTER: BatterParams = {
   chocolate: IDEAL_RECIPE.chocolate,
   flour: IDEAL_RECIPE.flour,
-  binder: IDEAL_RECIPE.binder,
+  eggs: IDEAL_RECIPE.eggs,
+  butter: IDEAL_RECIPE.butter,
   evenness: 100,
 };
 const WINNING_SETTINGS = { heat: 50, humidity: 0, fan: 100 };
@@ -192,11 +193,12 @@ describe('franchise: the card tension (freedom vs. exactness)', () => {
     const pinned = effectiveBatter(kitchenProfile('mill'), exactCard(WINNING_SETTINGS), WINNING_BATTER);
     expect(pinned.chocolate).toBe(WINNING_BATTER.chocolate);
     expect(pinned.flour).toBe(WINNING_BATTER.flour);
-    expect(pinned.binder).toBe(WINNING_BATTER.binder);
+    expect(pinned.eggs).toBe(WINNING_BATTER.eggs);
+    expect(pinned.butter).toBe(WINNING_BATTER.butter);
     expect(pinned.evenness).toBe(WINNING_BATTER.evenness); // spread pinned → card's evenness
 
     const free = effectiveBatter(kitchenProfile('mill'), freeCard(), WINNING_BATTER);
-    expect(free.flour).toBe(Math.min(100, WINNING_BATTER.flour + 6)); // the mill's flour habit
+    expect(free.flour).toBe(Math.min(100, WINNING_BATTER.flour + 10)); // the mill's flour habit
     expect(free.evenness).toBe(kitchenProfile('mill').habitEvenness); // wobbly old mixer
   });
 

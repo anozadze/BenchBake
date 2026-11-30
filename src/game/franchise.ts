@@ -125,6 +125,8 @@ export interface KitchenVoice {
   raw: string;
   burnt: string;
   soggy: string;
+  /** M17: the tray fell apart — egg-starved glue (crumble defect family). */
+  crumbly: string;
   gooey: string;
   crisp: string;
   good: string;
@@ -212,6 +214,7 @@ export const KITCHENS: KitchenProfile[] = [
       raw: 'Ours came out a little shy in the middle — no idea why.',
       burnt: 'A bit dark on the edges for our taste, but we followed the card.',
       soggy: 'The bottoms sat a touch wet. Old building, damp mornings.',
+      crumbly: 'It fell apart when we cut it — did the card skip the eggs?',
       gooey: 'Nice and gooey in the middle, just how we like it.',
       crisp: 'Edges came out crisp — we call that the good bit.',
       good: 'That tray looks exactly like the picture you sent.',
@@ -226,13 +229,14 @@ export const KITCHENS: KitchenProfile[] = [
     // house rule, free hands will over-bake.
     equipmentBias: { heat: 10, humidity: 0, fan: 0 },
     habitSettings: { heat: 55, humidity: 10, fan: 30 },
-    habitBatterDrift: { binder: 5 }, // "we always add the extra knob of butter"
+    habitBatterDrift: { butter: 16 }, // "we always add the extra knob of butter"
     habitEvenness: 80,
     houseLine: 'We always give it a few extra minutes — house rule.',
     voice: {
       raw: 'Underdone? Not in this house — we bake until it is DONE done.',
       burnt: 'Dark edges again. That is just how our oven says hello.',
       soggy: 'Wet bottoms — we should have left it in longer.',
+      crumbly: 'Crumbly as shortbread. We would have sworn we followed the card.',
       gooey: 'Soft middle. Granny would have left it in another ten.',
       crisp: 'Crisp edges, the way the regulars like them.',
       good: 'Came out lovely. We wrote the extra minutes into our book.',
@@ -246,13 +250,14 @@ export const KITCHENS: KitchenProfile[] = [
     // Damp old building + a big wobbly mixer: humidity bias, uneven spreading.
     equipmentBias: { heat: 0, humidity: 12, fan: 0 },
     habitSettings: { heat: 45, humidity: 30, fan: 40 },
-    habitBatterDrift: { flour: 6 }, // "a little extra flour, for the altitude"
+    habitBatterDrift: { flour: 10 }, // "a little extra flour, for the altitude"
     habitEvenness: 58,
     houseLine: 'Our mixer does what it wants, but it has never let us down.',
     voice: {
       raw: 'Middle was still wet — the big oven takes its time.',
       burnt: 'Edges caught early. This oven has opinions.',
       soggy: 'Heavy and damp at the base. Rainy week, maybe.',
+      crumbly: 'The whole thing crumbled in the tray. The mixer, probably.',
       gooey: 'Gooey all through. The regulars will fight over those.',
       crisp: 'Crisp outside, and the middle held. A good day.',
       good: 'Even as a church floor. That mixer earned its keep.',
@@ -266,13 +271,14 @@ export const KITCHENS: KitchenProfile[] = [
     // Modern airy fan oven: strong fan, gentler heat.
     equipmentBias: { heat: -5, humidity: 0, fan: 15 },
     habitSettings: { heat: 40, humidity: 15, fan: 85 },
-    habitBatterDrift: { chocolate: -4, binder: -4 }, // "we whip it light on high"
+    habitBatterDrift: { chocolate: -8, butter: -8 }, // "we whip it light on high"
     habitEvenness: 84,
     houseLine: 'We crank the fan — bakes twice as fast, we swear by it.',
     voice: {
       raw: 'Pale in the middle — we pulled it early, the fan usually handles it.',
       burnt: 'Toasty edges! The fan whips that heat right around.',
       soggy: 'Oddly damp at the bottom — first time the fan let us down.',
+      crumbly: 'It just fell apart on us. Never seen the oven do that.',
       gooey: 'Lovely and soft in the middle, barely a minute more needed.',
       crisp: 'Light, crisp, even. The fan makes it easy.',
       good: 'Look at that — even all the way across. Textbook.',
@@ -367,7 +373,8 @@ export function kitchenSeed(
     card.spreadExact ? 'spreadExact' : 'spreadFree',
     batter.chocolate,
     batter.flour,
-    batter.binder,
+    batter.eggs,
+    batter.butter,
     batter.evenness,
   ].join('|');
   return fnv1a(canonical);
@@ -462,6 +469,7 @@ export function staffComments(profile: KitchenProfile, tray: Tray): string[] {
     burntEdge: 'burnt',
     dryCrumb: 'burnt',
     soggyBase: 'soggy',
+    fallsApart: 'crumbly', // M17: the egg-starved crumble family
     crispEdge: 'crisp',
     fudgyJustRight: 'good',
     cakeyJustRight: 'good',

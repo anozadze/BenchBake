@@ -17,7 +17,7 @@ function leanReadout(chocolate: number, flour: number): string {
 }
 
 const KNOBS: Array<{
-  key: 'chocolate' | 'flour' | 'binder';
+  key: 'chocolate' | 'flour' | 'eggs' | 'butter';
   label: string;
   hint: string;
   icon: string;
@@ -38,11 +38,18 @@ const KNOBS: Array<{
     qtyIcon: '🌾',
   },
   {
-    key: 'binder',
-    label: 'Butter & eggs',
-    hint: 'Moisture & binding — wets, holds everything together',
+    key: 'eggs',
+    label: 'Eggs',
+    hint: 'The binder — glues the crumb together. Too few: the tray falls apart',
     icon: '🥚',
     qtyIcon: '🥚',
+  },
+  {
+    key: 'butter',
+    label: 'Butter',
+    hint: 'Moisture & flow — wets the mix. Too much: soggy bottoms',
+    icon: '🧈',
+    qtyIcon: '🧈',
   },
 ];
 
@@ -102,8 +109,9 @@ function LastRoundNotes() {
 /**
  * Bakery — batter tuning scene. The "How a round flows" primer is the
  * shell's persistent FlowCard (fold-in 2026-11-29); this scene holds the
- * three ingredient sliders (with physical quantity icons) and a SEPARATE
- * preparation panel for spreading evenness (owner: "not a true ingredient").
+ * FOUR ingredient sliders (M17 split: eggs and butter are separate knobs,
+ * with physical quantity icons each) and a SEPARATE preparation panel for
+ * spreading evenness (owner: "not a true ingredient").
  * M05: a 'Notes from the last round' panel below the recipe card carries the
  * previous round's jury feedback into the next batter.
  */
@@ -190,7 +198,8 @@ export function Bakery({ onNavigate }: { onNavigate: (scene: string) => void }) 
         >
           <li><PixelIcon name="chocolate" size={14} /> {Math.round(batter.chocolate)} parts chocolate</li>
           <li><PixelIcon name="wheat" size={14} /> {Math.round(batter.flour)} parts flour</li>
-          <li><PixelIcon name="egg" size={14} /> {Math.round(batter.binder)} parts butter &amp; eggs</li>
+          <li><PixelIcon name="egg" size={14} /> {Math.round(batter.eggs)} parts eggs</li>
+          <li><PixelIcon name="butter" size={14} /> {Math.round(batter.butter)} parts butter</li>
           <li><PixelIcon name="spoon" size={14} /> spreading evenness {Math.round(batter.evenness)}/100</li>
         </ul>
       </Panel>

@@ -35,8 +35,14 @@ import {
 
 /* ---------------------------------------------------------------- helpers */
 
-function batterOf(chocolate: number, flour: number, binder: number, evenness: number): BatterParams {
-  return { chocolate, flour, binder, evenness };
+function batterOf(
+  chocolate: number,
+  flour: number,
+  eggs: number,
+  butter: number,
+  evenness: number,
+): BatterParams {
+  return { chocolate, flour, eggs, butter, evenness };
 }
 
 /** Run a list of actions through a fresh reducer starting from `base`. */
@@ -57,15 +63,16 @@ function runBatter(batter: BatterParams): GameState {
     createInitialState(),
     { type: 'setBatter', key: 'chocolate', value: batter.chocolate },
     { type: 'setBatter', key: 'flour', value: batter.flour },
-    { type: 'setBatter', key: 'binder', value: batter.binder },
+    { type: 'setBatter', key: 'eggs', value: batter.eggs },
+    { type: 'setBatter', key: 'butter', value: batter.butter },
     { type: 'setBatter', key: 'evenness', value: batter.evenness },
     { type: 'startRun', oven: 'test' },
     ...Array.from({ length: OVEN_RUN_SECONDS.test }, () => ({ type: 'tick' }) as GameAction),
   );
 }
 
-const FUDGY_BATTER = batterOf(55, 30, 15, 80); // lean = +25 → fudgy
-const CAKEY_BATTER = batterOf(25, 60, 15, 80); // lean = −35 → cakey
+const FUDGY_BATTER = batterOf(55, 30, 7, 8, 80); // lean = +25 → fudgy
+const CAKEY_BATTER = batterOf(25, 60, 7, 8, 80); // lean = −35 → cakey
 
 /* ------------------------------------------------- setBatter / oven settings */
 
@@ -74,7 +81,8 @@ describe('reducer: setBatter and setOvenSetting', () => {
     const s1 = run(createInitialState(), { type: 'setBatter', key: 'chocolate', value: 150 });
     expect(s1.batter.chocolate).toBe(100);
     expect(s1.batter.flour).toBe(createInitialState().batter.flour);
-    expect(s1.batter.binder).toBe(createInitialState().batter.binder);
+    expect(s1.batter.eggs).toBe(createInitialState().batter.eggs);
+    expect(s1.batter.butter).toBe(createInitialState().batter.butter);
     expect(s1.batter.evenness).toBe(createInitialState().batter.evenness);
 
     const s2 = run(createInitialState(), { type: 'setBatter', key: 'flour', value: -5 });
@@ -270,7 +278,8 @@ describe('determinism (two identical runs → identical map)', () => {
     const sequence: GameAction[] = [
       { type: 'setBatter', key: 'chocolate', value: 48 },
       { type: 'setBatter', key: 'flour', value: 44 },
-      { type: 'setBatter', key: 'binder', value: 18 },
+      { type: 'setBatter', key: 'eggs', value: 9 },
+      { type: 'setBatter', key: 'butter', value: 9 },
       { type: 'setBatter', key: 'evenness', value: 66 },
       { type: 'startRun', oven: 'test' },
       ...Array.from({ length: OVEN_RUN_SECONDS.test }, () => ({ type: 'tick' }) as GameAction),
@@ -304,8 +313,8 @@ describe('fudgy vs cakey sanity (map moves in the expected direction)', () => {
 
   it('the recipe score rises as the batter approaches IDEAL_RECIPE', () => {
     const ideal: BatterParams = { ...IDEAL_RECIPE, evenness: 80 };
-    const mid = batterOf(50, 40, 20, 80);
-    const wild = batterOf(85, 10, 5, 80);
+    const mid = batterOf(50, 40, 10, 10, 80);
+    const wild = batterOf(85, 10, 3, 2, 80);
 
     const scoreOf = (batter: BatterParams): number =>
       runBatter(batter).trays.test!.cells[12].score as number;
@@ -336,7 +345,7 @@ describe('testRunInsights', () => {
     const fudgyInsights = testRunInsights(FUDGY_BATTER, trayFor(FUDGY_BATTER));
     expect(fudgyInsights.join(' ').toLowerCase()).toContain('fudgy');
 
-    const wild = batterOf(85, 10, 5, 20);
+    const wild = batterOf(85, 10, 2, 3, 20);
     const wildInsights = testRunInsights(wild, trayFor(wild));
     expect(wildInsights.join(' ').toLowerCase()).toContain('balance');
     // Low evenness earns the spreading warning (Test Oven forgives, others won't).
@@ -409,7 +418,8 @@ describe('turbo clock (?turbo=N dev flag)', () => {
         createInitialState(),
         { type: 'setBatter', key: 'chocolate', value: 48 },
         { type: 'setBatter', key: 'flour', value: 44 },
-        { type: 'setBatter', key: 'binder', value: 18 },
+        { type: 'setBatter', key: 'eggs', value: 9 },
+      { type: 'setBatter', key: 'butter', value: 9 },
         { type: 'setBatter', key: 'evenness', value: 66 },
         { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 60 },
         { type: 'startRun', oven: 'test' },
@@ -524,7 +534,8 @@ describe('campaign flow: jury tasting and round advance', () => {
       'test',
       { type: 'setBatter', key: 'chocolate', value: IDEAL.chocolate },
       { type: 'setBatter', key: 'flour', value: IDEAL.flour },
-      { type: 'setBatter', key: 'binder', value: IDEAL.binder },
+      { type: 'setBatter', key: 'eggs', value: IDEAL.eggs },
+      { type: 'setBatter', key: 'butter', value: IDEAL.butter },
       { type: 'setBatter', key: 'evenness', value: 100 },
       { type: 'setOvenSetting', oven: 'competition', key: 'heat', value: 50 },
       { type: 'setOvenSetting', oven: 'competition', key: 'humidity', value: 0 },
@@ -584,7 +595,8 @@ describe('failure states (M05 round logic)', () => {
         'test',
         { type: 'setBatter', key: 'chocolate', value: IDEAL.chocolate },
         { type: 'setBatter', key: 'flour', value: IDEAL.flour },
-        { type: 'setBatter', key: 'binder', value: IDEAL.binder },
+        { type: 'setBatter', key: 'eggs', value: IDEAL.eggs },
+        { type: 'setBatter', key: 'butter', value: IDEAL.butter },
         { type: 'setBatter', key: 'evenness', value: 100 },
       ),
       { type: 'setOvenSetting', oven: 'competition', key: 'heat', value: 0 },

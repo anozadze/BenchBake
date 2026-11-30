@@ -13,6 +13,7 @@ import {
   normalizeCode,
 } from './saveService';
 import { coerceGameState, createInitialState, gameReducer, type GameState } from './store';
+import { IDEAL_RECIPE } from './simulation';
 
 describe('continue-code format', () => {
   it('generates 4 chars from the Crockford Base32 alphabet (no I/L/O/U)', () => {
@@ -88,20 +89,22 @@ describe('coerceGameState (untrusted save validation)', () => {
     const state: GameState = {
       ...createInitialState(),
       saveCode: '7F3K',
-      batter: { chocolate: 42, flour: 41, binder: 17, evenness: 66 },
+      batter: { chocolate: 42, flour: 41, eggs: 8, butter: 9, evenness: 66 },
     };
     const roundTripped = coerceGameState(JSON.parse(JSON.stringify(state)));
     expect(roundTripped).toEqual(state);
   });
 
-  it('clamps out-of-range knobs into 0–100', () => {
+  it('clamps out-of-range knobs into 0–100 (including the M17 eggs/butter pair)', () => {
     const state = {
       ...createInitialState(),
-      batter: { chocolate: 150, flour: -5, binder: 12, evenness: 60 },
+      batter: { chocolate: 150, flour: -5, eggs: 200, butter: -3, evenness: 60 },
     };
     const coerced = coerceGameState(JSON.parse(JSON.stringify(state)));
     expect(coerced?.batter.chocolate).toBe(100);
     expect(coerced?.batter.flour).toBe(0);
+    expect(coerced?.batter.eggs).toBe(100);
+    expect(coerced?.batter.butter).toBe(0);
   });
 
   it('rejects garbage, wrong shapes and impossible campaigns', () => {
@@ -135,5 +138,97 @@ describe('coerceGameState (untrusted save validation)', () => {
     const state = { ...createInitialState(), saveCode: 'hack' };
     const coerced = coerceGameState(JSON.parse(JSON.stringify(state)));
     expect(coerced?.saveCode).toBeNull();
+  });
+});
+
+describe('coerceGameState: M17 binder → eggs/butter save migration', () => {
+  it('a pre-split save (combined binder) splits deterministically: butter = round(b/2), eggs = b − butter', () => {
+    const old = {
+      ...createInitialState(),
+      batter: { chocolate: 40, flour: 35, binder: 25, evenness: 100 },
+    };
+    const coerced = coerceGameState(JSON.parse(JSON.stringify(old)));
+    expect(coerced).not.toBeNull();
+    expect(coerced?.batter).toEqual({ chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 100 });
+  });
+
+  it('odd binder splits with the extra unit in eggs (butter rounds half up)', () => {
+    const old = {
+      ...createInitialState(),
+      batter: { chocolate: 50, flour: 30, binder: 17, evenness: 66 },
+    };
+    const coerced = coerceGameState(JSON.parse(JSON.stringify(old)));
+    expect(coerced?.batter.butter).toBe(9); // round(17/2) = round(8.5) = 9
+    expect(coerced?.batter.eggs).toBe(8); // 17 − 9
+  });
+
+  it('the pair always sums to the old binder value, and the old ideal lands on the new ideal', () => {
+    for (const binder of [0, 1, 7, 12, 25, 50, 100]) {
+      const coerced = coerceGameState(
+        JSON.parse(
+          JSON.stringify({
+            ...createInitialState(),
+            batter: { chocolate: 40, flour: 35, binder, evenness: 50 },
+          }),
+        ),
+      );
+      expect((coerced?.batter.eggs ?? -1) + (coerced?.batter.butter ?? -1)).toBe(binder);
+    }
+    const ideal = coerceGameState(
+      JSON.parse(
+        JSON.stringify({
+          ...createInitialState(),
+          batter: { chocolate: 40, flour: 35, binder: 25, evenness: 100 },
+        }),
+      ),
+    );
+    expect(ideal?.batter.eggs).toBe(IDEAL_RECIPE.eggs);
+    expect(ideal?.batter.butter).toBe(IDEAL_RECIPE.butter);
+  });
+
+  it('the NEW shape wins when both shapes appear; binder alone is ignored', () => {
+    const both = {
+      ...createInitialState(),
+      batter: { chocolate: 40, flour: 35, eggs: 20, butter: 5, binder: 25, evenness: 100 },
+    };
+    const coerced = coerceGameState(JSON.parse(JSON.stringify(both)));
+    expect(coerced?.batter.eggs).toBe(20);
+    expect(coerced?.batter.butter).toBe(5);
+  });
+
+  it('a batter with neither shape is corrupt → rejected', () => {
+    expect(
+      coerceGameState(
+        JSON.parse(JSON.stringify({ ...createInitialState(), batter: { chocolate: 40, flour: 35, evenness: 100 } })),
+      ),
+    ).toBeNull();
+  });
+
+  it('the franchise playerBatter migrates too (pre-split franchise saves stay playable)', () => {
+    const freeCardShape = { ovenSettings: null, mixExact: false, spreadExact: false };
+    const franchise = {
+      stage: 'baking',
+      iteration: 1,
+      timeSpentSeconds: 0,
+      playerTray: { cells: [] },
+      playerBatter: { chocolate: 42, flour: 38, binder: 25, evenness: 90 },
+      playerSettings: { heat: 50, humidity: 0, fan: 100 },
+      cards: {
+        corner: freeCardShape,
+        butter: freeCardShape,
+        mill: freeCardShape,
+        sunny: freeCardShape,
+      },
+      runs: {},
+      results: [],
+    };
+    const coerced = coerceGameState(
+      JSON.parse(JSON.stringify({ ...createInitialState(), phase: 'franchise', franchise })),
+    );
+    expect(coerced).not.toBeNull();
+    const playerBatter = (coerced?.franchise as { playerBatter: { eggs: number; butter: number } })
+      ?.playerBatter;
+    expect(playerBatter.eggs).toBe(12);
+    expect(playerBatter.butter).toBe(13);
   });
 });

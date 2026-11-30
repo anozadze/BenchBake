@@ -287,11 +287,14 @@ async function serveToJury(page, timeoutMs = 120000) {
 
 /* --------------------------------------------------------------- scenarios */
 
-/** Bakery slider labels → target values for the ideal blend. */
+/** Bakery slider labels → target values for the ideal blend. M17: eggs and
+ *  butter are separate sliders now (the old ideal binder 25 = 12 eggs + 13
+ *  butter, the save-migration split). */
 const IDEAL_SLIDERS = [
   ['Chocolate', 40],
   ['Flour', 35],
-  ['Butter & eggs', 25],
+  ['Eggs', 12],
+  ['Butter', 13],
   ['Spreading evenness', 100],
 ];
 
@@ -698,16 +701,18 @@ async function runFranchise(page, mock) {
 }
 
 /**
- * The M09 fragile path: win Phase 1 with a LUCKY recipe (binder 20,
- * evenness 70 — a legal win just past the bar), then play the BEST possible
- * cards for all three iterations. The season must end WITHOUT the stamp:
- * the fragile-recipe payoff, verified through the real UI.
+ * The M09 fragile path: win Phase 1 with a LUCKY recipe (the ideal egg/butter
+ * split — 12 + 13, the save-migration split — with evenness 70: a legal win
+ * just past the bar; M17 sweep: mean 73.3, certification reproducibility 60),
+ * then play the BEST possible cards for all three iterations. The season must
+ * end WITHOUT the stamp: the fragile-recipe payoff, verified through the real UI.
  */
 async function runFranchiseFragile(page, mock) {
   const FRAGILE_SLIDERS = [
     ['Chocolate', 40],
     ['Flour', 35],
-    ['Butter & eggs', 20],
+    ['Eggs', 12],
+    ['Butter', 13],
     ['Spreading evenness', 70],
   ];
   for (let i = 0; i < 3; i++) await playTunedRound(page, i, FRAGILE_SLIDERS);

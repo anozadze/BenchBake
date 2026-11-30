@@ -60,7 +60,8 @@ export function TestOven({ onNavigate }: { onNavigate: (scene: string) => void }
         <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 14 }}>
           <PixelIcon name="chocolate" size={14} /> {Math.round(batter.chocolate)} chocolate ·{' '}
           <PixelIcon name="wheat" size={14} /> {Math.round(batter.flour)} flour ·{' '}
-          <PixelIcon name="egg" size={14} /> {Math.round(batter.binder)} butter &amp; eggs ·{' '}
+          <PixelIcon name="egg" size={14} /> {Math.round(batter.eggs)} eggs ·{' '}
+          <PixelIcon name="butter" size={14} /> {Math.round(batter.butter)} butter ·{' '}
           <PixelIcon name="spoon" size={14} /> evenness {Math.round(batter.evenness)}
         </p>
       </Panel>

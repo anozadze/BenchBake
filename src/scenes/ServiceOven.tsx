@@ -159,7 +159,8 @@ export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => voi
             <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 14 }}>
               🍫 {Math.round(state.batter.chocolate)} chocolate · 🌾{' '}
               {Math.round(state.batter.flour)} flour · 🥚{' '}
-              {Math.round(state.batter.binder)} butter &amp; eggs · 🥄 evenness{' '}
+              {Math.round(state.batter.eggs)} eggs · 🧈{' '}
+              {Math.round(state.batter.butter)} butter · 🥄 evenness{' '}
               {Math.round(state.batter.evenness)}
             </p>
           </Panel>

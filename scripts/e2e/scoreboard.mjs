@@ -186,7 +186,8 @@ async function serveToJury(page, timeoutMs = 120000) {
 const IDEAL_SLIDERS = [
   ['Chocolate', 40],
   ['Flour', 35],
-  ['Butter & eggs', 25],
+  ['Eggs', 12],
+  ['Butter', 13],
   ['Spreading evenness', 100],
 ];
 

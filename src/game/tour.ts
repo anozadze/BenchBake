@@ -44,7 +44,7 @@ export const PHASE1_TOUR: TourStep[] = [
     scene: 'Bakery',
     target: 'bakery-mix',
     title: 'Welcome to your bakery! 🧁',
-    body: 'This is the Bakery. The three sliders mix your batter: chocolate for flavor, flour for structure, butter and eggs to hold it together. Small changes matter — the ovens are honest.',
+    body: 'This is the Bakery. The four sliders mix your batter: chocolate for flavor, flour for structure, eggs to bind it together, butter for moisture. Small changes matter — the ovens are honest.',
   },
   {
     scene: 'Bakery',

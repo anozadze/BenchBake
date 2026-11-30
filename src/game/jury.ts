@@ -56,6 +56,10 @@ const JURY_LINES: Record<string, [string, string]> = {
     'A soggy base — this one never got to breathe.',
     'Soggy underneath. Dense batter in wet air, I suspect.',
   ],
+  [CELL_COMMENTS.fallsApart]: [
+    'It falls apart the moment I touch it — where is the binding?',
+    'The piece will not hold its shape. The crumb needs more to hold on to.',
+  ],
   [CELL_COMMENTS.gooeyMiddle]: [
     'Lovely and gooey — just a touch underdone.',
     'Gooey in the middle. Almost wonderful.',

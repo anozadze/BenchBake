@@ -9,10 +9,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   CELL_COMMENTS,
+  CRUMBLE_PENALTY_MAX,
+  IDEAL_RECIPE,
+  RECIPE_TOLERANCE,
   ROUND_BUDGET,
   ROUND_TIME_RATIO,
   TRAY_SIZE,
   canAfford,
+  crumblePenalty,
   detectCompetitionGambler,
   detectCrowdedTray,
   detectTestOvenChampion,
@@ -32,7 +36,8 @@ import {
 const GOOD_BATTER: BatterParams = {
   chocolate: 48, // near-ideal balance → high recipe quality
   flour: 44,
-  binder: 18,
+  eggs: 9, // old binder 18, split by the M17 migration rule (9 + 9)
+  butter: 9,
   evenness: 40,
 };
 
@@ -64,11 +69,15 @@ describe('determinism', () => {
 
   it('determinism holds across varied inputs', () => {
     const cases: RunRequest[] = [
-      serviceRun({ batter: { chocolate: 10, flour: 90, binder: 50, evenness: 5 } }),
+      serviceRun({ batter: { chocolate: 10, flour: 90, eggs: 25, butter: 25, evenness: 5 } }),
       serviceRun({
         settings: { heat: 90, humidity: 0, fan: 0 },
         serviceStress: 80,
       }),
+      // Swapping the two binder-family knobs must change the tray (M17: they
+      // are different ingredients now) while staying individually deterministic.
+      serviceRun({ batter: { ...GOOD_BATTER, eggs: 12, butter: 13 } }),
+      serviceRun({ batter: { ...GOOD_BATTER, eggs: 13, butter: 12 } }),
       { batter: GOOD_BATTER, settings: CALM_SETTINGS, oven: 'competition', seed: 7 },
       { batter: GOOD_BATTER, settings: CALM_SETTINGS, oven: 'test', seed: 7 },
     ];
@@ -99,7 +108,7 @@ describe('determinism', () => {
   it('different inputs produce different trays', () => {
     const a = runSimulation(serviceRun());
     const b = runSimulation(
-      serviceRun({ batter: { chocolate: 90, flour: 5, binder: 5, evenness: 50 } }),
+      serviceRun({ batter: { chocolate: 90, flour: 5, eggs: 3, butter: 2, evenness: 50 } }),
     );
     expect(JSON.stringify(a)).not.toBe(JSON.stringify(b));
   });
@@ -131,7 +140,7 @@ describe('tray shape and ranges', () => {
       runSimulation({ batter: GOOD_BATTER, settings: CALM_SETTINGS, oven: 'test', seed: 1 }),
       runSimulation(
         serviceRun({
-          batter: { chocolate: 70, flour: 70, binder: 20, evenness: 20 },
+          batter: { chocolate: 70, flour: 70, eggs: 10, butter: 10, evenness: 20 },
           settings: { heat: 40, humidity: 60, fan: 0 },
           serviceStress: 90,
         }),
@@ -156,7 +165,7 @@ describe('tray shape and ranges', () => {
 describe('oven models', () => {
   it('Test Oven: bakes only the idealized center cell, ignores settings, full insight', () => {
     const settings: OvenSettings = { heat: 100, humidity: 100, fan: 100 };
-    const batter: BatterParams = { chocolate: 40, flour: 35, binder: 25, evenness: 100 };
+    const batter: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 100 };
     const tray = runSimulation({ batter, settings, oven: 'test', seed: 42 });
 
     const nonCenter = tray.cells.filter((c) => !(c.row === 2 && c.col === 2));
@@ -232,7 +241,7 @@ describe('pacing budget (ratios only, no absolute minutes)', () => {
 
 describe('failure states are reachable and detectable', () => {
   it('"Test Oven Champion": perfect miniature, collapsed Competition tray', () => {
-    const batter: BatterParams = { chocolate: 48, flour: 44, binder: 18, evenness: 40 };
+    const batter: BatterParams = { chocolate: 48, flour: 44, eggs: 9, butter: 9, evenness: 40 };
     // Precision piece: near-perfect.
     const testTray = runSimulation({ batter, settings: CALM_SETTINGS, oven: 'test', seed: 1 });
     expect(testTray.diagnostics.meanScore ?? 0).toBeGreaterThanOrEqual(85);
@@ -247,7 +256,7 @@ describe('failure states are reachable and detectable', () => {
   });
 
   it('"Test Oven Champion" is not flagged when the Competition tray holds up', () => {
-    const batter: BatterParams = { chocolate: 48, flour: 44, binder: 18, evenness: 80 };
+    const batter: BatterParams = { chocolate: 48, flour: 44, eggs: 9, butter: 9, evenness: 80 };
     const testTray = runSimulation({ batter, settings: CALM_SETTINGS, oven: 'test', seed: 1 });
     const competitionTray = runSimulation({
       batter,
@@ -260,7 +269,7 @@ describe('failure states are reachable and detectable', () => {
 
   it('"Crowded Tray": rushed, untuned Service Oven run → raw, uneven tray', () => {
     const req = serviceRun({
-      batter: { chocolate: 80, flour: 80, binder: 20, evenness: 30 }, // dense, untuned
+      batter: { chocolate: 80, flour: 80, eggs: 10, butter: 10, evenness: 30 }, // dense, untuned
       settings: { heat: 54, humidity: 50, fan: 0 },
       serviceStress: 85, // the dinner rush
     });
@@ -286,5 +295,105 @@ describe('failure states are reachable and detectable', () => {
     expect(detectCompetitionGambler({ competition: 2, service: 1 })).toBe(false); // diagnosed via Service
     expect(detectCompetitionGambler({ competition: 1, test: 1 })).toBe(false); // budget mostly left
     expect(detectCompetitionGambler({ service: 3, test: 1 })).toBe(false); // no gamble at all
+  });
+});
+
+/* ---------------------------------------------- M17: butter & eggs split */
+
+describe('M17 butter/eggs split — per-knob effects', () => {
+  const TUNED: OvenSettings = { heat: 50, humidity: 0, fan: 100 };
+
+  it('recipeScore: the exact four-knob ideal is perfect; rebalancing the pair costs score', () => {
+    expect(recipeScore({ ...IDEAL_RECIPE, evenness: 100 })).toBe(100);
+    // Same total binder-family mass, wrong split → no longer perfect.
+    const swapped: BatterParams = {
+      chocolate: IDEAL_RECIPE.chocolate,
+      flour: IDEAL_RECIPE.flour,
+      eggs: IDEAL_RECIPE.butter,
+      butter: IDEAL_RECIPE.eggs,
+      evenness: 100,
+    };
+    expect(recipeScore(swapped)).toBeLessThan(100);
+    expect(recipeScore(swapped)).toBeGreaterThan(0);
+    // And every per-unit move away from the ideal pair costs the same slice.
+    const oneOff: BatterParams = { ...IDEAL_RECIPE, eggs: IDEAL_RECIPE.eggs + 1, evenness: 100 };
+    expect(recipeScore({ ...IDEAL_RECIPE, evenness: 100 }) - recipeScore(oneOff)).toBeCloseTo(
+      100 / 4 / RECIPE_TOLERANCE,
+      10,
+    );
+  });
+
+  it('crumblePenalty: driven by the EGG deficit only, capped, butter-blind', () => {
+    expect(crumblePenalty({ ...IDEAL_RECIPE, evenness: 100 })).toBe(0);
+    expect(
+      crumblePenalty({ ...IDEAL_RECIPE, eggs: 0, butter: 13, evenness: 100 }),
+    ).toBe(CRUMBLE_PENALTY_MAX);
+    const half = crumblePenalty({ ...IDEAL_RECIPE, eggs: 6, butter: 13, evenness: 100 });
+    expect(half).toBeCloseTo(CRUMBLE_PENALTY_MAX / 2, 10);
+    // Butter wets, it does not glue: crumble ignores it entirely.
+    expect(
+      crumblePenalty({ ...IDEAL_RECIPE, eggs: 6, butter: 30, evenness: 100 }),
+    ).toBe(half);
+  });
+
+  it('eggs starved → "falls apart" comments appear and the tray scores worse', () => {
+    const base: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 100 };
+    const starved = runSimulation({
+      batter: { ...base, eggs: 0 },
+      settings: TUNED,
+      oven: 'service',
+      seed: 11,
+    });
+    const healthy = runSimulation({ batter: base, settings: TUNED, oven: 'service', seed: 11 });
+    expect(
+      starved.cells.some((c) => c.comment === CELL_COMMENTS.fallsApart),
+    ).toBe(true);
+    expect(
+      healthy.cells.some((c) => c.comment === CELL_COMMENTS.fallsApart),
+    ).toBe(false);
+    expect(starved.diagnostics.meanScore ?? 0).toBeLessThan(healthy.diagnostics.meanScore ?? 0);
+  });
+
+  it('butter rich + wet air + under-baked → soggy-base pressure (wet share uses butter only)', () => {
+    // Short-but-not-raw interior (14.7 < RAW_CENTER_COMMENT_MIN 15), humid
+    // air; only the butter-heavy batter crosses SOGGY_COMMENT_MIN.
+    const dense: BatterParams = { chocolate: 40, flour: 60, eggs: 12, butter: 0, evenness: 100 };
+    const wetAir: OvenSettings = { heat: 72, humidity: 100, fan: 50 };
+    const lean = runSimulation({ batter: dense, settings: wetAir, oven: 'service', seed: 5 });
+    const rich = runSimulation({
+      batter: { ...dense, butter: 40 },
+      settings: wetAir,
+      oven: 'service',
+      seed: 5,
+    });
+    const soggy = (t: Tray) => t.cells.filter((c) => c.comment === CELL_COMMENTS.soggyBase).length;
+    expect(soggy(rich)).toBeGreaterThan(soggy(lean));
+    expect(soggy(lean)).toBe(0); // no butter, no flooding — the old combined knob hid this
+  });
+
+  it('butter flow relief: at a marginal bake, more butter bakes the tray through', () => {
+    // fan 0 maximizes the interior-lag difference: the lean tray's center
+    // crosses RAW_CENTER_COMMENT_MIN (15), the buttery one stays gooey.
+    const dense: BatterParams = { chocolate: 40, flour: 60, eggs: 12, butter: 0, evenness: 100 };
+    const marginal: OvenSettings = { heat: 55, humidity: 0, fan: 0 };
+    const lean = runSimulation({ batter: dense, settings: marginal, oven: 'service', seed: 9 });
+    const rich = runSimulation({
+      batter: { ...dense, butter: 30 },
+      settings: marginal,
+      oven: 'service',
+      seed: 9,
+    });
+    const raw = (t: Tray) => t.cells.filter((c) => c.comment === CELL_COMMENTS.rawCenter).length;
+    expect(raw(rich)).toBeLessThan(raw(lean));
+  });
+
+  it('split determinism: identical 4-knob inputs → identical tray; swapped pair → different tray', () => {
+    const a: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 80 };
+    const b: BatterParams = { chocolate: 40, flour: 35, eggs: 13, butter: 12, evenness: 80 };
+    const t1 = runSimulation({ batter: a, settings: TUNED, oven: 'service', seed: 3 });
+    const t2 = runSimulation({ batter: a, settings: TUNED, oven: 'service', seed: 3 });
+    const t3 = runSimulation({ batter: b, settings: TUNED, oven: 'service', seed: 3 });
+    expect(JSON.stringify(t1)).toBe(JSON.stringify(t2));
+    expect(JSON.stringify(t1)).not.toBe(JSON.stringify(t3));
   });
 });

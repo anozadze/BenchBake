@@ -38,14 +38,14 @@ Roadmap position: after M15, BEFORE M10 — every later milestone tunes on the f
 
 ## Acceptance checklist
 
-- [ ] Bakery shows four sliders with purpose copy; franchise card editor + quantity icons updated.
-- [ ] Old saves (binder) load and play; fresh saves carry butter+eggs; save-resume e2e green.
-- [ ] Tuning gate met: win reachable, all failures triggerable, fragile-recipe payoff verified
+- [x] Bakery shows four sliders with purpose copy; franchise card editor + quantity icons updated.
+- [x] Old saves (binder) load and play; fresh saves carry butter+eggs; save-resume e2e green.
+- [x] Tuning gate met: win reachable, all failures triggerable, fragile-recipe payoff verified
       EMERGENT after the split (reviewer runs both paths).
-- [ ] Franchise `habitBatterDrift` entries updated (no `binder` key left); kitchen identities
+- [x] Franchise `habitBatterDrift` entries updated (no `binder` key left); kitchen identities
       and comment lines still coherent.
-- [ ] Unit tests updated + new coverage for the split (per-knob effects, determinism,
+- [x] Unit tests updated + new coverage for the split (per-knob effects, determinism,
       coerce migration); 121+ tests green; build green.
-- [ ] e2e: win + all failure paths + franchise + franchise-fragile green at turbo=10;
+- [x] e2e: win + all failure paths + franchise + franchise-fragile green at turbo=10;
       background turbo=1 pacing re-run logged in DECISIONS.md (target still 10 ± 2 min).
 - [ ] playtest-reviewer verdict PASS; M17 ☑ in ROADMAP.md; decisions appended; committed.

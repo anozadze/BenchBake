@@ -7,16 +7,20 @@
  * can consume it unchanged.
  *
  * Science mapping (DESIGN.md — source of truth, instructor-only):
- *   chocolate      = catalyst (active)        | butter/eggs = ionomer / binder
- *   flour          = catalyst support (carbon)| batter      = catalyst ink
- *   spreading      = coating / printing       | heat + moisture through structure = mass transport
+ *   chocolate      = catalyst (active)        | butter      = ionomer (wets, flows)
+ *   eggs           = binder (holds, adheres)  | batter      = catalyst ink
+ *   flour          = catalyst support (carbon)| spreading   = coating / printing
+ *   heat + moisture through structure = mass transport
  *   dense wet batter sealing its own center = flooding
  *   edge vs center on the tray     = layer inhomogeneity
  *   Test / Service / Competition   = RDE / GDE / MEA
  * The GAME never shows chemistry words — comments come from CELL_COMMENTS only.
+ * (M17 butter/eggs split: the paper's GDE ink literally has BOTH an ionomer
+ * AND a binder, so the game has both knobs — eggs glue the crumb together,
+ * butter wets it and lets it flow.)
  *
  * Design intent (DESIGN.md):
- *   - Fudgy-to-cakey spectrum: chocolate : flour : binder balance is the main knob.
+ *   - Fudgy-to-cakey spectrum: chocolate : flour : eggs : butter balance is the main knob.
  *   - Edge pieces bake faster than center pieces (position-dependent baking).
  *   - Dense batter + high heat → raw center / burnt surface; open batter → even doneness.
  *   - Low heat + wet batter + humid oven → soggy base (flooding analogy).
@@ -41,8 +45,17 @@ export interface BatterParams {
   chocolate: number;
   /** Flour — structure builder (support). */
   flour: number;
-  /** Butter + eggs — binder/moisture (binder). Wets and connects. */
-  binder: number;
+  /**
+   * Eggs — the binder (adhesion/structure). Holds the crumb together; too
+   * few and the tray falls apart (M17 split: the paper's binder component).
+   */
+  eggs: number;
+  /**
+   * Butter — the ionomer / moisture (M17 split: the paper's ionomer
+   * component). Wets the mix, carries richness, lets the batter flow; too
+   * much feeds the soggy-base defect family.
+   */
+  butter: number;
   /** Spreading evenness — how uniformly the batter was spread (coating step). */
   evenness: number;
 }
@@ -127,16 +140,24 @@ export const CENTER_RING = 2;
 /**
  * The ideal brownie recipe on the 0–100 scales: a balanced fudgy-cakey mix
  * (DESIGN.md "fudgy-to-cakey spectrum"). Deviation from this blend costs score.
+ *
+ * M17 split: the ideal eggs/butter pair IS the old ideal binder 25 split by
+ * the save-migration rule (butter = round(25/2) = 13, eggs = 25 − 13 = 12),
+ * so the old optimum neighborhood stays exactly reachable (M17 tuning gate 1;
+ * verified by the certification sweep — see DECISIONS.md).
  */
-export const IDEAL_RECIPE = { chocolate: 40, flour: 35, binder: 25 } as const;
+export const IDEAL_RECIPE = { chocolate: 40, flour: 35, eggs: 12, butter: 13 } as const;
 /**
- * Recipe deviation (mean absolute deviation of the three ratios from
+ * Recipe deviation (mean absolute deviation of the FOUR mix ratios from
  * IDEAL_RECIPE) that maps the recipe-quality part of the score to 0.
- * Worst possible mean deviation is 50 (each knob at its farthest extreme),
- * so the floor is 100 * (1 - 50/60) ≈ 16.7 — a terrible recipe still bakes
- * something, it just scores badly everywhere else.
+ * Retuned 60 → 45 at the M17 split: a fourth knob divides the same absolute
+ * deviation by 4 instead of 3, which inflated every mix's score; 45 keeps
+ * the M05 difficulty landscape (untuned mixes stay below the win bar even
+ * with grid-best oven dials — verified by the M17 tuning sweep). A terrible
+ * recipe still clamps at 0 from the recipe term alone; the other score
+ * pieces keep a worst tray above a flat zero.
  */
-export const RECIPE_TOLERANCE = 60;
+export const RECIPE_TOLERANCE = 45;
 
 /** Doneness level (0–100) at which a cell is perfectly baked. */
 export const DONENESS_IDEAL = 58;
@@ -173,9 +194,33 @@ export const RAW_PENALTY_CAP = 55;
 export const BURN_PENALTY_SCALE = 1.1; // over-baked surface
 export const BURN_PENALTY_CAP = 60;
 export const SOGGY_PENALTY_SCALE = 0.8; // wet + humid + under-baked (flooding)
-/** Wet-binder share and humidity that feed the soggy-base defect. */
+/** Wet-butter share and humidity that feed the soggy-base defect (M17: the
+ *  wet share is BUTTER alone — eggs glue, they do not wet; the old combined
+ *  binder knob split its soggy pressure onto butter, so the ideal mix's wet
+ *  share drops from 0.25 to 0.13 and only butter-heavy mixes flood). */
 export const SOGGY_HUMIDITY_FLOOR = 0.4;
 export const SOGGY_SHORT_CAP = 25; // soggy risk stops growing once clearly raw
+
+/**
+ * M17 split — the eggs/butter response shapes (the milestone's tuning job):
+ *
+ *   Eggs = the BINDer (adhesion/structure). The glue a crumb needs is its
+ *   dry structure; the glue supplied is the egg share. Below the ideal egg
+ *   share the tray progressively falls apart — a penalty that does NOT care
+ *   about doneness (a perfectly baked, egg-starved tray still collapses when
+ *   cut), unlike soggy which needs an under-baked, humid oven. Butter cannot
+ *   substitute: it wets and flows but does not glue (the paper's point —
+ *   the GDE ink needs BOTH an ionomer and a binder).
+ */
+export const CRUMBLE_PENALTY_MAX = 25; // penalty at eggs = 0 (scaled by the glue deficit)
+
+/**
+ * Butter = the ionomer / moisture (flow): a buttery batter flows and lets
+ * heat move, easing the dense-batter interior lag (per point of butter).
+ * Small on purpose — flow is a secondary benefit; the soggy risk above is
+ * butter's real cost.
+ */
+export const BUTTER_FLOW_RELIEF = 0.2;
 
 /**
  * Cell noise: uneven spreading produces tray-level randomness. Noise amplitude
@@ -208,6 +253,7 @@ export const GOOEY_COMMENT_MIN = 6; // slightly under
 export const BURNT_COMMENT_MIN = 12; // clearly over
 export const CRISP_COMMENT_MIN = 6; // slightly over
 export const SOGGY_COMMENT_MIN = 5; // soggy penalty noticeable
+export const FALLS_APART_COMMENT_MIN = 8; // crumble penalty noticeable (egg-starved tray)
 export const OFF_BALANCE_COMMENT_MAX = 50; // recipe itself is poor (Test Oven case)
 
 /**
@@ -220,6 +266,7 @@ export const CELL_COMMENTS = {
   burntEdge: 'burnt edge',
   dryCrumb: 'dry crumb',
   soggyBase: 'soggy base',
+  fallsApart: 'falls apart',
   gooeyMiddle: 'gooey middle',
   crispEdge: 'crisp edge',
   fudgyJustRight: 'fudgy just right',
@@ -303,7 +350,8 @@ export function deriveSeed(
     oven,
     batter.chocolate,
     batter.flour,
-    batter.binder,
+    batter.eggs,
+    batter.butter,
     batter.evenness,
     settings.heat,
     settings.humidity,
@@ -358,20 +406,39 @@ function stddev(values: number[]): number {
 /**
  * Recipe quality 0–100: how close the batter is to the ideal fudgy-cakey
  * blend (IDEAL_RECIPE). Same ingredients, different balance — the main knob.
+ * M17: the mean runs over the FOUR mix knobs (chocolate, flour, eggs, butter).
  */
 export function recipeScore(batter: BatterParams): number {
   const deviation =
     (Math.abs(batter.chocolate - IDEAL_RECIPE.chocolate) +
       Math.abs(batter.flour - IDEAL_RECIPE.flour) +
-      Math.abs(batter.binder - IDEAL_RECIPE.binder)) /
-    3;
+      Math.abs(batter.eggs - IDEAL_RECIPE.eggs) +
+      Math.abs(batter.butter - IDEAL_RECIPE.butter)) /
+    4;
   return clamp(100 * (1 - deviation / RECIPE_TOLERANCE), 0, 100);
 }
 
-/** How dense/heavy the batter is, 0–1 (chocolate + flour are the heavy parts). */
+/**
+ * Crumble penalty 0–CRUMBLE_PENALTY_MAX (M17): how much of the tray's
+ * structure is missing its glue. Scales with the egg deficit below the ideal
+ * share — the "falls apart" defect family (eggs = the binder). Butter is
+ * deliberately absent here: it wets, it does not glue.
+ */
+export function crumblePenalty(batter: BatterParams): number {
+  const deficit = Math.max(0, IDEAL_RECIPE.eggs - batter.eggs) / IDEAL_RECIPE.eggs;
+  return deficit * CRUMBLE_PENALTY_MAX;
+}
+
+/**
+ * How dense/heavy the batter is, 0–1 (chocolate + flour are the heavy parts;
+ * butter's flow eases the load a little — M17, "the ionomer wets and lets
+ * the ink flow").
+ */
 function batterDensity(batter: BatterParams): number {
   const solidLoad =
-    batter.flour * FLOUR_DENSITY_WEIGHT + batter.chocolate * CHOCOLATE_DENSITY_WEIGHT;
+    batter.flour * FLOUR_DENSITY_WEIGHT +
+    batter.chocolate * CHOCOLATE_DENSITY_WEIGHT -
+    batter.butter * BUTTER_FLOW_RELIEF;
   return clamp(solidLoad / 100, 0, 1);
 }
 
@@ -410,7 +477,8 @@ export function runSimulation(request: RunRequest): Tray {
   const batter: BatterParams = {
     chocolate: normalize0to100(request.batter.chocolate, 'batter.chocolate'),
     flour: normalize0to100(request.batter.flour, 'batter.flour'),
-    binder: normalize0to100(request.batter.binder, 'batter.binder'),
+    eggs: normalize0to100(request.batter.eggs, 'batter.eggs'),
+    butter: normalize0to100(request.batter.butter, 'batter.butter'),
     evenness: normalize0to100(request.batter.evenness, 'batter.evenness'),
   };
   const settings: OvenSettings = {
@@ -474,14 +542,17 @@ export function runSimulation(request: RunRequest): Tray {
         const doneness = baseDoneness(settings, row, col, stress);
         const interiorShort = Math.max(0, DONENESS_IDEAL - (doneness - lag)); // under-baked interior
         const surfaceOver = Math.max(0, doneness + surfaceLead - DONENESS_IDEAL); // over-baked surface
-        // Soggy base: wet batter + humid oven + under-baked (flooding analogy).
+        // Soggy base: BUTTER (the ionomer/moisture) + humid oven + under-baked
+        // (flooding analogy — M17: the wet share is butter alone).
         const soggy =
           interiorShort > 0
-            ? (batter.binder / 100) *
+            ? (batter.butter / 100) *
               (SOGGY_HUMIDITY_FLOOR + settings.humidity / 100) *
               Math.min(interiorShort, SOGGY_SHORT_CAP) *
               SOGGY_PENALTY_SCALE
             : 0;
+        // Falls apart: egg-starved glue (M17) — doneness-independent.
+        const crumble = crumblePenalty(batter);
 
         const noise = noiseSample(next) * noiseAmp;
 
@@ -490,6 +561,7 @@ export function runSimulation(request: RunRequest): Tray {
             Math.min(interiorShort * RAW_PENALTY_SCALE, RAW_PENALTY_CAP) -
             Math.min(surfaceOver * BURN_PENALTY_SCALE, BURN_PENALTY_CAP) -
             soggy -
+            crumble -
             noise,
           0,
           100,
@@ -501,6 +573,7 @@ export function runSimulation(request: RunRequest): Tray {
           interiorShort,
           surfaceOver,
           soggy,
+          crumble,
         );
         if (comment === CELL_COMMENTS.rawCenter) rawCenterCount++;
         if (comment === CELL_COMMENTS.burntEdge) burntEdgeCount++;
@@ -555,6 +628,8 @@ function goodComment(batter: BatterParams, row: number, col: number): string {
 /**
  * Comment for a realistic oven cell. Thresholds checked in order of severity —
  * first match wins, so the most diagnostic problem is always the one reported.
+ * M17: "falls apart" (egg-starved glue) slots in after the soggy base so the
+ * existing soggy reporting keeps its priority on a wet AND crumbly tray.
  */
 function realisticComment(
   batter: BatterParams,
@@ -563,12 +638,14 @@ function realisticComment(
   interiorShort: number,
   surfaceOver: number,
   soggy: number,
+  crumble: number,
 ): string {
   if (interiorShort >= RAW_CENTER_COMMENT_MIN) return CELL_COMMENTS.rawCenter;
   if (surfaceOver >= BURNT_COMMENT_MIN) {
     return isEdgeCell(row, col) ? CELL_COMMENTS.burntEdge : CELL_COMMENTS.dryCrumb;
   }
   if (soggy >= SOGGY_COMMENT_MIN) return CELL_COMMENTS.soggyBase;
+  if (crumble >= FALLS_APART_COMMENT_MIN) return CELL_COMMENTS.fallsApart;
   if (interiorShort >= GOOEY_COMMENT_MIN) return CELL_COMMENTS.gooeyMiddle;
   if (surfaceOver >= CRISP_COMMENT_MIN) return CELL_COMMENTS.crispEdge;
   return goodComment(batter, row, col);

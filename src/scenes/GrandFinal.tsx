@@ -98,7 +98,8 @@ export function GrandFinal() {
         >
           <li>🍫 {Math.round(b.chocolate)} parts chocolate</li>
           <li>🌾 {Math.round(b.flour)} parts flour</li>
-          <li>🥚 {Math.round(b.binder)} parts butter &amp; eggs</li>
+          <li>🥚 {Math.round(b.eggs)} parts eggs</li>
+          <li>🧈 {Math.round(b.butter)} parts butter</li>
           <li>🥄 spreading evenness {Math.round(b.evenness)}/100</li>
           <li>
             🔥 oven heat {Math.round(franchise.playerSettings.heat)} · steam{' '}

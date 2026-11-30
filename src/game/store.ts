@@ -164,17 +164,21 @@ const VERDICT_GREAT_MIN = 85;
 const VERDICT_OK_MIN = 65;
 
 /**
- * The starting batter (M05 difficulty tuning): deliberately off the ideal
- * blend so the player must USE the cheap ovens' feedback to tune before the
- * final. IDEAL_RECIPE is (40/35/25) — the jury's win bar is unreachable with
- * this starting mix and the starting oven settings alone. Binder 12 (not 15)
- * keeps the bar out of reach even with PERFECTLY tuned oven dials (verified:
- * grid-best ≈ 68 < 70), so tuning the MIX, not just the dials, is mandatory.
+ * The starting batter (M05 difficulty tuning; M17 split): deliberately off
+ * the ideal blend so the player must USE the cheap ovens' feedback to tune
+ * before the final. IDEAL_RECIPE is (40/35/12/13) — the jury's win bar is
+ * unreachable with this starting mix and the starting oven settings alone.
+ * Eggs 6 / butter 6 is the M17 migration split of the old starting binder 12
+ * (butter = round(12/2)), so a save carried over the split starts on exactly
+ * this mix; the M17 tuning sweep re-verified that the untuned mix stays below
+ * the bar even with PERFECTLY tuned oven dials (so tuning the MIX, not just
+ * the dials, is mandatory).
  */
 const STARTING_BATTER: BatterParams = {
   chocolate: 60,
   flour: 25,
-  binder: 12,
+  eggs: 6,
+  butter: 6,
   evenness: 60,
 };
 
@@ -946,6 +950,49 @@ function asPlainObject(value: unknown): Record<string, unknown> {
 }
 
 /**
+ * M17 butter/eggs split — the save migration. Pre-split saves carry ONE
+ * combined `binder` knob (the old BatterParams); the split maps it
+ * deterministically to the two new knobs:
+ *
+ *     butter = round(b / 2),  eggs = b − butter
+ *
+ * so the pair always sums to the old binder value and the old ideal binder 25
+ * lands exactly on the new ideal pair (eggs 12 / butter 13). Fresh saves carry
+ * `eggs` + `butter` directly; when both shapes appear the NEW shape wins and
+ * `binder` is ignored. Returns null when neither shape is present (corrupt).
+ */
+function migrateBatter(raw: Record<string, unknown>): BatterParams | null {
+  if (
+    typeof raw.chocolate !== 'number' ||
+    typeof raw.flour !== 'number' ||
+    typeof raw.evenness !== 'number'
+  ) {
+    return null;
+  }
+  if (typeof raw.eggs === 'number' && typeof raw.butter === 'number') {
+    return {
+      chocolate: asClampedNumber(raw.chocolate, 0),
+      flour: asClampedNumber(raw.flour, 0),
+      eggs: asClampedNumber(raw.eggs, 0),
+      butter: asClampedNumber(raw.butter, 0),
+      evenness: asClampedNumber(raw.evenness, 0),
+    };
+  }
+  if (typeof raw.binder === 'number') {
+    const binder = asClampedNumber(raw.binder, 0);
+    const butter = Math.round(binder / 2);
+    return {
+      chocolate: asClampedNumber(raw.chocolate, 0),
+      flour: asClampedNumber(raw.flour, 0),
+      eggs: binder - butter,
+      butter,
+      evenness: asClampedNumber(raw.evenness, 0),
+    };
+  }
+  return null;
+}
+
+/**
  * Validate + normalize an untrusted save payload into a GameState. Returns
  * null when an essential piece is missing or malformed — the caller shows an
  * honest error instead of hydrating a broken kitchen. Field-level values are
@@ -958,20 +1005,8 @@ export function coerceGameState(raw: unknown): GameState | null {
   const r = asPlainObject(raw);
 
   const batterRaw = asPlainObject(r.batter);
-  if (
-    typeof batterRaw.chocolate !== 'number' ||
-    typeof batterRaw.flour !== 'number' ||
-    typeof batterRaw.binder !== 'number' ||
-    typeof batterRaw.evenness !== 'number'
-  ) {
-    return null;
-  }
-  const batter: BatterParams = {
-    chocolate: asClampedNumber(batterRaw.chocolate, 0),
-    flour: asClampedNumber(batterRaw.flour, 0),
-    binder: asClampedNumber(batterRaw.binder, 0),
-    evenness: asClampedNumber(batterRaw.evenness, 0),
-  };
+  const batter = migrateBatter(batterRaw); // M17: binder → eggs/butter migration lives here
+  if (!batter) return null;
 
   const settingsRaw = asPlainObject(r.ovenSettings);
   if (!settingsRaw.service || !settingsRaw.competition) return null;
@@ -1143,6 +1178,12 @@ export function coerceGameState(raw: unknown): GameState | null {
     ) {
       return null;
     }
+    // M17: a mid-franchise save predating the split carries the old combined
+    // `binder` inside the recipe card's batter — migrate it exactly like the
+    // top-level batter, so re-baking in a resumed Phase 2 never feeds the sim
+    // undefined knobs (runSimulation rejects those).
+    const playerBatter = migrateBatter(asPlainObject(f.playerBatter));
+    if (!playerBatter) return null;
     const runsOut: FranchiseState['runs'] = {};
     const runsRaw = asPlainObject(f.runs);
     for (const [id, value] of Object.entries(runsRaw)) {
@@ -1209,7 +1250,16 @@ export function coerceGameState(raw: unknown): GameState | null {
     const franchiseStage = (
       rawStage === 'grandFinal' && !certified ? 'comparison' : rawStage
     ) as FranchiseState['stage'];
-    franchise = { ...(f as unknown as FranchiseState), stage: franchiseStage, iteration: f.iteration, timeSpentSeconds: f.timeSpentSeconds, cards: cards as FranchiseState['cards'], runs: runsOut, results };
+    franchise = {
+      ...(f as unknown as FranchiseState),
+      stage: franchiseStage,
+      iteration: f.iteration,
+      timeSpentSeconds: f.timeSpentSeconds,
+      playerBatter, // M17: migrated (binder → eggs/butter) — see above
+      cards: cards as FranchiseState['cards'],
+      runs: runsOut,
+      results,
+    };
   }
 
   return {
@@ -1333,7 +1383,8 @@ export function testRunInsights(batter: BatterParams, tray: Tray): string[] {
     const gaps: Array<[string, number]> = [
       ['chocolate', gapFromIdeal(batter.chocolate, IDEAL_RECIPE.chocolate)],
       ['flour', gapFromIdeal(batter.flour, IDEAL_RECIPE.flour)],
-      ['binder', gapFromIdeal(batter.binder, IDEAL_RECIPE.binder)],
+      ['eggs', gapFromIdeal(batter.eggs, IDEAL_RECIPE.eggs)],
+      ['butter', gapFromIdeal(batter.butter, IDEAL_RECIPE.butter)],
     ];
     gaps.sort((a, b) => b[1] - a[1]);
     insights.push(

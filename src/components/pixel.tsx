@@ -272,6 +272,15 @@ export const SPRITES = {
     '.kwwwwk.',
     '..kkkk..',
   ],
+  butter: [
+    '..kkkkkk..',
+    '.khhhhhhk.',
+    'khhhhhhhhk',
+    'kssssssssk',
+    'kssssssssk',
+    '.kAAAAAAk.',
+    '..kkkkkk..',
+  ],
   spoon: [
     '..kkkk..',
     '.kddddk.',
@@ -412,6 +421,7 @@ const EMOJI_ALIAS: Record<string, PixelIconName> = {
   '🍫': 'chocolate',
   '🌾': 'wheat',
   '🥚': 'egg',
+  '🧈': 'butter', // M17: butter is its own knob now
   '🥄': 'spoon',
   '🍪': 'cookie',
   '🌤️': 'sun',

@@ -160,7 +160,8 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
 
   it('a FRAGILE winner (just past the bar, mediocre spreading) fails even with the best cards', () => {
     // This mix WINS Phase 1 (competition mean ≥ 70) — a legal, lucky win.
-    const fragile: BatterParams = { chocolate: 40, flour: 35, binder: 20, evenness: 70 };
+    // M17: the ideal egg/butter split at wobbly spreading — fragile, not wrong.
+    const fragile: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 70 };
     const tray = winningTray(fragile);
     expect(tray.diagnostics.meanScore!).toBeGreaterThanOrEqual(WIN_BAR);
     // Best possible play (pin everything, compensate every oven) still fails:
@@ -170,7 +171,7 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
   });
 
   it('another fragile winner fails too — the boundary is not a one-off seed artifact', () => {
-    const fragile: BatterParams = { chocolate: 35, flour: 35, binder: 25, evenness: 50 };
+    const fragile: BatterParams = { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 };
     const tray = winningTray(fragile);
     expect(tray.diagnostics.meanScore!).toBeGreaterThanOrEqual(WIN_BAR);
     const s = scoresFor(fragile, 'compensated');
