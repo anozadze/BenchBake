@@ -52,7 +52,7 @@ function env(n, attackSec, tauSec) {
 
 function sine(freq, dur, opts = {}) {
   const { attack = 0.005, tau = 0.12, gain = 1, bendTo = null, phase = 0 } = opts;
-  const n = buf(dur), e = env(n, attack, tau), out = new Float32Array(n);
+  const n = Math.round(dur * SAMPLE_RATE), e = env(n, attack, tau), out = new Float32Array(n);
   // bendTo: glide end-frequency (phase-integral so the pitch slides, not jumps)
   let ph = phase * 2 * Math.PI;
   const w0 = 2 * Math.PI * freq / SAMPLE_RATE;
@@ -67,7 +67,7 @@ function sine(freq, dur, opts = {}) {
 
 function triangle(freq, dur, opts = {}) {
   const { attack = 0.004, tau = 0.1, gain = 1 } = opts;
-  const n = buf(dur), e = env(n, attack, tau), out = new Float32Array(n);
+  const n = Math.round(dur * SAMPLE_RATE), e = env(n, attack, tau), out = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     const p = (freq * i / SAMPLE_RATE) % 1;
     out[i] = (4 * Math.abs(p - 0.5) - 1) * e[i] * gain; // triangle, 0-phase
@@ -78,7 +78,7 @@ function triangle(freq, dur, opts = {}) {
 /** Low-passed noise puff (one-pole filter); attack/tau shape the swell. */
 function noise(dur, opts = {}) {
   const { lpHz = 1200, attack = 0.005, tau = 0.08, gain = 1, seed = 1 } = opts;
-  const n = buf(dur), e = env(n, attack, tau), out = new Float32Array(n);
+  const n = Math.round(dur * SAMPLE_RATE), e = env(n, attack, tau), out = new Float32Array(n);
   const rnd = mulberry32(seed);
   const alpha = Math.exp(-2 * Math.PI * lpHz / SAMPLE_RATE);
   let lp = 0;
@@ -253,7 +253,7 @@ const RECIPES = {
 const LOOP_SEC = 8;
 function ambientPad(partialHz, opts) {
   const { gain = 1, swayHz = 0.125, swayPhase = 0 } = opts;
-  const n = buf(LOOP_SEC), out = new Float32Array(n);
+  const n = Math.round(LOOP_SEC * SAMPLE_RATE), out = new Float32Array(n);
   const f = Math.round(partialHz * LOOP_SEC) / LOOP_SEC; // snap → seamless
   const s = Math.round(swayHz * LOOP_SEC) / LOOP_SEC;
   for (let i = 0; i < n; i++) {
@@ -266,7 +266,7 @@ function ambientPad(partialHz, opts) {
 function ambientNoise(seed, gain) {
   // Very quiet oven-hum hiss, faded fully in/out across the loop so the
   // junction carries no discontinuity.
-  const n = buf(LOOP_SEC), out = new Float32Array(n);
+  const n = Math.round(LOOP_SEC * SAMPLE_RATE), out = new Float32Array(n);
   const rnd = mulberry32(seed);
   const alpha = Math.exp(-2 * Math.PI * 220 / SAMPLE_RATE);
   let lp = 0;
@@ -356,11 +356,18 @@ for (const [name, recipe] of Object.entries(AMBIENT)) {
   written++;
 }
 
-// Self-verify: re-read every file, assert a valid 48 kHz 16-bit mono PCM header.
+// Self-verify: re-read every file, assert a valid 48 kHz 16-bit mono PCM header
+// AND a healthy peak (files are peak-normalized to PEAK = 0.5 ≈ −6 dBFS, so a
+// silent/near-silent file is a synthesis bug — the M11 hotfix added this after
+// a `const n = buf(dur)` bug shipped all-zero WAVs that header checks missed).
 let failures = 0;
 for (const name of [...Object.keys(RECIPES), ...Object.keys(AMBIENT)]) {
   const file = path.join(OUT_DIR, `${name}.wav`);
   const p = fs.readFileSync(file);
+  let peak = 0;
+  for (let i = 44; i + 1 < p.length; i += 2) {
+    peak = Math.max(peak, Math.abs(p.readInt16LE(i)) / 32768);
+  }
   const ok =
     p.toString('ascii', 0, 4) === 'RIFF' &&
     p.toString('ascii', 8, 12) === 'WAVE' &&
@@ -370,15 +377,16 @@ for (const name of [...Object.keys(RECIPES), ...Object.keys(AMBIENT)]) {
     p.readUInt32LE(24) === SAMPLE_RATE &&
     p.readUInt16LE(34) === 16 &&          // bits
     p.toString('ascii', 36, 40) === 'data' &&
-    p.readUInt32LE(40) === p.length - 44;
+    p.readUInt32LE(40) === p.length - 44 &&
+    peak > 0.4;                           // NOT silent (peak-normalized to 0.5)
   const dur = (p.readUInt32LE(40) / 2 / SAMPLE_RATE).toFixed(2);
   const kb = (p.length / 1024).toFixed(0);
   if (!ok) failures++;
-  console.log(`${ok ? 'ok ' : 'FAIL'}  ${name}.wav  ${dur}s  ${kb} KB`);
+  console.log(`${ok ? 'ok ' : 'FAIL'}  ${name}.wav  ${dur}s  ${kb} KB  peak=${peak.toFixed(3)}`);
 }
 
 if (failures) {
-  console.error(`\n${failures} file(s) failed header verification.`);
+  console.error(`\n${failures} file(s) failed verification (header or silent-peak).`);
   process.exit(1);
 }
 console.log(`\n${written} WAV files written to public/audio/ and header-verified.`);
