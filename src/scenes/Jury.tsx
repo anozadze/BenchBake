@@ -9,6 +9,7 @@ import { useCountUp } from '../components/useCountUp';
 import { NameSetup } from '../components/NameSetup';
 import { RoomFinishPanel } from '../components/RoomFinishPanel';
 import { BakerFigure, useAvatar } from '../components/characters';
+import { BakerProfileCard, MeaArtifactPanel } from '../components/MeaArtifact';
 
 /* ============================================================================
  * Shared pieces (render-only — all scoring already happened in src/game/)
@@ -141,6 +142,10 @@ function JuryTasting() {
       <OfficialTray record={record} />
       <VerdictComments record={record} />
 
+      {/* M18 MEA: the filed protocol sheet + post-bake justification, shown
+          next to the actual tasting map at the jury reveal (draft answer 3). */}
+      {record.mea && <MeaArtifactPanel mea={record.mea} />}
+
       <ChunkyButton
         testId="jury-continue"
         onClick={() => dispatch({ type: 'continueFromJury' })}
@@ -235,6 +240,14 @@ function CampaignEnd({
 
       <OfficialTray record={record} />
       <VerdictComments record={record} />
+
+      {/* M18: the final's MEA artifact next to the map, and the persistent
+          baker profile (rank/tier/bests) with the next-tier replay action. */}
+      {record.mea && <MeaArtifactPanel mea={record.mea} />}
+      <BakerProfileCard
+        profile={state.profile}
+        onNextTier={() => dispatch({ type: 'startNextTier' })}
+      />
 
       {won ? (
         <Panel title="From the jury, on the way out">

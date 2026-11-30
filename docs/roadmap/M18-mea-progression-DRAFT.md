@@ -44,3 +44,16 @@ questions and the constraint frame; it becomes the binding spec after the owner'
 - Keep session pacing: Phase 1 stays within 10 ± 2 min including any MEA steps.
 - Scope guard: this milestone adds assessment/progression scaffolding only — no sim changes
   (post-M17), no visual re-skin (M12), no audio (M11).
+
+---
+
+## Implementation note (M18 session, 2026-11-30)
+
+Implemented per the drafted answers above under the coordinator's authorization
+("run all remaining steps"); the answers remain DRAFT for the owner's review.
+What shipped: `src/game/mea.ts` (protocol sheet + justification, formative/
+ungraded, filed on Competition `startRun`, attached to `RoundRecord.mea`, shown
+next to the map at the jury reveal) and `src/game/profile.ts` (save-local baker
+profile + replay tiers; final round unchanged at every tier). No sim changes,
+no new Supabase surface, insight screens untouched — concept lock held.
+Verification + pacing numbers are in DECISIONS.md (M18 rows).
