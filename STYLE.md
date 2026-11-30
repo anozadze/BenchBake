@@ -266,3 +266,44 @@ the jury and the insight screens.
 **Scene illustrations:** layered flat-2D inline SVG (`BakeryIllustration`,
 `OvenIllustration`) with soft shadows + 1–2 depth cues (wall gradient, counter layering,
 vignette), `--wb-*` tokens + `--wb-ink` outlines, rounded friendly shapes.
+
+---
+
+## 13. Warm Bakery wiring session (2026-11-30 late — owner-confirmed demo queue integrated)
+
+The owner-approved demo pages are now the in-game targets (presentation only; concept lock
+held — no teaching content, layout information architecture, or sim changes):
+
+- **Intro story**: `vibe/landing-pixel-intro` (0b6f357) folded in and restyled from pixel-art
+  to Warm Bakery flat-2D — `src/components/WarmStory.tsx` (+ `warmstory.css`) keeps the
+  interview-confirmed 3 beats (mix + tray into the Service Oven → jury tasting with score
+  bubbles → cheering crowd at the franchise bakery), ~4.2s/scene, 500ms recede, skippable
+  (`story-skip`). It plays before a fresh campaign ONCE per device (persisted
+  `benchbake-story-seen` localStorage flag), is skipped deterministically on any `?turbo=…`
+  harness URL, and is replayable from the start screen (`start-story`). The start screen also
+  carries the uniform warm-trio option cards (Continue = orange, Start over = green,
+  Resume-by-code = tan; 6px top borders, bottom-pinned actions) over the calm
+  `WarmBakeryBanner` loop. `ChunkyButton` gained the `tone` prop (`good`/`cocoa`,
+  color-mix-derived from existing tokens, label ≥ 4.5:1).
+- **Characters v2** (`.vibe/skills/benchbake-characters` amended — the demo rev2 proposals are
+  the approval): `src/components/characters.tsx` now builds the figure at viewBox
+  `0 0 72 150` — head ≈ 1/7, slim shoulders ≈ 1.7× head width with a waist→hip silhouette,
+  tapered limbs, realistic-flat gripping hands, shoe + heel feet on the floor line, shirt +
+  apron layering, 6 hairstyles. The player picks the full matrix (4 skins × 6 hairstyles ×
+  4 hair colors × 4 aprons + 6 presets) in `AvatarPicker`; the choice persists as
+  `GameState.avatar` (an `AvatarChoice`; legacy numeric saves coerce via
+  `LEGACY_AVATAR_MAP`). Pose-contact checks for the in-game stir/tray/peel poses live in
+  `src/game/inGamePoses.ts` and run in `npm test` (`inGamePoseContact.test.ts`).
+- **Ovens**: `OvenIllustration` renders the three owner-approved oven-demo designs (Test =
+  black countertop electric with glass door + 3 dials; Service = white wood-fired range with
+  flame firebox + bake compartment; Competition = dark steel bakehouse oven with arched
+  mouth, brass rail, leaning peel). In the wood-fired ovens the bake tray sits on the stone
+  ledge ABOVE the flame chamber — never inside the fire. The M12 close-out tray insert is
+  unchanged: one slide group, tray + both palms, slides fully in and centered.
+- **Bakery scene**: `BakeryIllustration` is the kitchen-demo rebuild — layered depth (night
+  window, light shafts, stocked shelves, glowing brick oven), flour-dusted work table with
+  the batter bowl centered on its surface and the baker reaching accordingly.
+- **Easter egg** (owner's EST. 1923 rolling pin, `references/easter-egg/`): founding plaque on
+  the start screen, flour-dusted rolling-pin shelf prop in the bakery, "EST. 1923" engraving
+  on the jury table, and a 1923 flavor line on the start screen. Decorative/flavor only —
+  never in teaching content (concept lock).
