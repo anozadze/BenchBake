@@ -18,6 +18,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GameState } from './store';
 import { isCodeKnownExisting, markCodeKnownExisting } from './saveFile';
+import { isCloudUnavailableError } from './cloudError';
 
 /* ============================================================================
  * CODE FORMAT (docs/continue-code-design.md §1–§4)
@@ -171,6 +172,7 @@ export async function saveGame(code: string, state: GameState): Promise<CloudRes
     if (!isKnownExisting(code)) {
       const { error } = await db.from('saves').insert({ code, save: payload });
       if (error) {
+        if (isCloudUnavailableError(error)) return { ok: false, offline: true };
         if (isUniqueViolation(error)) {
           return { ok: false, error: error.message, conflict: true };
         }
@@ -183,6 +185,7 @@ export async function saveGame(code: string, state: GameState): Promise<CloudRes
       .from('saves')
       .upsert({ code, save: payload }, { onConflict: 'code' });
     if (error) {
+      if (isCloudUnavailableError(error)) return { ok: false, offline: true };
       if (isUniqueViolation(error)) {
         return { ok: false, error: error.message, conflict: true };
       }
@@ -206,6 +209,7 @@ export async function loadGame(code: string): Promise<CloudResult<SavePayload>> 
       .select('save')
       .eq('code', code)
       .maybeSingle();
+    if (isCloudUnavailableError(error)) return { ok: false, offline: true };
     if (error) return { ok: false, error: error.message };
     if (!data || !data.save) return { ok: false, error: 'No kitchen found with that code.' };
     markCodeExisting(code);

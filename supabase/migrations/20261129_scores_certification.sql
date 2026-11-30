@@ -26,3 +26,8 @@ comment on view public.scoreboard is
 certification preferred on an equal score (M09: the certified repost is a
 second append-only row for the same code). Read-only through RLS-inheriting
 security_invoker; the underlying scores table stays INSERT-only for anon.';
+
+-- CREATE OR REPLACE keeps existing view grants, but re-assert for projects
+-- where the view was created before grants were added to 20261129_scores.sql
+-- (idempotent; the 20261130_grants.sql fix-up covers this too).
+grant select on public.scoreboard to anon;

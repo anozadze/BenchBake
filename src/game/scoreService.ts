@@ -15,6 +15,8 @@
  * cloudSync.ts. This module holds no JSX (src/game/ is JSX-free).
  */
 
+import { isCloudUnavailableError } from './cloudError';
+
 /* ============================================================================
  * TYPES (docs/scoreboard-design.md §3)
  * ========================================================================== */
@@ -164,6 +166,7 @@ export async function submitCampaignScore(entry: ScoreEntry): Promise<CloudResul
       duration_seconds: entry.durationSeconds,
       certification: entry.certification === true,
     });
+    if (isCloudUnavailableError(error)) return { ok: false, offline: true };
     if (error) return { ok: false, error: error.message };
     return { ok: true, data: null };
   } catch {
@@ -215,6 +218,7 @@ export async function fetchTop(n: number): Promise<CloudResult<ScoreRow[]>> {
       .order('final_score', { ascending: false })
       .order('created_at', { ascending: true })
       .limit(n);
+    if (isCloudUnavailableError(error)) return { ok: false, offline: true };
     if (error) return { ok: false, error: error.message };
     return { ok: true, data: (data ?? []).map(toScoreRow) };
   } catch {
@@ -232,6 +236,7 @@ export async function fetchOwnRow(code: string): Promise<CloudResult<ScoreRow | 
       .select('*')
       .eq('code', code)
       .maybeSingle();
+    if (isCloudUnavailableError(error)) return { ok: false, offline: true };
     if (error) return { ok: false, error: error.message };
     return { ok: true, data: data ? toScoreRow(data as Record<string, unknown>) : null };
   } catch {
