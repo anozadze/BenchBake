@@ -29,14 +29,19 @@
  * pattern is fixed per kitchen × day × RECIPE — an oven's hot spots do not
  * move because you dialed 51 instead of 50 — so card choices move only the
  * trays' means, and the leftover noise mismatch is a floor no card play can
- * beat. The measured line (hill-climb over the now-smooth card space, 3
- * player-dial sets, iterations 1–3): winners with evenness ≤ 75 top out
- * below the 70 gate (ev 70 → 63, ev 75 → 66 — the contract's own fragile
- * example holds with 7 points of margin); winners at evenness ≥ 80 can
- * certify (ev 80 → 70/70 at iteration 3: careful spreading JUST gets you
- * there; a fully compensated robust recipe reaches 97/99). Fragility lives
- * in SPREADING (evenness), not in the mix: a slightly off-ideal recipe
- * spread carefully is reproducible and may certify — honest, not a hole.
+ * beat. The measured line (the shipped climb plus the review's independent
+ * converged deep searches — 60 player-dial sets, ±3 deltas, restarts,
+ * iterations 1–3, ~5.6M bakes): winners with evenness ≤ 70 NEVER certify
+ * under any card play — floors ≤ 68 across 14 recipes incl. off-ideal mixes
+ * (the contract's own fragile example, ideal split @ ev 70, holds with 7
+ * points of margin: 63). At evenness 75 the floor is a PER-RECIPE lottery:
+ * each recipe rolls its own noise alignment, so off-ideal ev-75 recipes can
+ * certify (choc 38, flour 40, butter 18 — verified through the real UI),
+ * while the ideal split cannot (floor 66–67). Evenness ≥ 80 certifies
+ * (ev 80 → 70/70 at iteration 3: careful spreading JUST gets you there; a
+ * fully compensated robust recipe reaches 97/99). Fragility lives in
+ * SPREADING (evenness), not in the mix: a slightly off-ideal recipe spread
+ * carefully is reproducible and may certify — honest, not a hole.
  * See certification.test.ts: the guard IS the search, plus a regression
  * test pinning the no-re-roll property itself.
  *
