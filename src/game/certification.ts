@@ -18,21 +18,27 @@
  * screen without any statistics vocabulary.
  *
  * Thresholds (tuned, M09 acceptance "achievable but not free"; M17
- * re-verification): verified by a CARD-SPACE SEARCH (hill-climb over
- * pin/free × per-kitchen dials × spread/mix exactness, iterations 1–3, across
- * player dial sets) over the Phase-1-winning recipes — free or naively-pinned
- * cards never certify; pinning + per-kitchen compensation certifies a robust
- * recipe (≈85/93) but NOT a lucky one: winners with evenness ≤ 70 or a mix
- * ≥ 5 points off ideal top out below the gate under EVERY searched card play
- * (the fragile-recipe payoff EMERGES from the simulation, no forcing). The
- * measured boundary: winners at evenness 75–80 CAN certify with a
- * partially-pinned, partially-compensated play — careful spreading is part of
- * a reproducible process, so that is honest. The M17 review found the
- * M09-era transform (6) let lucky winners claw back to the 70 gate via
- * partially-pinned plays (best attempts reached the gate at evenness
- * 65–80) — steepening 6 → 9 prices the inherited spreading wobble honestly:
- * it is noise the dials cannot remove. See certification.test.ts (the guard
- * there IS the search, not one fixed play).
+ * re-verification): the fragile-recipe payoff is STRUCTURAL as of the M17
+ * review round 3. An early draft (and M09 before it) verified "a lucky
+ * winner never certifies" with card-space searches — the review kept
+ * falsifying every such claim (2.5M-bake searches certifying even the
+ * contract's own ev-70 example through the real UI), because the kitchen
+ * seeds hashed the instruction card: every dial nudge re-rolled that
+ * kitchen's noise, and a big-enough search hunts a noise draw that mimics
+ * the player's tray. The fix lives in franchise.ts (kitchenSeed): the noise
+ * pattern is fixed per kitchen × day × RECIPE — an oven's hot spots do not
+ * move because you dialed 51 instead of 50 — so card choices move only the
+ * trays' means, and the leftover noise mismatch is a floor no card play can
+ * beat. The measured line (hill-climb over the now-smooth card space, 3
+ * player-dial sets, iterations 1–3): winners with evenness ≤ 75 top out
+ * below the 70 gate (ev 70 → 63, ev 75 → 66 — the contract's own fragile
+ * example holds with 7 points of margin); winners at evenness ≥ 80 can
+ * certify (ev 80 → 70/70 at iteration 3: careful spreading JUST gets you
+ * there; a fully compensated robust recipe reaches 97/99). Fragility lives
+ * in SPREADING (evenness), not in the mix: a slightly off-ideal recipe
+ * spread carefully is reproducible and may certify — honest, not a hole.
+ * See certification.test.ts: the guard IS the search, plus a regression
+ * test pinning the no-re-roll property itself.
  *
  * Pure module: no React/DOM, no Math.random, no Date.now.
  */

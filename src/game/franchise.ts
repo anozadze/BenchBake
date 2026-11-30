@@ -352,30 +352,33 @@ function fnv1a(canonical: string): number {
 }
 
 /**
- * Deterministic seed for one kitchen run. The kitchen's identity and the
- * iteration number join the canonical string, so two kitchens given the very
- * same effective inputs still produce different (but stable) trays — each
- * oven's "personality" is a fixed noise pattern, i.e. its hot spots.
+ * Deterministic seed for one kitchen run. The kitchen's identity, the
+ * iteration number and the RECIPE join the canonical string, so two kitchens
+ * given the very same effective inputs still produce different (but stable)
+ * trays — each oven's "personality" is a fixed noise pattern, i.e. its hot
+ * spots. M17 review round 3 (structural payoff): the card is deliberately
+ * NOT part of the hash. An oven's hot spots do not move because you dialed
+ * 51 instead of 50 — the old card-hashed seed let a dial nudge re-roll the
+ * kitchen's noise until it mimicked the player's tray (an exploitative
+ * "seed hunt" that certified lucky recipes). With the personality fixed per
+ * kitchen × day × recipe, every card choice moves only the tray's MEAN, the
+ * leftover noise mismatch is a floor no card play can beat, and the
+ * fragile-recipe payoff ("a lucky, wobbly winner cannot be certified by any
+ * instructions") becomes structural rather than search-luck.
  */
 export function kitchenSeed(
   profile: KitchenProfile,
   iteration: number,
-  card: InstructionCard,
-  batter: BatterParams,
+  playerBatter: BatterParams,
 ): number {
   const canonical = [
     profile.id,
     iteration,
-    card.ovenSettings === null
-      ? 'free'
-      : `${card.ovenSettings.heat}/${card.ovenSettings.humidity}/${card.ovenSettings.fan}`,
-    card.mixExact ? 'mixExact' : 'mixFree',
-    card.spreadExact ? 'spreadExact' : 'spreadFree',
-    batter.chocolate,
-    batter.flour,
-    batter.eggs,
-    batter.butter,
-    batter.evenness,
+    playerBatter.chocolate,
+    playerBatter.flour,
+    playerBatter.eggs,
+    playerBatter.butter,
+    playerBatter.evenness,
   ].join('|');
   return fnv1a(canonical);
 }
@@ -438,7 +441,7 @@ export function runFranchiseKitchen(
     batter,
     settings,
     oven: 'service', // a realistic mid-size oven; stress is a Phase 1 concept
-    seed: kitchenSeed(profile, iteration, card, playerBatter),
+    seed: kitchenSeed(profile, iteration, playerBatter),
   };
   const tray = runSimulation(request);
   return {

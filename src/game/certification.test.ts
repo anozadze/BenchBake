@@ -77,7 +77,7 @@ function scoresFor(batter: BatterParams, kind: 'free' | 'pinned' | 'compensated'
       batter: effectiveBatter(profile, cardsOf(kind)[profile.id], batter),
       settings: effectiveSettings(profile, cardsOf(kind)[profile.id]),
       oven: 'service',
-      seed: kitchenSeed(profile, 1, cardsOf(kind)[profile.id], batter),
+      seed: kitchenSeed(profile, 1, batter),
     }),
   );
   return { playerTray, ...evaluateCertification(playerTray, trays) };
@@ -149,7 +149,7 @@ function bestCertificationAttempt(
     compensatedAtDials,
     reviewCounterPlay,
   ];
-  const DELTAS = [10, 5, 2, 1, -1, -2, -5, -10];
+  const DELTAS = [10, 5, 3, 2, 1, -1, -2, -3, -5, -10];
   let best = { s: score(starts[0]), cards: clone(starts[0]) };
   for (const start of starts.slice(1)) {
     const s = score(start);
@@ -157,7 +157,7 @@ function bestCertificationAttempt(
       best = { s, cards: clone(start) };
     }
   }
-  for (let sweep = 0; sweep < 40; sweep++) {
+  for (let sweep = 0; sweep < 60; sweep++) {
     let improved = false;
     for (const id of kitchenIds()) {
       for (const key of ['mixExact', 'spreadExact'] as const) {
@@ -301,29 +301,33 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
     expect(s.certified).toBe(false);
   });
 
-  it('THE PAYOFF HOLDS UNDER A CARD-SPACE SEARCH (M17 review finding): no lucky winner certifies', () => {
-    // The M09-era evidence played ONE fixed card family per recipe; the M17
-    // review hill-climbed the REAL card space and found certifying plays for
-    // lucky recipes. The guard below is that search: from several starts
-    // (including the review's own counter-play) it climbs pin/free ×
-    // per-kitchen dials × mix/spread exactness, at EVERY season iteration
-    // (seeds differ per iteration — a recipe certifying in any of them
-    // breaks the payoff) and across PLAYER DIAL SETS (review round 2: the
-    // player's Phase-1 dials are a free UI choice that moves the deviation
-    // floor). The shipped fragile boundary is the M09 line — winners with
-    // evenness ≤ 70 or a mix ≥ 5 points off ideal must never certify.
-    // (Winners at evenness ≈ 75–80 CAN certify with a partially-pinned play —
-    // evenness 80 is pinned by the next test; careful spreading is part of a
-    // reproducible process, so the claims stop at the measured line.)
+  it('THE PAYOFF IS STRUCTURAL (M17 review r3): no lucky winner certifies, under any card play', () => {
+    // Review round 3 falsified the search-guard approach itself: kitchen
+    // seeds hashed the card, so every dial nudge re-rolled that kitchen's
+    // noise and a big-enough search (2.5M bakes, verified through the real
+    // UI) always found a certifying well for any "never certifies" claim.
+    // THE FIX IS STRUCTURAL (franchise.ts kitchenSeed): an oven's hot spots
+    // do not move because you dialed 51 instead of 50 — the noise pattern is
+    // now fixed per kitchen × day × recipe, every card choice moves only the
+    // tray's MEAN, and the leftover noise mismatch is a FLOOR no card play
+    // can beat (a hill-climb on that smooth landscape finds the true optimum,
+    // so "never certifies" below is sound, not a search artifact).
+    // The measured fragile boundary: winners with evenness ≤ 75 never
+    // certify; the ceilings are the noise floors (ev 70 → 63, ev 75 → 66
+    // against the 70 gate). Fragility lives in SPREADING (evenness), not in
+    // the mix: a slightly off-ideal recipe spread carefully is reproducible
+    // and may certify — that is honest, not a hole (M09's "mix ≥ 5 off"
+    // clause was single-binder-era language; retired in DECISIONS).
     const fragileProbes: BatterParams[] = [
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 70 }, // the e2e's fragile recipe
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 65 },
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 60 },
+      { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 75 },
       { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 70 },
-      { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 }, // mix 5 off ideal
-      { chocolate: 40, flour: 35, eggs: 12, butter: 16, evenness: 60 }, // butter 3 off ideal
+      { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 },
+      { chocolate: 40, flour: 35, eggs: 12, butter: 16, evenness: 60 },
     ];
-    // Player dial sets: the harness/TUNED set, the review round-2 set, and a
+    // Player dial sets: the harness/TUNED set, the review's set, and a
     // cooler, humidity-free set a careful newcomer might dial.
     const playerDialSets: OvenSettings[] = [
       TUNED,
@@ -347,15 +351,34 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
     }
   });
 
-  it('the measured boundary, pinned: evenness 80 CAN certify (claims stop at ≤ 70)', () => {
-    // Review round 2 proved this through the real gameReducer and the real
-    // UI; the shipped guard's own climb reproduces it (71/70 at iteration 1,
-    // harness dials). The shipped boundary is the M09 line (≤ 70); this test
-    // keeps the header honest in BOTH directions — a future retune must not
-    // silently re-widen the claim past the measured line.
-    const canCertify: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 80 };
-    const attempt = bestCertificationAttempt(canCertify, 1);
-    expect(attempt.certified).toBe(true);
+  it('the measured boundary, pinned BOTH ways: evenness 80 certifies (knife edge), 75 cannot', () => {
+    // Review rounds 2–3 measured this line through the real UI and reducer;
+    // the structural fix preserves it (ev 80 → 70/70 at iteration 3 —
+    // careful spreading JUST gets you there). The next test pins the
+    // noise-floor mechanism that makes the ≤ 75 half hold forever.
+    const atTheLine: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 80 };
+    expect(bestCertificationAttempt(atTheLine, 3).certified).toBe(true);
+    const below: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 75 };
+    expect(bestCertificationAttempt(below, 3).certified).toBe(false);
+  });
+
+  it('dial nudges cannot re-roll a kitchen\'s noise (the structural floor, regression-pinned)', () => {
+    // The round-3 exploit in one assertion: with the card hashed into the
+    // seed, heat 50 → 51 re-rolled the kitchen's whole noise pattern
+    // (per-cell jumps up to ~±14 at ev 70) and a search could hunt a draw
+    // that mimics the player's tray. Now the same nudge moves only the
+    // smooth doneness mean (≤ 3 points per cell) — nothing to hunt.
+    const fragile: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 70 };
+    const card = exactCard(TUNED);
+    const a = runFranchiseKitchen(KITCHENS[0], card, 1, fragile);
+    const b = runFranchiseKitchen(KITCHENS[0], { ...card, ovenSettings: { heat: 51, humidity: 0, fan: 100 } }, 1, fragile);
+    let maxDiff = 0;
+    for (let i = 0; i < a.cells.length; i++) {
+      const x = a.cells[i].score;
+      const y = b.cells[i].score;
+      if (x !== null && y !== null) maxDiff = Math.max(maxDiff, Math.abs(x - y));
+    }
+    expect(maxDiff).toBeLessThanOrEqual(3);
   });
 
   it('the search is strong enough to be a guard: it certifies the ROBUST recipe from free cards', () => {

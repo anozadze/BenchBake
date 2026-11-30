@@ -132,16 +132,14 @@ describe('franchise: profile × card × recipe card → tray', () => {
     expect(a).toEqual(b);
   });
 
-  it('the seed depends on kitchen identity AND the card (a pinned oven setting moves it)', () => {
-    const cardA = exactCard(WINNING_SETTINGS);
-    const cardB = exactCard({ ...WINNING_SETTINGS, heat: 55 });
-    const sA = kitchenSeed(kitchenProfile('mill'), 1, cardA, WINNING_BATTER);
-    const sA2 = kitchenSeed(kitchenProfile('mill'), 1, cardA, WINNING_BATTER);
-    const sB = kitchenSeed(kitchenProfile('mill'), 1, cardB, WINNING_BATTER);
-    const sMill = kitchenSeed(kitchenProfile('mill'), 1, cardA, WINNING_BATTER);
-    const sSun = kitchenSeed(kitchenProfile('sunny'), 1, cardA, WINNING_BATTER);
+  it('the seed depends on kitchen identity and the recipe, NOT on the card (M17 review r3: a dial nudge cannot re-roll the oven personality)', () => {
+    const sA = kitchenSeed(kitchenProfile('mill'), 1, WINNING_BATTER);
+    const sA2 = kitchenSeed(kitchenProfile('mill'), 1, WINNING_BATTER);
+    const sMill = kitchenSeed(kitchenProfile('mill'), 1, WINNING_BATTER);
+    const sSun = kitchenSeed(kitchenProfile('sunny'), 1, WINNING_BATTER);
     expect(sA).toBe(sA2); // stable
-    expect(sB).not.toBe(sA); // card change → different tray seed
+    expect(kitchenSeed(kitchenProfile('mill'), 1, WINNING_BATTER)).toBe(sA); // card-independent: hot spots do not move with the dials
+    expect(kitchenSeed(kitchenProfile('mill'), 2, WINNING_BATTER)).not.toBe(sA); // a new day → a new pattern
     expect(sSun).not.toBe(sMill); // kitchen identity → different tray seed
   });
 
