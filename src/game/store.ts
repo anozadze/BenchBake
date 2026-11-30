@@ -39,7 +39,7 @@ import {
   type RunRequest,
   type Tray,
 } from './simulation';
-import { FINAL_WIN_MEAN, ROUNDS, roundDef, type RoundDef } from './rounds';
+import { FINAL_WIN_MEAN, ROUNDS, type RoundDef } from './rounds';
 import { juryVerdict, type JuryVerdict } from './jury';
 import { roundEndFailure, serviceTrayFailure, type FailureKind } from './failures';
 import { evaluateCertification } from './certification';
@@ -72,6 +72,23 @@ import {
 } from './driftEpisodes';
 import { coerceAvatar, DEFAULT_AVATAR, mergeAvatarChoice, type AvatarChoice } from './avatar';
 
+import {
+  buildProtocolSheet,
+  clampMeaText,
+  coerceMeaArtifact,
+  coerceProtocolSheet,
+  type MeaArtifact,
+  type ProtocolSheet,
+} from './mea';
+
+import {
+  DEFAULT_PROFILE,
+  MAX_TIER,
+  coerceBakerProfile,
+  tierRoundForIndex,
+  type BakerProfile,
+} from './profile';
+
 /* ============================================================================
  * TUNABLES
  * ========================================================================== */
@@ -89,7 +106,14 @@ import { coerceAvatar, DEFAULT_AVATAR, mergeAvatarChoice, type AvatarChoice } fr
  * simulation formulas and the production default (factor 1) are untouched —
  * see setTurboFactor/parseTurboFactor below.
  */
-export let ROUND_UNIT_SECONDS = 5;
+/**
+ * The PRODUCTION size of one ratio unit (5s), kept as a named constant so
+ * M18's protocol sheet can record a run's time cost in real seconds even
+ * under the ?turbo dev flag (artifacts never record wall-clock).
+ */
+export const PRODUCTION_ROUND_UNIT_SECONDS = 5;
+
+export let ROUND_UNIT_SECONDS = PRODUCTION_ROUND_UNIT_SECONDS;
 
 /** Real duration of one oven run, per oven (also the cost deducted up front). */
 export let OVEN_RUN_SECONDS: Record<OvenKind, number> = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
@@ -120,7 +144,7 @@ export function setTurboFactor(factor: number): void {
     throw new Error(`setTurboFactor: factor must be a finite number ≥ 1 (got ${factor})`);
   }
   turboFactor = factor;
-  ROUND_UNIT_SECONDS = 5 / factor;
+  ROUND_UNIT_SECONDS = PRODUCTION_ROUND_UNIT_SECONDS / factor;
   OVEN_RUN_SECONDS = buildOvenRunSeconds(ROUND_UNIT_SECONDS);
   ROUND_BUDGET_SECONDS = ROUND_UNIT_SECONDS * ROUND_BUDGET;
 }
@@ -228,6 +252,13 @@ export interface RoundRecord {
    * deterministic sim time, not wall-clock. Pre-M07 saves coerce to 0.
    */
   secondsSpent: number;
+  /**
+   * M18 MEA artifact: the protocol sheet filed with this round's Competition
+   * run + the post-bake justification, shown at the jury reveal next to the
+   * official tray. Formative/ungraded — never read by scoring. Absent on
+   * pre-M18 saves and on rounds with no Competition run.
+   */
+  mea?: MeaArtifact;
 }
 
 /** Why the campaign ended. 'jury' = the final tray missed the win bar. */
@@ -336,6 +367,24 @@ export interface GameState {
    * the sim never reads it.
    */
   avatar: AvatarChoice;
+  /**
+   * M18 MEA draft state for the current round: the optional one-line note
+   * being written on the protocol sheet before the blind bake, the latest
+   * FILED sheet (set by starting a Competition run), and the post-bake
+   * justification. All cleared on the next round; the filed artifact rides
+   * the save via RoundRecord.mea. Formative — never scored.
+   */
+  protocolNote: string;
+  protocol: ProtocolSheet | null;
+  justification: string | null;
+  /**
+   * M18 persistent baker profile (rank/title per certification + best
+   * scores + the current replay tier). Save-local: rides the existing
+   * save/resume envelope, no new Supabase columns (migrations untouched),
+   * so it degrades offline by construction. Pre-M18 saves coerce to
+   * DEFAULT_PROFILE (tier 1, zeroes).
+   */
+  profile: BakerProfile;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -457,7 +506,27 @@ export type GameAction =
    * into the current AvatarChoice (one field per option group, or a whole
    * preset choice); every field is clamped into range. Presentation only.
    */
-  | { type: 'setAvatar'; patch: Partial<AvatarChoice> };
+  | { type: 'setAvatar'; patch: Partial<AvatarChoice> }
+  /* ------------------ M18: MEA artifact + progression ------------------- */
+  /**
+   * Write the optional one-line note on the protocol sheet draft (the note
+   * is snapshotted into the sheet when the Competition run starts). Clamped
+   * to MEA_TEXT_MAX. Pure text — never scored (formative, draft answer 4).
+   */
+  | { type: 'setProtocolNote'; note: string }
+  /**
+   * Record the post-bake justification ("why do you expect this tray to
+   * match the Service Oven's?") — one line, optional, clamped. Shown at the
+   * jury reveal next to the map; never scored.
+   */
+  | { type: 'setJustification'; text: string }
+  /**
+   * Replay the campaign at the next tier (M18 replay tiers): only from a
+   * finished campaign (campaignEnd or insight stage) and only while a
+   * defined tier remains. Fresh kitchen, fresh continue code (M07 restart
+   * semantics), the baker profile carries over with tier + 1.
+   */
+  | { type: 'startNextTier' };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -471,6 +540,10 @@ function freshRound(base: GameState, roundIndex: number): GameState {
     lastOven: null,
     runs: {},
     runCounts: {},
+    // M18: the MEA draft fields are per-round — a new round starts clean.
+    protocolNote: '',
+    protocol: null,
+    justification: null,
     clock: { secondsLeft: ROUND_BUDGET_SECONDS, durationSeconds: ROUND_BUDGET_SECONDS },
     campaign: { ...base.campaign, roundIndex, stage: 'kitchen' },
   };
@@ -500,7 +573,11 @@ export function createInitialState(): GameState {
     franchiseTourSeen: false,
     readAloud: false,
     soundOn: false, // M11: sound OFF by default (STYLE.md §8)
-    avatar: { ...DEFAULT_AVATAR }, // M12: default baker variant (full matrix since the wiring session)
+    avatar: { ...DEFAULT_AVATAR }, // M12 + wiring session: default baker choice (full matrix)
+    protocolNote: '', // M18: MEA draft state (cleared per round)
+    protocol: null,
+    justification: null,
+    profile: { ...DEFAULT_PROFILE }, // M18: persistent baker profile (tier 1)
   };
 }
 
@@ -522,6 +599,28 @@ function requireFranchise(state: GameState): FranchiseState | null {
 /** `withFranchise` for state that may be mid-edit (franchise can't be null here). */
 function withFranchise(state: GameState, franchise: FranchiseState): GameState {
   return { ...state, franchise };
+}
+
+/**
+ * M18: count a certified season on the baker profile exactly once, on
+ * ARRIVAL at the grand-final stage — whether the arrival is direct
+ * (goToGrandFinal with no pending episode) or via an interposed drift
+ * episode (skipDriftEpisode/continueFromDriftEpisode resuming to
+ * 'grandFinal'). Guards: only when the stamp is earned and the season was
+ * NOT already sitting at grandFinal.
+ */
+function withGrandFinalArrival(before: GameState, next: GameState): GameState {
+  if (
+    before.certified &&
+    before.franchise?.stage !== 'grandFinal' &&
+    next.franchise?.stage === 'grandFinal'
+  ) {
+    return {
+      ...next,
+      profile: { ...next.profile, certifiedCount: next.profile.certifiedCount + 1 },
+    };
+  }
+  return next;
 }
 
 /** Replace one kitchen's drafted card (card-editor actions only). */
@@ -632,8 +731,24 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (state.campaign.stage !== 'kitchen') return state;
       if (state.runs[action.oven] !== undefined) return state;
       if (!canAfford(action.oven, spentUnits(state))) return state;
+      // M18 MEA: starting the Competition run FILES the protocol sheet — a
+      // snapshot of the mix, the blind dials, the production time cost and
+      // the draft note, exactly as they stand when the blind bake begins.
+      // Formative: the sheet is stored/shown, never scored.
+      const protocol =
+        action.oven === 'competition'
+          ? buildProtocolSheet(
+              state.campaign.roundIndex,
+              currentRound(state).label,
+              state.batter,
+              state.ovenSettings.competition,
+              ROUND_TIME_RATIO.competition * PRODUCTION_ROUND_UNIT_SECONDS,
+              state.protocolNote,
+            )
+          : state.protocol;
       return {
         ...state,
+        protocol,
         clock: {
           ...state.clock,
           secondsLeft: Math.max(0, state.clock.secondsLeft - OVEN_RUN_SECONDS[action.oven]),
@@ -662,8 +777,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         }
         // Countdown hit 0: the tray lands. Same batter + same settings → same
         // tray, because runSimulation is deterministic (derived seed). The
-        // Service Oven also carries the ROUND's environmental rush.
-        const stress = oven === 'service' ? roundDef(state.campaign.roundIndex).serviceStress : 0;
+        // Service Oven also carries the ROUND's environmental rush (M18:
+        // tier-aware via currentRound — replay tiers raise qualifier stress).
+        const stress = oven === 'service' ? currentRound(state).serviceStress : 0;
         const request: RunRequest = {
           batter: state.batter,
           settings: oven === 'test' ? TEST_OVEN_SETTINGS : state.ovenSettings[oven],
@@ -683,7 +799,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           batter: state.batter,
           settings: state.ovenSettings.service,
           oven: 'service',
-          serviceStress: roundDef(state.campaign.roundIndex).serviceStress,
+          serviceStress: currentRound(state).serviceStress,
         };
         const failure = serviceTrayFailure(request, landedService);
         if (failure) {
@@ -731,7 +847,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       // player brought out (Competition, else Service, else Test). The final:
       // ONLY the Competition Kitchen's tray counts (DESIGN.md) — anything
       // else is an empty table to the jury.
-      const round = roundDef(state.campaign.roundIndex);
+      const round = currentRound(state);
       const official =
         round.kind === 'final'
           ? state.trays.competition
@@ -742,6 +858,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         tray: official ?? null,
         verdict: juryVerdict(official),
         secondsSpent: state.clock.durationSeconds - state.clock.secondsLeft,
+        // M18 MEA: attach the filed protocol sheet + justification to the
+        // round record when a Competition run filed one this round — the jury
+        // reveal shows the artifact next to the official tray's map.
+        ...(state.protocol
+          ? { mea: { sheet: state.protocol, justification: state.justification } }
+          : {}),
       };
       return {
         ...state,
@@ -755,14 +877,23 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
 
     case 'continueFromJury': {
       if (state.campaign.stage !== 'jury') return state;
-      const round = roundDef(state.campaign.roundIndex);
+      const round = currentRound(state);
       const lastRecord = state.campaign.history[state.campaign.history.length - 1];
 
       if (round.kind === 'final') {
         // The final's jury score decides the campaign (win bar: FINAL_WIN_MEAN).
         const won = lastRecord.verdict.passed && lastRecord.verdict.score >= FINAL_WIN_MEAN;
+        // M18: the persistent baker profile records the finished campaign
+        // (played/won/best final score) — save-local, rides the save envelope.
+        const profile: BakerProfile = {
+          ...state.profile,
+          campaignsPlayed: state.profile.campaignsPlayed + 1,
+          campaignsWon: state.profile.campaignsWon + (won ? 1 : 0),
+          bestFinalScore: Math.max(state.profile.bestFinalScore, lastRecord.verdict.score),
+        };
         return {
           ...state,
+          profile,
           campaign: {
             ...state.campaign,
             stage: 'campaignEnd',
@@ -777,7 +908,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'restartCampaign': {
-      return createInitialState();
+      // M18: a plain replay keeps the persistent baker profile (rank/tier/
+      // bests survive a restart — they are the player's, not the kitchen's);
+      // everything else resets exactly as before (fresh code, M07 semantics).
+      return { ...createInitialState(), profile: state.profile };
     }
 
     case 'setPlayerName': {
@@ -906,7 +1040,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!state.certified) return state; // the stamp is the ticket (M09)
       // M10: the grand final concludes a season that has heard BOTH drift
       // episodes — any pending one interposes first.
-      return maybeOpenEpisode(state, 'grandFinal');
+      // M18: the certified season is counted on ARRIVAL at grandFinal (the
+      // wrapper also covers the interposed-episode path below).
+      return withGrandFinalArrival(state, maybeOpenEpisode(state, 'grandFinal'));
     }
 
     /* --------------------------------------------------------------------
@@ -979,7 +1115,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           }
         : { ...franchise.episode, active: null };
       const cleared = withFranchise(state, { ...franchise, episode: progress });
-      return maybeOpenEpisode(cleared, progress.resume);
+      // M18: resuming to 'grandFinal' after an episode counts the certified
+      // season exactly once (arrival-based, see withGrandFinalArrival).
+      return withGrandFinalArrival(state, maybeOpenEpisode(cleared, progress.resume));
     }
 
     /* --------------------------------------------------------------------
@@ -1017,6 +1155,36 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
       return { ...state, avatar };
+    }
+
+    /* --------------------------------------------------------------------
+     * M18: MEA artifact text + progression (startNextTier). All pure data
+     * rides the save; nothing here is ever scored (formative, draft #4).
+     * ------------------------------------------------------------------ */
+    case 'setProtocolNote': {
+      const note = clampMeaText(action.note);
+      if (state.protocolNote === note) return state;
+      return { ...state, protocolNote: note };
+    }
+
+    case 'setJustification': {
+      const text = clampMeaText(action.text);
+      const justification = text === '' ? null : text;
+      if (state.justification === justification) return state;
+      return { ...state, justification };
+    }
+
+    case 'startNextTier': {
+      // Replay tiers: only from a finished campaign, only while a defined
+      // tier remains. Fresh kitchen + fresh continue code (M07 restart
+      // semantics); the profile carries over with tier + 1.
+      const stage = state.campaign.stage;
+      if (stage !== 'campaignEnd' && stage !== 'insight') return state;
+      if (state.profile.tier >= MAX_TIER) return state;
+      return {
+        ...createInitialState(),
+        profile: { ...state.profile, tier: state.profile.tier + 1 },
+      };
     }
 
     default: {
@@ -1070,9 +1238,14 @@ export function canServeToJury(state: GameState): boolean {
   return state.campaign.stage === 'kitchen' && Object.keys(state.runs).length === 0;
 }
 
-/** The round the campaign is currently in (Qualifier 1, 2, or The Final). */
+/**
+ * The round the campaign is currently in (Qualifier 1, 2, or The Final) —
+ * M18: tier-aware, so replay tiers raise the qualifiers' rush + event copy
+ * while the final stays at its tuned shipped definition. Tier 1 returns the
+ * shipped ROUNDS entry byte-identical.
+ */
 export function currentRound(state: GameState): RoundDef {
-  return roundDef(state.campaign.roundIndex);
+  return tierRoundForIndex(state.campaign.roundIndex, state.profile.tier);
 }
 
 /** The most recent jury verdict record, if any — the feedback loop's source. */
@@ -1216,6 +1389,9 @@ export function coerceGameState(raw: unknown): GameState | null {
   const history = campaignRaw.history.map((entry) => {
     const e = asPlainObject(entry);
     const tray = e.tray === null || e.tray === undefined ? null : asPlainObject(e.tray).cells ? (e.tray as Tray) : null;
+    // M18: the MEA artifact is optional — pre-M18 saves have none; a corrupt
+    // artifact is dropped (the round stays playable, the panel just hides).
+    const mea = coerceMeaArtifact(e.mea);
     return {
       roundIndex: typeof e.roundIndex === 'number' ? e.roundIndex : 0,
       roundLabel: typeof e.roundLabel === 'string' ? e.roundLabel : '',
@@ -1227,6 +1403,7 @@ export function coerceGameState(raw: unknown): GameState | null {
         typeof e.secondsSpent === 'number' && Number.isFinite(e.secondsSpent) && e.secondsSpent >= 0
           ? e.secondsSpent
           : 0,
+      ...(mea ? { mea } : {}),
     } satisfies RoundRecord;
   });
 
@@ -1292,6 +1469,18 @@ export function coerceGameState(raw: unknown): GameState | null {
   // LEGACY_AVATAR_MAP); the new object form is field-clamped. Garbage coerces
   // to the default rather than rejecting the whole save.
   const avatar = coerceAvatar(r.avatar);
+
+  // M18 MEA draft fields: pre-M18 saves have none — empty note, no filed
+  // sheet, no justification. Strings clamp to MEA_TEXT_MAX; a corrupt sheet
+  // coerces to null (the round stays playable, the artifact just doesn't show).
+  const protocolNote = clampMeaText(r.protocolNote);
+  const protocol = coerceProtocolSheet(r.protocol);
+  const justificationRaw = clampMeaText(r.justification);
+  const justification = justificationRaw === '' ? null : justificationRaw;
+
+  // M18 persistent baker profile: pre-M18 saves coerce to DEFAULT_PROFILE
+  // (tier 1, zeroes); garbage clamps into honest ranges.
+  const profile = coerceBakerProfile(r.profile);
 
   // Franchise state (M08): null throughout Phase 1; a saved Phase 2 state is
   // validated at least as far as the franchise scenes read it — anything
@@ -1456,6 +1645,10 @@ export function coerceGameState(raw: unknown): GameState | null {
     readAloud,
     soundOn,
     avatar,
+    protocolNote, // M18
+    protocol, // M18
+    justification, // M18
+    profile, // M18
     batter,
     ovenSettings,
     trays,

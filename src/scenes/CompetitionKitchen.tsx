@@ -1,10 +1,18 @@
-import { useGame, isRoundOver, canStartRun, OVEN_RUN_SECONDS } from '../game/store';
+import {
+  useGame,
+  isRoundOver,
+  canStartRun,
+  currentRound,
+  OVEN_RUN_SECONDS,
+  PRODUCTION_ROUND_UNIT_SECONDS,
+} from '../game/store';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustration';
 import { TastingMap } from '../components/TastingMap';
 import { Slider } from '../components/Slider';
 import { PixelIcon } from '../components/pixel';
-import type { OvenSettings } from '../game/simulation';
+import { ROUND_TIME_RATIO, type OvenSettings } from '../game/simulation';
+import { MEA_TEXT_MAX, buildProtocolSheet, protocolSheetLines } from '../game/mea';
 
 import { playCue } from '../game/audio';
 
@@ -69,6 +77,19 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
   }
 
   const d = tray?.diagnostics ?? null;
+
+  // M18 MEA: the protocol sheet PREVIEW — the plan as it stands right now
+  // (mix, blind dials, production time cost, the draft note). Pressing
+  // "Bake the official tray" files exactly this sheet with the run.
+  const round = currentRound(state);
+  const previewSheet = buildProtocolSheet(
+    round.index,
+    round.label,
+    state.batter,
+    state.ovenSettings.competition,
+    ROUND_TIME_RATIO.competition * PRODUCTION_ROUND_UNIT_SECONDS,
+    state.protocolNote,
+  );
 
   return (
     <div
@@ -175,11 +196,66 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
 
         <div style={{ height: 16 }} />
 
+        {/* M18 MEA: the protocol sheet — written BEFORE the blind bake (the
+            "temps, times, order" artifact). Filing happens with the bake
+            button below; the jury reveal shows the filed sheet next to the
+            tray's map. Formative: it never changes the score. Dark card,
+            same tokens as the dials card above. */}
+        <div
+          data-testid="protocol-sheet"
+          style={{
+            background: 'var(--oven-warm)',
+            borderRadius: 'var(--radius)',
+            border: '1.5px solid rgba(255, 233, 210, 0.18)',
+            padding: '16px 18px',
+          }}
+        >
+          <h2 style={{ margin: '0 0 2px', fontSize: 17, color: 'var(--oven-text)' }}>
+            Your protocol sheet
+          </h2>
+          <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--oven-text)' }}>
+            Write down how this bake will go before you start the big oven — the
+            jury reads it next to your tray. It never changes your score.
+          </p>
+          <ol
+            style={{
+              margin: '0 0 12px',
+              padding: 0,
+              listStyle: 'none',
+              display: 'grid',
+              gap: 4,
+              fontSize: 13,
+              color: 'var(--oven-text)',
+            }}
+          >
+            {protocolSheetLines(previewSheet).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ol>
+          <label
+            htmlFor="protocol-note-input"
+            style={{ display: 'block', fontSize: 13, color: 'var(--oven-text)', marginBottom: 6 }}
+          >
+            One line for the record (optional)
+          </label>
+          <input
+            id="protocol-note-input"
+            data-testid="protocol-note-input"
+            className="mea-input"
+            value={state.protocolNote}
+            maxLength={MEA_TEXT_MAX}
+            onChange={(e) => dispatch({ type: 'setProtocolNote', note: e.target.value })}
+            placeholder="e.g. even spread, fan on full — my usual protocol"
+          />
+        </div>
+
+        <div style={{ height: 16 }} />
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
           <ChunkyButton
             onClick={() => {
               playCue('oven-start'); // M11: the big oven door closes
-              dispatch({ type: 'startRun', oven: 'competition' });
+              dispatch({ type: 'startRun', oven: 'competition' }); // M18: files the protocol sheet
             }}
             disabled={disabledReason !== null}
           >
@@ -271,6 +347,42 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
                 will tell you what it thinks.
               </p>
             </div>
+
+            {/* M18 MEA: the post-bake justification — one line, why this tray
+                should match the Service Oven's. Recorded for the jury reveal;
+                formative, never scored. */}
+            <div
+              data-testid="mea-justification"
+              style={{
+                background: 'var(--oven-warm)',
+                borderRadius: 'var(--radius)',
+                border: '1.5px solid rgba(255, 233, 210, 0.18)',
+                padding: '16px 18px',
+                marginTop: 16,
+              }}
+            >
+              <h2 style={{ margin: '0 0 2px', fontSize: 17, color: 'var(--oven-text)' }}>
+                After the bake — one line
+              </h2>
+              <label
+                htmlFor="justification-input"
+                style={{ display: 'block', fontSize: 13, color: 'var(--oven-text)', margin: '6px 0' }}
+              >
+                Why do you expect this tray to match the Service Oven's?
+              </label>
+              <input
+                id="justification-input"
+                data-testid="justification-input"
+                className="mea-input"
+                value={state.justification ?? ''}
+                maxLength={MEA_TEXT_MAX}
+                onChange={(e) => dispatch({ type: 'setJustification', text: e.target.value })}
+                placeholder="which knobs are you counting on?"
+              />
+              <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--oven-text)' }}>
+                For the record only — the jury scores the tray, not the words.
+              </p>
+            </div>
           </>
         )}
 
@@ -302,6 +414,22 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
         .comp-dark .slider__value { color: var(--oven-text); }
         .comp-dark .slider__hint { color: var(--oven-text); }
         .comp-dark .slider__input:focus-visible { outline-color: var(--oven-text); }
+        /* M18 MEA text inputs on the dark scene: --oven-text on --oven-dark is
+           12.27:1 (§9 audited pair); the focus ring follows the sliders. */
+        .comp-dark .mea-input {
+          width: 100%;
+          min-height: 44px;
+          box-sizing: border-box;
+          background: var(--oven-dark);
+          color: var(--oven-text);
+          border: 1.5px solid rgba(255, 233, 210, 0.25);
+          border-radius: 12px;
+          padding: 10px 12px;
+          font-family: var(--font-body);
+          font-size: 14px;
+        }
+        .comp-dark .mea-input::placeholder { color: rgba(255, 233, 210, 0.65); }
+        .comp-dark .mea-input:focus-visible { outline: 3px solid var(--oven-text); outline-offset: 2px; }
       `}</style>
     </div>
   );

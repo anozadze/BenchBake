@@ -7,7 +7,7 @@
  *   --turbo=N        the ?turbo=N clock speedup (default 10). turbo=1 runs
  *                    real-time durations — use it for the pacing measurement.
  *   --scenario=NAME  win | gambler | champion | crowded | franchise |
- *                    franchise-fragile            (default: win)
+ *                    franchise-fragile | mea      (default: win)
  *   --url=URL        reuse an already-running server instead of spawning one
  *                    (default: spawn `vite --port 5199` in this repo)
  *   --dwell=F        human-cadence dwell multiplier for the pacing model
@@ -59,7 +59,7 @@ const DWELL = parseFloat(args.dwell ?? '0') || 0;
 const BASE_URL = args.url ?? null;
 const PORT = 5199;
 
-const VALID = ['win', 'gambler', 'champion', 'crowded', 'franchise', 'franchise-fragile'];
+const VALID = ['win', 'gambler', 'champion', 'crowded', 'franchise', 'franchise-fragile', 'mea'];
 if (!VALID.includes(SCENARIO)) {
   console.error(`Unknown scenario "${SCENARIO}". Valid: ${VALID.join(', ')}`);
   process.exit(2);
@@ -89,6 +89,8 @@ const DWELL_MODEL = {
   readEpisodeEvidence: 50, // read 5 calibration maps + staff comments + accuse
   readEpisodeWrong: 15, // read the friendly wrong-answer response, re-check maps
   readEpisodeResolve: 20, // read the reveal + the best-practice rule
+  // M18: writing the MEA protocol note / post-bake justification (one line).
+  writeMeaLine: 10,
 };
 
 function dwell(seconds) {
@@ -226,6 +228,21 @@ async function setSlider(page, label, value) {
   await dwell(DWELL_MODEL.tuneSlider);
 }
 
+/** Set a text input by data-testid to a value, React-safe (native setter). */
+async function setInput(page, testId, value) {
+  await page.evaluate(
+    ({ testId: id, value: v }) => {
+      const input = document.querySelector(`[data-testid="${id}"]`);
+      if (!input || input.tagName !== 'INPUT') throw new Error(`input not found: ${id}`);
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(input, String(v));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    { testId, value },
+  );
+}
+
 /** Scenes grouped under the Ovens tab (owner feedback fold-in): reaching them
  *  needs the parent tab click first, then the sub-tab. */
 const OVEN_SCENES = ['Test Oven', 'Service Oven', 'Competition Kitchen'];
@@ -327,7 +344,7 @@ async function waitBakeDone(page, timeoutMs = 120000) {
  * franchise path passes a lucky-but-legal winning mix instead. Returns the
  * jury score shown for the round.
  */
-async function playTunedRound(page, roundIdx, sliders = IDEAL_SLIDERS) {
+async function playTunedRound(page, roundIdx, sliders = IDEAL_SLIDERS, opts = {}) {
   const t0 = Date.now();
   await gotoScene(page, 'Bakery');
   for (const [label, value] of sliders) {
@@ -355,11 +372,40 @@ async function playTunedRound(page, roundIdx, sliders = IDEAL_SLIDERS) {
   await setSlider(page, 'Heat', 50);
   await setSlider(page, 'Humidity', 0);
   await setSlider(page, 'Fan', 100);
-  await clickButtonByText(page, 'Bake the official tray');
+  // M18 mea scenario: the protocol sheet panel is there in the prep, and the
+  // note is written BEFORE the blind bake.
+  if (opts.mea) {
+    await page.waitForSelector('[data-testid="protocol-sheet"]', { timeout: 15000 });
+    await setInput(page, 'protocol-note-input', 'Even spread, fan full — my usual protocol.');
+    await dwell(DWELL_MODEL.writeMeaLine);
+  }
+  await clickButtonByText(page, 'Bake the official tray'); // files the sheet (M18)
+  // M18 mea scenario: the post-bake justification input appears once the tray
+  // has landed (the competition scene's countdown copy has no "Baking" text,
+  // so wait for the input itself rather than anyBakeInFlight).
+  if (opts.mea) {
+    await page.waitForSelector('[data-testid="justification-input"]', { timeout: 60000 });
+    await setInput(page, 'justification-input', 'The fan evens the heat, so the big tray should match the Service one.');
+    await dwell(DWELL_MODEL.writeMeaLine);
+  }
   await waitBakeDone(page);
 
   await serveToJury(page);
   await page.waitForSelector('[data-testid="jury-stage"]', { timeout: 30000 });
+  // M18 mea scenario: the jury reveal shows the filed artifact next to the map.
+  if (opts.mea) {
+    await page.waitForSelector('[data-testid="mea-artifact"]', { timeout: 15000 });
+    const artifact = await page.$eval('[data-testid="mea-artifact"]', (el) => el.textContent ?? '');
+    if (!artifact.includes('Even spread, fan full')) {
+      throw new Error('MEA artifact missing the filed protocol note');
+    }
+    if (!artifact.includes('The fan evens the heat')) {
+      throw new Error('MEA artifact missing the post-bake justification');
+    }
+    if (!artifact.includes('heat 50') || !artifact.includes('00:50')) {
+      throw new Error(`MEA artifact missing the filed dials/time: ${artifact.slice(0, 200)}`);
+    }
+  }
   await dwell(DWELL_MODEL.readJury);
   // The jury score counts up over ~1s (M14 juice): read only when it has
   // stopped changing, so we never catch an intermediate frame.
@@ -389,6 +435,50 @@ async function runWin(page) {
   );
   if (outcome !== 'won') throw new Error(`expected to WIN the campaign, outcome was "${outcome}"`);
   return { rounds, outcome };
+}
+
+/**
+ * M18 — the MEA flow + deeper progression, through the real UI:
+ * round 1 files a protocol sheet (note written pre-bake) and a post-bake
+ * justification, both asserted at the jury reveal next to the map; the
+ * campaign end shows the baker profile; "next tier" starts a tier-2 replay
+ * whose round label + rush event are asserted, and one tier-2 round is
+ * played end to end.
+ */
+async function runMea(page) {
+  const rounds = [];
+  rounds.push(await playTunedRound(page, 0, IDEAL_SLIDERS, { mea: true }));
+  for (let i = 1; i < 3; i++) rounds.push(await playTunedRound(page, i));
+  await page.waitForSelector('[data-testid="campaign-end"]', { timeout: 30000 });
+  const outcome = await page.$eval('[data-testid="campaign-outcome"]', (el) =>
+    (el.textContent ?? '').toLowerCase().includes('won') ? 'won' : 'lost',
+  );
+  if (outcome !== 'won') throw new Error(`mea scenario: expected a won campaign, got "${outcome}"`);
+
+  // The final's jury reveal carried the artifact (asserted in playTunedRound
+  // for round 1; the campaign end re-shows the final's record).
+  await page.waitForSelector('[data-testid="baker-profile"]', { timeout: 15000 });
+  const profile = await page.$eval('[data-testid="baker-profile"]', (el) => el.textContent ?? '');
+  if (!profile.includes('Finals Winner')) throw new Error(`baker profile rank wrong: ${profile}`);
+  if (!profile.includes('1 won of 1 played')) throw new Error(`baker profile counts wrong: ${profile}`);
+  if (!profile.includes('Tier 1 · Corner Bakery')) throw new Error(`baker profile tier wrong: ${profile}`);
+
+  // Replay tier: start tier 2 from the campaign end.
+  await page.click('[data-testid="next-tier"]');
+  await waitForText(page, 'Tier 2');
+  await waitForText(page, 'On edge'); // tier-2 Qualifier-1 rush event chip
+
+  // One full tier-2 round is playable end to end (test bake → serve → jury).
+  await gotoScene(page, 'Test Oven');
+  await clickButtonByText(page, 'Bake!');
+  await waitBakeDone(page);
+  await serveToJury(page);
+  await page.waitForSelector('[data-testid="jury-stage"]', { timeout: 30000 });
+  await clickButtonByText(page, 'Continue');
+  await waitForText(page, 'Packed!'); // tier-2 Qualifier-2 rush event chip
+  await waitForText(page, 'Qualifier 2 · Tier 2');
+
+  return { rounds, outcome, meaArtifact: 'asserted at jury reveal', tier2: 'asserted (label + events + playable round)' };
 }
 
 /** Two Competition-only rounds' worth of blind runs → the Gambler insight. */
@@ -894,7 +984,7 @@ async function main() {
       await clickButtonByText(page, 'Start a new campaign');
     }
 
-    const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded, franchise: runFranchise, 'franchise-fragile': runFranchiseFragile }[SCENARIO];
+    const runner = { win: runWin, gambler: runGambler, champion: runChampion, crowded: runCrowded, franchise: runFranchise, 'franchise-fragile': runFranchiseFragile, mea: runMea }[SCENARIO];
     const result = await runner(page, mock);
 
     Object.assign(summary, result, { ok: true });
