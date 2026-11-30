@@ -28,7 +28,7 @@ From an empty repo to the owner's definition of "final game", in small, session-
 | M08 | Phase 2: The Franchise (instruction cards, 4 kitchens) | M05 | [M08](M08-franchise-core.md) | ☑ |
 | M09 | Certification, fidelity & fragile-recipe payoff | M08 | [M09](M09-certification-payoff.md) | ☑ |
 | M14 | Guided tour & accessibility | M09 | [M14](M14-guided-tour-accessibility.md) | ☑ |
-| M15 | Classroom live mode | M14, owner approval | *(spec pending — [RESTRUCTURE-PROPOSAL](RESTRUCTURE-PROPOSAL.md))* | ☐ |
+| M15 | Classroom live mode | M14, owner approval | [M15](docs/roadmap/M15-classroom-live-mode.md) | ☑ |
 | M17 | Butter/eggs split (batter model refinement) | M15 | [M17](M17-butter-eggs-split.md) | ☐ |
 | M10 | Drift episodes "Find the drift" ×2 | M17 | [M10](M10-drift-episodes.md) | ☐ |
 | M11 | Audio & SFX | M10 | [M11](M11-audio-sfx.md) | ☐ |

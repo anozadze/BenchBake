@@ -58,7 +58,7 @@ describe('result code round-trip', () => {
       encodeResultCode({ ...SAMPLE, finalScore: 100, durationSeconds: 10_000 }),
     );
     expect(decoded?.finalScore).toBe(100);
-    expect(decoded?.durationSeconds).toBe(635); // 127 units × 5s — the field's cap
+    expect(decoded?.durationSeconds).toBe(600); // 120 units × 5s — capped to the SQL check's 600 s
   });
 });
 

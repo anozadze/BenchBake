@@ -79,7 +79,7 @@ export interface RoomActivityRow {
   createdAt: string;
 }
 
-export type RoomBoardStatus = 'loading' | 'ready' | 'empty' | 'offline' | 'error';
+export type RoomBoardStatus = 'loading' | 'ready' | 'offline' | 'error';
 
 /** Same result contract as saveService/scoreService (§5 service style). */
 export type CloudResult<T> =

@@ -351,8 +351,10 @@ function RoomPoster() {
     if (!room || !code) return;
     const name = state.nameDecided ? state.playerName : null;
 
-    // "Playing · round N": at the start of each round's kitchen.
-    if (state.campaign.stage === 'kitchen') {
+    // "Playing · round N": at the start of each round's kitchen. With no
+    // Supabase env, don't even attempt (the queue would burn its retry
+    // ladder on an unreachable client) and don't spend the event marker.
+    if (state.campaign.stage === 'kitchen' && isRoomConfigured()) {
       const key = `progress:${state.campaign.roundIndex}`;
       if (!wasRoomEventPosted(code, key)) {
         markRoomEventPosted(code, key);
@@ -855,6 +857,23 @@ export function App() {
   // so honestly instead of offering a code box that can never load.
   const cloudConfigured = isCloudConfigured();
 
+  useEffect(() => {
+    // Code collision (a freak 1-in-2²⁰ duplicate): the shell generates a
+    // fresh code, the store adopts it, and the sync queue retries (§5).
+    setConflictHandler(() => {
+      try {
+        const code = generateCode();
+        dispatch({ type: 'assignSaveCode', code });
+        return code;
+      } catch {
+        return state.saveCode ?? '';
+      }
+    });
+    return () => setConflictHandler(null);
+  }, [dispatch, state.saveCode]);
+
+  // The board route returns AFTER every hook above — an early return above a
+  // hook changes App's hook count when "Back" flips the route (React crash).
   if (route === 'board') {
     return (
       <BoardScreen
@@ -870,21 +889,6 @@ export function App() {
       />
     );
   }
-
-  useEffect(() => {
-    // Code collision (a freak 1-in-2²⁰ duplicate): the shell generates a
-    // fresh code, the store adopts it, and the sync queue retries (§5).
-    setConflictHandler(() => {
-      try {
-        const code = generateCode();
-        dispatch({ type: 'assignSaveCode', code });
-        return code;
-      } catch {
-        return state.saveCode ?? '';
-      }
-    });
-    return () => setConflictHandler(null);
-  }, [dispatch, state.saveCode]);
 
   async function enterCode(input: string): Promise<CodeEntryResult> {
     const code = normalizeCode(input);

@@ -37,3 +37,14 @@
   opacity: 0.55;
   cursor: default;
 }
+
+/* Keyboard focus ring (STYLE.md §9, M15 reviewer fix): 3px accent ring for
+   keyboard focus only — mouse/touch activation never triggers :focus-visible.
+   Same ring as the board's text inputs (.room-manual-focus). */
+.chunky-btn:focus-visible {
+  outline: 3px solid var(--accent-dark);
+  outline-offset: 2px;
+}
+.chunky-btn:focus:not(:focus-visible) {
+  outline: none;
+}

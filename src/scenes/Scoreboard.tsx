@@ -353,6 +353,13 @@ export function Scoreboard({
           from { opacity: 0; }
           to { opacity: 1; }
         }
+        /* M15 reviewer fix: the animations above are inline styles, so the
+           reduced-motion guard needs !important to reach them. */
+        @media (prefers-reduced-motion: reduce) {
+          [role="listitem"] {
+            animation: none !important;
+          }
+        }
       `}</style>
         </>
       )}

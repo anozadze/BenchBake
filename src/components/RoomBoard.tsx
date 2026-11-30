@@ -277,9 +277,7 @@ export function RoomBoard({
       ? `Room “${room}” is live — new results appear about every 10 seconds.`
       : activity.stale
         ? `Room “${room}” is out of reach right now — showing the last results.`
-        : activity.status === 'empty'
-          ? `Room “${room}” — results appear here as the class bakes.`
-          : `Room “${room}” — loading…`;
+        : `Room “${room}” — loading…`;
 
   return (
     <div data-testid="room-board" style={STAGE_STYLE}>
@@ -342,8 +340,7 @@ export function RoomBoard({
         </div>
       )}
 
-      {(activity.status === 'ready' || activity.status === 'empty') &&
-        activity.rows.length === 0 && (
+      {activity.status === 'ready' && activity.rows.length === 0 && (
           <Panel>
             <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 14 }}>
               {activity.cleared
@@ -459,7 +456,8 @@ export function RoomBoard({
 
       <style>{`
         /* Board motion (STYLE.md §6): rows pop in top-down (25ms stagger),
-           opacity/transform only — prefers-reduced-motion renders them plain. */
+           opacity/transform only — prefers-reduced-motion renders them plain.
+           !important is required to override the inline animation styles. */
         @keyframes room-row-in {
           from { opacity: 0; transform: translateY(6px); }
           to { opacity: 1; transform: none; }
@@ -467,6 +465,12 @@ export function RoomBoard({
         @keyframes room-skeleton {
           from { opacity: 0; }
           to { opacity: 1; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [data-testid="room-rows"] [role="listitem"],
+          [data-testid="room-loading"] > div {
+            animation: none !important;
+          }
         }
         /* Keyboard focus ring on the manual-entry inputs (M06/M07 pattern). */
         .room-manual-focus:focus-visible {

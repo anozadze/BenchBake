@@ -13,7 +13,7 @@
  * Data payload (39 bits, packed MSB-first, top 6 of the 45 bits zero):
  *   continue code  20 bits (4 chars × 5 bits — the player identity)
  *   final score     7 bits (0–100)
- *   duration / 5s   7 bits (0–635 s; oven-budget seconds are 5 s multiples)
+ *   duration / 5s   7 bits (clamped to 600 s — the SQL check's cap)
  *   rounds won      2 bits (0–3)
  *   rounds lost     2 bits (0–3)
  *   certification   1 bit
@@ -44,7 +44,7 @@ export interface ResultCodePayload {
 const FIELD_BITS = [20, 7, 7, 2, 2, 1] as const;
 const DATA_CHARS = 9; // ceil(39 / 5) — the top 6 bits stay zero
 const CODE_CHARS = 10; // data + 1 checksum char
-const MAX_DURATION_UNITS = 127; // 7 bits → 635 s (real cap ≈ 330 s)
+const MAX_DURATION_UNITS = 120; // 5 s units → 600 s, matching the room_events/scores SQL check (real cap ≈ 330 s)
 
 function clamp(value: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, value));

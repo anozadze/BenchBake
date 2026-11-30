@@ -226,9 +226,17 @@ async function playTunedRound(page, roundIdx) {
 
   await serveToJury(page);
   await page.waitForSelector('[data-testid="jury-stage"]', { timeout: 30000 });
-  const score = await page.$eval('[data-testid="jury-score"]', (el) =>
-    parseInt(el.textContent ?? '0', 10),
-  );
+  // The BigScore counts up in 8 frames over 0.5s — read only once it has
+  // stopped changing (the coordinator's full-round fix, bfcf319).
+  let score = 0;
+  for (let i = 0; i < 30; i++) {
+    const current = await page.$eval('[data-testid="jury-score"]', (el) =>
+      parseInt(el.textContent ?? '0', 10),
+    );
+    if (current === score && current > 0) break;
+    score = current;
+    await sleep(200);
+  }
   await page.waitForSelector('[data-testid="jury-continue"]', { timeout: 30000 });
   await clickButtonByText(page, 'Continue');
   return { roundIdx, juryScore: score };
@@ -428,7 +436,18 @@ async function main() {
     if (!playingText.includes('Anonymous baker')) {
       throw new Error('playing rows should render unnamed players as Anonymous baker');
     }
+    // "Back" flips the route to the game WITHOUT changing App's hook count
+    // (regression: an early return above a hook crashed React here).
+    await teacher.click('[data-testid="room-back"]');
+    await teacher.waitForSelector('[data-testid="start-screen"]', { timeout: 30000 });
+    // Back to the board for the rest of the run — via about:blank, because
+    // the hash route boots once per page load (a fragment-only goto to
+    // boardUrl would never remount it).
+    await teacher.goto('about:blank', { waitUntil: 'domcontentloaded' });
+    await teacher.goto(boardUrl, { waitUntil: 'networkidle0' });
+    await teacher.waitForSelector('[data-testid="room-board"]', { timeout: 30000 });
     summary.checks.teacherBoardLive = true;
+    summary.checks.boardBackToGame = true;
 
     /* -- 3) Device A wins the campaign; the finish lands (held on name) - */
 
@@ -481,7 +500,7 @@ async function main() {
     if (firstRowTestid !== 'room-row-finished') {
       throw new Error(`newest row is ${firstRowTestid} — finished must sort first`);
     }
-    summary.checks.finishOnBoard = { name: finishEvent.name, score: finishEvent.final_score };
+    summary.checks.finishOnBoard = { name: finishEvent.player_name, score: finishEvent.final_score };
 
     // The global scoreboard still received its own M07 row (one row).
     await until(
