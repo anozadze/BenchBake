@@ -84,6 +84,14 @@ create policy "room_events: anon select" on public.room_events
   for select to anon
   using (true);
 
+-- Table-level privileges for the anon role (see 20261129_saves.sql for why
+-- these are required — policies alone yield 401 "permission denied").
+-- Append-only by design: NO update/delete grant.
+grant usage on schema public to anon;
+grant insert, select on public.room_events to anon;
+grant select on public.room_live to anon;                 -- security_invoker view
+grant usage, select on all sequences in schema public to anon;
+
 -- ---------------------------------------------------------------------------
 -- HONEST LIMITS (mirroring the M06/M07 groundwork RLS notes):
 --   * A room name is deliberately LOW-entropy shared knowledge (teachers type
