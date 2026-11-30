@@ -288,6 +288,7 @@ function CampaignEnd({
         <div data-testid="name-setup" style={{ width: '100%' }}>
           <NameSetup
             code={state.saveCode}
+            defaultName={state.playerName}
             onSave={(n) => dispatch({ type: 'setPlayerName', name: n })}
             onAnonymous={() => dispatch({ type: 'setPlayerName', name: null })}
           />

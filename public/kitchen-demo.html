@@ -273,9 +273,9 @@ function newFigureSVG(c) {
 
 function newSceneSVG() {
   const c = { skin: '#f6c99b', hairColorHex: '#6b4226', apron: '#e07000', strap: '#c05000' };
-  const BX = 262, BY = 2;                    // feet (local 148) on the floor line y=150
+  const BX = 232, BY = 2;                    // feet (local 148) on the floor line y=150
   const tableTop = BY + 102;                 // = 104, bowl sits on it
-  const bowlCx = BX + 8, bowlCy = BY + 96;   // = (270, 98); rim 90, body to 104
+  const bowlCx = BX + 8, bowlCy = BY + 96;   // = (240, 98) — centered ON the table, not at the corner
   return `<svg viewBox="0 0 396 190" role="img" aria-label="Rebuilt bakery: night window, stocked shelves, glowing brick oven, flour-dusted work table with a boule, baker stirring batter">
     <defs>
       <linearGradient id="k-new-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe8c8"/><stop offset="0.55" stop-color="#f3e3c6"/><stop offset="1" stop-color="#ecd9b4"/></linearGradient>
@@ -333,19 +333,19 @@ function newSceneSVG() {
     <rect y="150" width="396" height="40" fill="#f0c070"/>
     <rect y="150" width="396" height="5" fill="#c05000" opacity="0.55"/>
     <rect y="155" width="396" height="35" fill="#c05000" opacity="0.28"/>
-    <!-- foreground flour-dusted work table -->
-    <rect x="150" y="${tableTop}" width="122" height="9" rx="4.5" fill="#c98a4b" stroke="${INK}" stroke-width="1.8"/>
-    <rect x="150" y="${tableTop}" width="122" height="4" rx="2" fill="#f0e0b0" opacity="0.55"/>
-    <rect x="156" y="${tableTop + 9}" width="8" height="${150 - tableTop - 9}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
-    <rect x="258" y="${tableTop + 9}" width="8" height="${150 - tableTop - 9}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
+    <!-- foreground flour-dusted work table (bowl sits centered on its surface) -->
+    <rect x="170" y="${tableTop}" width="122" height="9" rx="4.5" fill="#c98a4b" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="170" y="${tableTop}" width="122" height="4" rx="2" fill="#f0e0b0" opacity="0.55"/>
+    <rect x="176" y="${tableTop + 9}" width="8" height="${150 - tableTop - 9}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="278" y="${tableTop + 9}" width="8" height="${150 - tableTop - 9}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
     <!-- flour dust on the table top -->
-    <ellipse cx="188" cy="${tableTop + 2.5}" rx="17" ry="2.6" fill="#fdf6e9" opacity="0.85"/>
+    <ellipse cx="215" cy="${tableTop + 2.5}" rx="17" ry="2.6" fill="#fdf6e9" opacity="0.85"/>
     <g fill="#fdf6e9" opacity="0.9">
-      <circle cx="172" cy="${tableTop + 2}" r="0.9"/><circle cx="205" cy="${tableTop + 3}" r="0.8"/><circle cx="228" cy="${tableTop + 2}" r="0.9"/><circle cx="245" cy="${tableTop + 3}" r="0.8"/><circle cx="196" cy="${tableTop + 4}" r="0.7"/>
+      <circle cx="200" cy="${tableTop + 2}" r="0.9"/><circle cx="228" cy="${tableTop + 3}" r="0.8"/><circle cx="252" cy="${tableTop + 2}" r="0.9"/><circle cx="270" cy="${tableTop + 3}" r="0.8"/><circle cx="218" cy="${tableTop + 4}" r="0.7"/>
     </g>
     <!-- the big boule -->
-    <circle cx="188" cy="${tableTop - 9}" r="10.5" fill="#f0e0b0" stroke="${INK}" stroke-width="1.8"/>
-    <path d="M182 ${tableTop - 12} q3 -3 6 0 M189 ${tableTop - 9} q3 -3 6 0" stroke="#c98a4b" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <circle cx="193" cy="${tableTop - 9}" r="10.5" fill="#f0e0b0" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M187 ${tableTop - 12} q3 -3 6 0 M194 ${tableTop - 9} q3 -3 6 0" stroke="#c98a4b" stroke-width="1.6" fill="none" stroke-linecap="round"/>
     <!-- batter bowl the baker stirs (spoon lands inside) -->
     <path d="M ${bowlCx - 14} ${bowlCy - 8} Q ${bowlCx - 14} ${bowlCy + 6} ${bowlCx} ${bowlCy + 6} Q ${bowlCx + 14} ${bowlCy + 6} ${bowlCx + 14} ${bowlCy - 8} Z" fill="#fffaf0" stroke="${INK}" stroke-width="2.2"/>
     <ellipse cx="${bowlCx}" cy="${bowlCy - 8}" rx="14" ry="4.4" fill="#8a5a2b" stroke="${INK}" stroke-width="1.8"/>
