@@ -138,6 +138,32 @@ function JuryTasting() {
         </p>
       )}
 
+      {/* Easter egg (owner's EST. 1923 rolling pin): the engraving on the
+          jury table's front edge — flat-2D, decorative, aria-hidden. */}
+      <svg
+        data-testid="jury-table-engraving"
+        viewBox="0 0 320 26"
+        width={240}
+        height={20}
+        aria-hidden
+        style={{ flex: 'none' }}
+      >
+        <rect x={4} y={2} width={312} height={22} rx={6} fill="#c98a4b" stroke="var(--wb-ink)" strokeWidth={2} />
+        <rect x={4} y={2} width={312} height={6} rx={3} fill="var(--wb-cream)" opacity="0.4" />
+        <text
+          x={160}
+          y={18.5}
+          textAnchor="middle"
+          fontFamily="var(--font-display)"
+          fontWeight={700}
+          fontSize={10.5}
+          letterSpacing={2.5}
+          fill="var(--wb-deep)"
+        >
+          · EST. 1923 ·
+        </text>
+      </svg>
+
       <OfficialTray record={record} />
       <VerdictComments record={record} />
 

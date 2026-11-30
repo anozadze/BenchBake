@@ -139,8 +139,12 @@ function JuryScene() {
     >
       <Backdrop id="ws2" />
       {xs.map((x, i) => (
-        <g key={x} transform={`translate(${x}, ${FLOOR - 148})`} className="ws-bob" style={{ animationDelay: `${i * 0.25}s` }}>
-          <BakerFigure variant={jurors[i]} pose="judge" />
+        // outer g carries the placement; the animated class goes on an inner g
+        // (a CSS animation transform would override the translate attribute)
+        <g key={x} transform={`translate(${x}, ${FLOOR - 148})`}>
+          <g className="ws-bob" style={{ animationDelay: `${i * 0.25}s` }}>
+            <BakerFigure variant={jurors[i]} pose="judge" />
+          </g>
         </g>
       ))}
       {/* the long tasting table in front of the jurors */}
@@ -210,10 +214,10 @@ function FranchiseScene() {
         <g
           key={x}
           transform={`translate(${x}, ${FLOOR - 148 + (i % 2 === 0 ? 0 : -6)}) scale(${i % 2 === 0 ? 1 : 0.82})`}
-          className="ws-cheer"
-          style={{ animationDelay: `${i * 0.18}s` }}
         >
-          <BakerFigure variant={crowdVariants[i]} pose="explain" />
+          <g className="ws-cheer" style={{ animationDelay: `${i * 0.18}s` }}>
+            <BakerFigure variant={crowdVariants[i]} pose="explain" />
+          </g>
         </g>
       ))}
       {/* confetti */}
