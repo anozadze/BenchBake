@@ -944,7 +944,8 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
           padding: '10px 16px',
           background: 'var(--panel)',
           borderRadius: 'var(--radius)',
-          boxShadow: 'var(--shadow-panel)',
+          border: '1.5px solid var(--wb-border)',
+          boxShadow: 'var(--wb-shadow)',
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
@@ -1125,6 +1126,8 @@ export function App() {
         <StartScreen
           saved={saved}
           cloudConfigured={cloudConfigured}
+          avatar={state.avatar}
+          onPickAvatar={(index) => dispatch({ type: 'setAvatar', index })}
           onContinue={() => {
             if (!saved) return;
             dispatch({ type: 'hydrateSave', state: saved.state });

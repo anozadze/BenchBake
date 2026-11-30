@@ -93,8 +93,12 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
         {/* Dark stage — the countdown as plain text only, no diagnosis */}
         <div
           style={{
-            background: 'var(--oven-warm)',
+            /* M12: warm ember glow behind the dark stage (illustration tokens;
+               text stays on --oven-warm, contrast unchanged) */
+            background:
+              'radial-gradient(circle at 50% 0%, rgba(224, 112, 0, 0.28), rgba(224, 112, 0, 0) 60%), var(--oven-warm)',
             borderRadius: 'var(--radius)',
+            border: '1.5px solid rgba(255, 233, 210, 0.18)',
             padding: '24px 16px',
             minHeight: 140,
             display: 'flex',
@@ -142,6 +146,7 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
           style={{
             background: 'var(--oven-warm)',
             borderRadius: 'var(--radius)',
+            border: '1.5px solid rgba(255, 233, 210, 0.18)',
             padding: '16px 18px',
           }}
         >
@@ -228,6 +233,7 @@ export function CompetitionKitchen({ onNavigate }: { onNavigate: (scene: string)
               style={{
                 background: 'var(--oven-warm)',
                 borderRadius: 'var(--radius)',
+                border: '1.5px solid rgba(255, 233, 210, 0.18)',
                 padding: '16px 18px',
                 marginTop: 16,
               }}

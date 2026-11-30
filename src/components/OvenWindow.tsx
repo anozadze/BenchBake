@@ -1,38 +1,39 @@
 import type { ReactNode } from 'react';
 
 /**
- * OvenWindow — the oven door (STYLE.md §7), restyled to the pixel-art
- * direction (2026-11-29): square chunky corners, a near-black pixel frame
- * with a chocolate outer ring, radial oven glow inside. --oven-dark is the
- * ONE sanctioned dark context in the UI, so all text placed inside must use
- * --oven-text. The glow peaks in --accent (2.3:1 behind text — STYLE.md §9),
- * so children sit on a dark inset well (--oven-dark at 65%) that keeps the
- * glow visible around them while restoring ≥4.5:1 text contrast. Used by
- * Test Oven and Service Oven.
+ * OvenWindow — the oven-door stage (STYLE.md §7), re-skinned to Warm Bakery
+ * (M12): rounded corners, a chocolate frame with a soft outer ring, radial
+ * oven glow inside (--wb palette). --oven-dark is the ONE sanctioned dark
+ * context in the UI, so children sit on a dark inset well that keeps the glow
+ * visible around them while text keeps ≥4.5:1 (--oven-text on the well ≈ 5.7:1
+ * over the --wb-orange glow — audited in the M12 self-audit row).
+ * Used by Test Oven and Service Oven.
  */
 export function OvenWindow({ children }: { children: ReactNode }) {
   return (
     <div
       style={{
-        borderRadius: 0,
-        border: '8px solid var(--px-outline)',
-        boxShadow: '0 0 0 4px var(--choc), var(--shadow-panel)',
+        borderRadius: 18,
+        border: '6px solid var(--choc)',
+        outline: '2px solid var(--wb-border)',
+        boxShadow: 'var(--wb-shadow)',
         background:
-          'radial-gradient(circle at 50% 42%, var(--accent) 0%, var(--oven-warm) 48%, var(--oven-dark) 100%)',
-        padding: '24px 16px',
+          'radial-gradient(circle at 50% 42%, var(--wb-amber) 0%, var(--wb-orange) 46%, var(--oven-dark) 100%)',
+        padding: '20px 14px',
         minHeight: 180,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         textAlign: 'center',
+        gap: 10,
       }}
     >
       <div
         style={{
-          background: 'rgba(32, 32, 32, 0.65)',
+          background: 'rgba(32, 24, 16, 0.65)',
           borderRadius: 14,
-          padding: '14px 20px',
+          padding: '12px 18px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',

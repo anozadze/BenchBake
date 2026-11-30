@@ -33,6 +33,7 @@ import {
   type GameAction,
   type GameState,
 } from './store';
+import { AVATAR_COUNT, DEFAULT_AVATAR } from './avatar';
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -663,5 +664,43 @@ describe('sound preference (M11, STYLE.md §8: off by default)', () => {
     const garbage = JSON.parse(JSON.stringify(on)) as Record<string, unknown>;
     garbage.soundOn = 'yes';
     expect(coerceGameState(garbage)!.soundOn).toBe(false);
+  });
+});
+
+/* ------------------------------------- M12: baker avatar personalization */
+
+describe('baker avatar (M12 personalization, presentation-only flag)', () => {
+  it('createInitialState starts on the default avatar', () => {
+    expect(createInitialState().avatar).toBe(DEFAULT_AVATAR);
+    expect(createInitialState().avatar).toBeGreaterThanOrEqual(0);
+    expect(createInitialState().avatar).toBeLessThan(AVATAR_COUNT);
+  });
+
+  it('setAvatar stores the pick and clamps out-of-range indexes; unchanged is a no-op', () => {
+    const s1 = run(createInitialState(), { type: 'setAvatar', index: 3 });
+    expect(s1.avatar).toBe(3);
+    const s2 = run(s1, { type: 'setAvatar', index: 3 });
+    expect(s2).toBe(s1); // unchanged → same state reference (pure reducer)
+    expect(run(s1, { type: 'setAvatar', index: 99 }).avatar).toBe(AVATAR_COUNT - 1);
+    expect(run(s1, { type: 'setAvatar', index: -4 }).avatar).toBe(DEFAULT_AVATAR);
+  });
+
+  it('coerceGameState: a pre-M12 save without avatar loads with the default', () => {
+    const legacy = JSON.parse(JSON.stringify(createInitialState())) as Record<string, unknown>;
+    delete legacy.avatar;
+    const coerced = coerceGameState(legacy);
+    expect(coerced).not.toBeNull();
+    expect(coerced!.avatar).toBe(DEFAULT_AVATAR);
+  });
+
+  it('coerceGameState: a persisted avatar survives a save round-trip; garbage clamps to range', () => {
+    const picked = run(createInitialState(), { type: 'setAvatar', index: 4 });
+    const back = coerceGameState(JSON.parse(JSON.stringify(picked)));
+    expect(back!.avatar).toBe(4);
+    const garbage = JSON.parse(JSON.stringify(picked)) as Record<string, unknown>;
+    garbage.avatar = 'baker';
+    expect(coerceGameState(garbage)!.avatar).toBe(DEFAULT_AVATAR);
+    garbage.avatar = 42;
+    expect(coerceGameState(garbage)!.avatar).toBe(AVATAR_COUNT - 1);
   });
 });

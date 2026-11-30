@@ -8,6 +8,7 @@ import { PixelIcon } from '../components/pixel';
 import { useCountUp } from '../components/useCountUp';
 import { NameSetup } from '../components/NameSetup';
 import { RoomFinishPanel } from '../components/RoomFinishPanel';
+import { BakerFigure, useAvatar } from '../components/characters';
 
 /* ============================================================================
  * Shared pieces (render-only — all scoring already happened in src/game/)
@@ -87,6 +88,7 @@ function JuryTasting() {
   const { state, dispatch } = useGame();
   const record = latestRecord(state);
   if (!record) return null; // unreachable in practice; keeps TS honest
+  const avatar = useAvatar();
 
   const emptyTable = record.verdict.score === 0;
 
@@ -108,6 +110,12 @@ function JuryTasting() {
           justifyContent: 'center',
         }}
       >
+        {/* M12: the player's baker judges the tray (pose library, grip-correct) */}
+        <span aria-hidden style={{ flex: 'none' }}>
+          <svg viewBox="0 0 64 110" width={56} height={96} style={{ overflow: 'visible' }}>
+            <BakerFigure variant={avatar} pose="judge" />
+          </svg>
+        </span>
         <BigScore score={record.verdict.score} testId="jury-score" />
         <p
           style={{

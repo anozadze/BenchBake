@@ -1,4 +1,5 @@
-/** Dark chocolate timer pill, right side of the TopBar (STYLE.md §2). */
+/** Dark chocolate timer pill, right side of the TopBar (STYLE.md §2; M12:
+ *  the demo's pill — warm-white label, inset bottom edge). */
 export function TimerPill({ label }: { label: string }) {
   return (
     <span
@@ -11,9 +12,11 @@ export function TimerPill({ label }: { label: string }) {
         padding: '4px 14px',
         borderRadius: 999,
         background: 'var(--choc)',
-        color: 'var(--oven-text)',
+        color: 'var(--wb-pill-text)', /* #fff7e8 on --choc = 11.85:1 (§9, M12 audit) */
+        boxShadow: 'inset 0 -2px 0 rgba(0, 0, 0, 0.25)',
         fontFamily: 'var(--font-display)',
-        fontSize: 18,
+        fontWeight: 700,
+        fontSize: 17,
         fontVariantNumeric: 'tabular-nums',
       }}
     >

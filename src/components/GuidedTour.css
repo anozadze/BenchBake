@@ -2,12 +2,11 @@
    (STYLE.md §3); no new colors. Contrast audit (§9, numeric — see
    DECISIONS.md M14 row): card title/body --choc on --panel 12.11:1; secondary
    --cocoa on --panel (count, skip link) 7.63:1; ghost Back --cocoa on
-   --panel-soft 7.01:1; primary "Next" --panel on --choc 12.11:1 (deliberately
-   NOT the accent-fill pair — --panel on --accent is the §9 known-open ≈2.6:1
-   item, so M14's new UI uses a choc fill; the accent fill stays untouched
-   everywhere else). Focus ring --accent-dark on --panel 4.20:1 (non-text ≥3).
-   No text ever renders on the dimmed backdrop (the card is opaque and is the
-   only text surface). */
+   --panel-soft 7.01:1. M12: the primary "Next" now matches the re-skinned
+   primary button (--wb-shade fill, white label 4.79:1 — the §9 known-open
+   accent pair was resolved at M12). Focus ring --accent-dark on --panel
+   4.20:1 (non-text ≥3). No text ever renders on the dimmed backdrop (the card
+   is opaque and is the only text surface). */
 
 .tour-root {
   position: fixed;
@@ -46,7 +45,8 @@
   z-index: 3;
   background: var(--panel);
   border-radius: var(--radius);
-  box-shadow: var(--shadow-panel), 0 0 0 3px var(--choc);
+  border: 1.5px solid var(--wb-border);
+  box-shadow: var(--wb-shadow), 0 0 0 3px var(--choc);
   padding: 14px 16px 16px;
   pointer-events: auto;
   display: flex;
@@ -139,6 +139,7 @@
 
 .tour-btn--ghost {
   background: var(--panel-soft);
+  border: 1.5px solid var(--wb-border);
   box-shadow: 0 4px 0 var(--tan);
   color: var(--cocoa);
 }
@@ -146,15 +147,16 @@
   box-shadow: 0 1px 0 var(--tan);
 }
 
-/* Primary tour action on a --choc fill: 12.1:1 (the accent-fill pair is the
-   §9 known-open item; new UI must meet the floor today). */
+/* Primary tour action — M12: matches the re-skinned primary ChunkyButton
+   (--wb-shade fill, white label 4.79:1; the old --choc fill was the pre-M12
+   stand-in for the then-open accent pair). */
 .tour-btn--dark {
-  background: var(--choc);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
-  color: var(--panel);
+  background: var(--wb-shade);
+  box-shadow: 0 4px 0 var(--wb-deep);
+  color: #ffffff;
 }
 .tour-btn--dark:active:not(:disabled) {
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: 0 1px 0 var(--wb-deep);
 }
 
 /* Keyboard focus indicator on every tour control (§9: visible, ≥3:1). */

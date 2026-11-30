@@ -84,10 +84,11 @@ export function HintBar({
       style={{
         margin: '10px 16px 0',
         padding: '10px 14px',
-        background: 'var(--panel)',
+        /* M12 Warm Bakery: the demo's dashed hint card */
+        background: 'var(--wb-hint)',
         borderRadius: 14,
-        borderLeft: '6px solid var(--accent)',
-        boxShadow: 'var(--shadow-panel)',
+        border: '1.5px dashed var(--wb-hint-border)',
+        boxShadow: 'var(--wb-shadow)',
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',

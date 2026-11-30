@@ -70,6 +70,7 @@ import {
   type DriftCause,
   type DriftEpisodeProgress,
 } from './driftEpisodes';
+import { coerceAvatar, DEFAULT_AVATAR } from './avatar';
 
 /* ============================================================================
  * TUNABLES
@@ -325,6 +326,13 @@ export interface GameState {
    * the sim never reads it.
    */
   soundOn: boolean;
+  /**
+   * The player's baker avatar (M12 personalization): an index into
+   * AVATARS (src/game/avatar.ts) — skin tone + apron color. Persisted in the
+   * save like the other UI flags; pre-M12 saves coerce to DEFAULT_AVATAR.
+   * Presentation only — the sim never reads it.
+   */
+  avatar: number;
 }
 
 /** All store actions. Each is a plain serializable object. */
@@ -432,7 +440,12 @@ export type GameAction =
   /** Toggle the read-aloud preference (M14). Off by default. */
   | { type: 'setReadAloud'; on: boolean }
   /** Toggle the sound preference (M11). Off by default (STYLE.md §8). */
-  | { type: 'setSoundOn'; on: boolean };
+  | { type: 'setSoundOn'; on: boolean }
+  /**
+   * Pick the player's baker avatar (M12): `index` is clamped into the
+   * AVATARS range. Presentation only; rides the save.
+   */
+  | { type: 'setAvatar'; index: number };
 
 /* ============================================================================
  * STATE + REDUCER (pure — same state + action → same new state, always)
@@ -475,6 +488,7 @@ export function createInitialState(): GameState {
     franchiseTourSeen: false,
     readAloud: false,
     soundOn: false, // M11: sound OFF by default (STYLE.md §8)
+    avatar: DEFAULT_AVATAR, // M12: default baker variant
   };
 }
 
@@ -971,6 +985,12 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return { ...state, soundOn: action.on };
     }
 
+    case 'setAvatar': {
+      const avatar = coerceAvatar(action.index);
+      if (state.avatar === avatar) return state;
+      return { ...state, avatar };
+    }
+
     default: {
       // Exhaustiveness guard: a new action variant must be handled above.
       const _never: never = action;
@@ -1239,6 +1259,10 @@ export function coerceGameState(raw: unknown): GameState | null {
   // sound stays OFF (STYLE.md §8 default) for old saves too.
   const soundOn = r.soundOn === true;
 
+  // Baker avatar (M12): pre-M12 saves have no `avatar` — the default variant.
+  // Garbage values clamp into range rather than rejecting the whole save.
+  const avatar = coerceAvatar(r.avatar);
+
   // Franchise state (M08): null throughout Phase 1; a saved Phase 2 state is
   // validated at least as far as the franchise scenes read it — anything
   // shallower would crash FranchiseShell, so reject the save instead.
@@ -1401,6 +1425,7 @@ export function coerceGameState(raw: unknown): GameState | null {
     franchiseTourSeen,
     readAloud,
     soundOn,
+    avatar,
     batter,
     ovenSettings,
     trays,

@@ -34,21 +34,31 @@ export function TopBar({
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 16,
+        gap: 12,
         padding: '10px 16px',
         flexWrap: 'wrap',
+        /* M12 Warm Bakery: the demo's amber top bar */
+        background: 'linear-gradient(180deg, var(--wb-topbar-a), var(--wb-topbar-b))',
+        borderBottom: '2px solid var(--wb-topbar-border)',
       }}
     >
+      <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden style={{ flex: 'none' }}>
+        <rect x="2" y="6" width="30" height="22" rx="7" fill="var(--wb-orange)" />
+        <rect x="6" y="10" width="22" height="14" rx="5" fill="var(--wb-amber)" />
+        <circle cx="12" cy="17" r="3.4" fill="#5b3a1e" />
+        <circle cx="21" cy="17" r="3.4" fill="#5b3a1e" />
+        <rect x="13" y="2" width="8" height="4" rx="2" fill="var(--wb-shade)" />
+      </svg>
       <span
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 800,
-          fontSize: 20,
-          color: 'var(--accent-dark)', /* --accent fails contrast as text on cream (2.25:1); dark variant ≥3:1 */
-          letterSpacing: '0.5px',
+          fontSize: 18,
+          color: 'var(--choc)', /* --choc on the amber topbar ≈ 9.9:1 (§9, M12 audit) */
+          letterSpacing: '0.2px',
         }}
       >
-        🍫 BenchBake
+        BenchBake
       </span>
       <span
         style={{
