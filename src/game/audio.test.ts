@@ -153,7 +153,7 @@ describe('audio: autoplay gate (nothing before first interaction)', () => {
     expect(fetchedUrls).toEqual([]);
     setMuted(false); // unmuting starts the desired mood
     await flush();
-    expect(fetchedUrls.some((u) => u.includes('audio/ambient-bakery.wav'))).toBe(true);
+    expect(fetchedUrls.some((u) => u.includes('audio/music.wav'))).toBe(true);
     const loop = ctxInstance.sources.find((s) => s.loop);
     expect(loop).toBeTruthy();
     expect(loop!.started).toBe(1);
@@ -168,11 +168,11 @@ describe('audio: autoplay gate (nothing before first interaction)', () => {
     // unmuting starts the recorded mood
     setMuted(false);
     await flush();
-    expect(fetchedUrls.some((u) => u.includes('audio/ambient-bakery.wav'))).toBe(true);
+    expect(fetchedUrls.some((u) => u.includes('audio/music.wav'))).toBe(true);
     expect(ctxInstance.sources.filter((s) => s.loop)).toHaveLength(1);
   });
 
-  it('mood changed while muted with a running (silent) loop: unmute crossfades to the NEW mood', async () => {
+  it('mood changed while muted with a running (silent) loop: unmute does NOT restart the single shared track', async () => {
     unlock();
     setMuted(false);
     setAmbient('bakery');
@@ -180,12 +180,12 @@ describe('audio: autoplay gate (nothing before first interaction)', () => {
     setMuted(true); // mute: loop keeps running silently
     setAmbient('tense'); // mood changes while muted → no fetch yet
     await flush();
-    expect(fetchedUrls.some((u) => u.includes('ambient-tense'))).toBe(false);
-    setMuted(false); // unmute → crossfade to tense
+    expect(fetchedUrls.some((u) => u.includes('music.wav') && u.includes('tense'))).toBe(false);
+    setMuted(false); // unmute → same file, so no restart needed
     await flush();
-    expect(fetchedUrls.some((u) => u.includes('audio/ambient-tense.wav'))).toBe(true);
     const loops = ctxInstance.sources.filter((s) => s.loop);
-    expect(loops.length).toBe(2);
+    expect(loops.length).toBe(1); // one track, not restarted on mood change
+    expect(fetchedUrls.filter((u) => u.includes('audio/music.wav'))).toHaveLength(1);
   });
 
   it('decodes via the CALLBACK form when the promise form is unavailable (older WebKit)', async () => {
@@ -262,7 +262,7 @@ describe('audio: lazy loading + gains', () => {
     expect(cueGain.gain.value).toBe(CUE_GAINS['ui-click']);
   });
 
-  it('CUE_GAINS covers every cue with a sane soft gain, and every cue file exists in public/audio', () => {
+  it('CUE_GAINS covers every cue with a sane soft gain, and every asset file exists in public/audio', () => {
     expect(ALL_CUES.length).toBe(22);
     for (const cue of ALL_CUES) {
       expect(CUE_GAINS[cue]).toBeGreaterThan(0);
@@ -273,10 +273,13 @@ describe('audio: lazy loading + gains', () => {
       Object.keys(import.meta.glob('../../public/audio/*.wav')).map((p) => p.split('/').pop()!),
     );
     for (const cue of ALL_CUES) expect(files.has(`${cue}.wav`)).toBe(true);
-    for (const mood of ['ambient-bakery', 'ambient-tense', 'ambient-final']) {
-      expect(files.has(`${mood}.wav`)).toBe(true);
-    }
-    expect(files.size).toBe(25); // the full synthesized set
+    // M11 follow-up: the 3 ambient pads were replaced by one licensed track.
+    expect(files.has('music.wav')).toBe(true);
+    expect(files.has('ambient-bakery.wav')).toBe(false);
+    expect(files.size).toBe(23); // 22 synthesized SFX + music.wav
+    // The credit/license file ships next to the track.
+    const others = Object.keys(import.meta.glob('../../public/audio/*.txt')).map((p) => p.split('/').pop()!);
+    expect(others).toContain('MUSIC-CREDIT.txt');
   });
 });
 
@@ -290,30 +293,25 @@ describe('audio: ambient moods + crossfade', () => {
     await flush();
     const loops = ctxInstance.sources.filter((s) => s.loop);
     expect(loops).toHaveLength(1);
-    expect(fetchedUrls.filter((u) => u.includes('ambient-bakery'))).toHaveLength(1);
+    expect(fetchedUrls.filter((u) => u.includes('music.wav'))).toHaveLength(1);
   });
 
-  it('crossfades between moods: new loop ramps in, old ramps out and stops', async () => {
-    vi.useFakeTimers();
+  it('mood changes resolve to the SAME track file → no restart, no second fetch (M11 music swap)', async () => {
+    // All moods map to music.wav now, so bakery → tense is a no-op at file level.
     unlock();
     setMuted(false);
     setAmbient('bakery');
-    await vi.advanceTimersByTimeAsync(0);
+    await flush();
     setAmbient('tense');
-    await vi.advanceTimersByTimeAsync(0);
+    await flush();
+    setAmbient('final');
+    await flush();
     const loops = ctxInstance.sources.filter((s) => s.loop);
-    expect(loops).toHaveLength(2);
-    const [oldLoop, newLoop] = loops;
-    // old gain ramped to 0, new gain ramped to AMBIENT_GAIN
-    const gains = ctxInstance.gains.map((g) => g.gain);
-    const master = gains[0];
-    const ambientGains = gains.slice(1);
-    expect(ambientGains.some((p) => p.ramps.some((r) => r.value === 0))).toBe(true);
+    expect(loops).toHaveLength(1);
+    expect(fetchedUrls.filter((u) => u.includes('audio/music.wav'))).toHaveLength(1);
+    // The loop's gain still ramps in to AMBIENT_GAIN exactly once.
+    const ambientGains = ctxInstance.gains.slice(1).map((g) => g.gain);
     expect(ambientGains.some((p) => p.ramps.some((r) => r.value === AMBIENT_GAIN))).toBe(true);
-    expect(master.value).toBe(1); // unmuted
-    await vi.advanceTimersByTimeAsync(CROSSFADE_SECONDS * 1000 + 200);
-    expect(oldLoop.stopped).toBe(1);
-    expect(newLoop.stopped).toBe(0);
   });
 
   it('setAmbient(null) fades the loop out and stops it', async () => {

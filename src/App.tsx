@@ -255,8 +255,9 @@ function FranchiseShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   const franchise = state.franchise;
   if (!franchise) return null;
 
-  // M11 ambient mood for the franchise stages: calm desk work = bakery pad,
-  // kitchens baking / a drift case open = tense, the grand final = final.
+  // M11 ambient mood for the franchise stages (all moods now play the single
+  // licensed music track — the mood only steers the crossfade target; with one
+  // shared file, setAmbient's file-level idempotence makes mood changes no-ops).
   const ambientMood: AmbientMood =
     franchise.stage === 'baking' || franchise.stage === 'episode'
       ? 'tense'
@@ -600,11 +601,12 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   const round = currentRound(state);
 
   // M11 ambient mood per scene/stage (docs/audio-design.md §2): the final
-  // round and the jury/ceremony screens get the 'final' pad; Service and
-  // Competition ovens during a stressful qualifier get 'tense'; everything
-  // else (Bakery, Test Oven, Tasting Map, calm scenes) gets the 'bakery' pad.
-  // setAmbient crossfades ≈1 s and is idempotent; before the first
-  // interaction it only records the mood (nothing sounds — autoplay policy).
+  // round and the jury/ceremony screens get 'final'; Service and Competition
+  // ovens during a stressful qualifier (and insight screens) get 'tense';
+  // everything else gets 'bakery'. Since the M11 music swap all moods resolve
+  // to the same licensed track (public/audio/music.wav), so mood changes do
+  // not restart it; before the first interaction the module only records the
+  // mood (nothing sounds — autoplay policy).
   const ambientMood: AmbientMood =
     stage === 'kitchen'
       ? round.kind === 'final'

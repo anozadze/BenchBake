@@ -4,8 +4,10 @@
  * One thin module implementing the contract in docs/audio-design.md §3:
  * scenes and components only request NAMED CUES — no scene ever constructs
  * an AudioContext, a buffer or a gain node. All gains live in the tables
- * below (docs/audio-design.md §2); all 25 WAVs are synthesized in-repo by
- * scripts/audio-gen.cjs and live in public/audio/.
+ * below (docs/audio-design.md §2). Assets in public/audio/: 22 SFX WAVs
+ * synthesized in-repo by scripts/audio-gen.cjs, plus ONE owner-provided
+ * licensed music track (music.wav — see MUSIC-CREDIT.txt) as the ambient
+ * background music (M11 follow-up swap, 2026-11-30).
  *
  * Rules enforced here (docs/audio-design.md §1/§3, STYLE.md §8):
  *   - NOTHING plays before the first user interaction: `unlock()` is called
@@ -85,14 +87,23 @@ export const CUE_GAINS: Record<Cue, number> = {
   'grand-final': 0.85,
 };
 
-/** Ambient loop files per mood (docs/audio-design.md §2). */
+/**
+ * Ambient music per mood. M11 follow-up (owner request, 2026-11-30): the
+ * three synthesized pads (ambient-bakery/tense/final) were REMOVED and the
+ * ambient slot now plays ONE owner-provided, licensed track —
+ * public/audio/music.wav ("Bakery Ragtime Stroll (Take 2)" by MentalReflection90,
+ * Google Flow Music/Lyria, creator-granted royalty-free license for this game;
+ * see MUSIC-CREDIT.txt + DECISIONS.md). Every mood maps to the same file, and
+ * the idempotence checks below compare RESOLVED FILE NAMES, so a mood change
+ * no longer restarts the music.
+ */
 const AMBIENT_FILES: Record<Exclude<AmbientMood, null>, string> = {
-  bakery: 'ambient-bakery',
-  tense: 'ambient-tense',
-  final: 'ambient-final',
+  bakery: 'music',
+  tense: 'music',
+  final: 'music',
 };
 
-/** Ambient loops sit far under the SFX (docs §2: ≈ 0.15–0.25). */
+/** Background music sits far under the SFX (docs §2: ≈ 0.15–0.25). */
 export const AMBIENT_GAIN = 0.2;
 
 /** Crossfade length between ambient moods (docs §3: ≈1 s). */
@@ -295,8 +306,9 @@ export function setAmbient(mood: AmbientMood): void {
     stopAmbient();
     return;
   }
-  if (ambient && ambient.mood === mood) return; // idempotent: no restart
-  if (ambientStarting === mood) return; // a start for this mood is already in flight
+  // Idempotent by RESOLVED FILE (all moods share one track now): same file = no restart.
+  if (ambient && AMBIENT_FILES[ambient.mood] === AMBIENT_FILES[mood]) return;
+  if (ambientStarting !== null && AMBIENT_FILES[ambientStarting] === AMBIENT_FILES[mood]) return;
   void startAmbient(mood);
 }
 
@@ -304,12 +316,16 @@ export function setAmbient(mood: AmbientMood): void {
 export function setMuted(nextMuted: boolean): void {
   muted = nextMuted;
   if (master && ctx) ramp(master.gain, muted ? 0 : 1, 0.05);
-  // Unmuting starts the desired ambient mood if it isn't running (or already
+  // Unmuting starts the desired ambient music if it isn't running (or already
   // starting) yet — it was never started while muted (see unlock()). If a loop
   // is running but for a STALE mood (the mood changed while muted), crossfade
   // to the current one.
-  if (!muted && unlocked && currentMood !== null && ambientStarting !== currentMood) {
-    if (!ambient || ambient.mood !== currentMood) void startAmbient(currentMood);
+  if (!muted && unlocked && currentMood !== null) {
+    const file = AMBIENT_FILES[currentMood];
+    const startingFile = ambientStarting !== null ? AMBIENT_FILES[ambientStarting] : null;
+    if (startingFile !== file && (!ambient || AMBIENT_FILES[ambient.mood] !== file)) {
+      void startAmbient(currentMood);
+    }
   }
 }
 
@@ -323,8 +339,9 @@ async function startAmbient(mood: Exclude<AmbientMood, null>): Promise<void> {
   const buffer = await loadBuffer(AMBIENT_FILES[mood]);
   ambientStarting = null;
   if (!ctx) return;
-  // If another mood was requested while this fetch was in flight, this one is stale.
-  if (currentMood !== mood) return;
+  // If a DIFFERENT file was requested while this fetch was in flight, this one
+  // is stale (same-file mood changes are fine — all moods share one track).
+  if (currentMood !== null && AMBIENT_FILES[currentMood] !== AMBIENT_FILES[mood]) return;
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.loop = true;

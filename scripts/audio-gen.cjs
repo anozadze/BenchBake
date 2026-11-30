@@ -248,67 +248,9 @@ const RECIPES = {
   },
 };
 
-// Ambient pads: every partial is snapped to an integer number of cycles over the
-// loop length, so the junction is sample-continuous (true seamless looping).
-const LOOP_SEC = 8;
-function ambientPad(partialHz, opts) {
-  const { gain = 1, swayHz = 0.125, swayPhase = 0 } = opts;
-  const n = Math.round(LOOP_SEC * SAMPLE_RATE), out = new Float32Array(n);
-  const f = Math.round(partialHz * LOOP_SEC) / LOOP_SEC; // snap → seamless
-  const s = Math.round(swayHz * LOOP_SEC) / LOOP_SEC;
-  for (let i = 0; i < n; i++) {
-    const t = i / SAMPLE_RATE;
-    const sway = 0.75 + 0.25 * Math.sin(2 * Math.PI * s * t + swayPhase);
-    out[i] = Math.sin(2 * Math.PI * f * t) * gain * sway;
-  }
-  return out;
-}
-function ambientNoise(seed, gain) {
-  // Very quiet oven-hum hiss, faded fully in/out across the loop so the
-  // junction carries no discontinuity.
-  const n = Math.round(LOOP_SEC * SAMPLE_RATE), out = new Float32Array(n);
-  const rnd = mulberry32(seed);
-  const alpha = Math.exp(-2 * Math.PI * 220 / SAMPLE_RATE);
-  let lp = 0;
-  const fadeN = Math.round(1.0 * SAMPLE_RATE);
-  for (let i = 0; i < n; i++) {
-    lp = alpha * lp + (1 - alpha) * (rnd() * 2 - 1);
-    const edge = Math.min(1, i / fadeN, (n - i) / fadeN);
-    out[i] = lp * gain * edge;
-  }
-  return out;
-}
-const AMBIENT = {
-  'ambient-bakery': () => {
-    const b = buf(LOOP_SEC);
-    mix(b, ambientPad(130.81, { gain: 0.9, swayPhase: 0 }));
-    mix(b, ambientPad(196.0, { gain: 0.6, swayPhase: 2.1 }));
-    mix(b, ambientPad(329.63, { gain: 0.4, swayPhase: 4.2 }));
-    mix(b, ambientPad(587.33, { gain: 0.15, swayPhase: 1.0 }));
-    mix(b, ambientNoise(101, 0.06));
-    return b;
-  },
-  'ambient-tense': () => {
-    const b = buf(LOOP_SEC);
-    mix(b, ambientPad(123.47, { gain: 0.85, swayHz: 0.25 })); // B2-ish, darker
-    mix(b, ambientPad(185.0, { gain: 0.55, swayHz: 0.25, swayPhase: 2.5 }));
-    mix(b, ambientPad(311.13, { gain: 0.4, swayHz: 0.25, swayPhase: 4.5 }));
-    mix(b, ambientNoise(103, 0.09));
-    // subtle 2 s pressure pulse
-    for (let i = 0; i < b.length; i++)
-      b[i] *= 0.9 + 0.1 * Math.sin(2 * Math.PI * (i / SAMPLE_RATE) / 2) ** 2;
-    return b;
-  },
-  'ambient-final': () => {
-    const b = buf(LOOP_SEC);
-    mix(b, ambientPad(174.61, { gain: 0.8 }));  // F3
-    mix(b, ambientPad(220.0, { gain: 0.6, swayPhase: 1.9 })); // A3
-    mix(b, ambientPad(261.63, { gain: 0.5, swayPhase: 3.7 })); // C4
-    mix(b, ambientPad(329.63, { gain: 0.3, swayPhase: 5.1 })); // E4
-    mix(b, ambientNoise(107, 0.04));
-    return b;
-  },
-};
+// Background music (music.wav) is OWNER-PROVIDED and licensed separately — see
+// public/audio/MUSIC-CREDIT.txt and DECISIONS.md (M11 music swap row). This generator
+// writes only the 22 synthesized SFX; it never regenerates or deletes music.wav.
 
 // ---------------------------------------------------------------- WAV writer
 
@@ -350,10 +292,12 @@ for (const [name, recipe] of Object.entries(RECIPES)) {
   writeWav(file, recipe());
   written++;
 }
-for (const [name, recipe] of Object.entries(AMBIENT)) {
-  const file = path.join(OUT_DIR, `${name}.wav`);
-  writeWav(file, recipe());
-  written++;
+// music.wav (background music) is owner-provided — verify it exists, but never
+// regenerate or delete it here (see MUSIC-CREDIT.txt).
+const musicFile = path.join(OUT_DIR, 'music.wav');
+if (!fs.existsSync(musicFile)) {
+  console.error('FAIL  music.wav missing — it is owner-provided (see MUSIC-CREDIT.txt), not generated here.');
+  process.exit(1);
 }
 
 // Self-verify: re-read every file, assert a valid 48 kHz 16-bit mono PCM header
@@ -361,25 +305,27 @@ for (const [name, recipe] of Object.entries(AMBIENT)) {
 // silent/near-silent file is a synthesis bug — the M11 hotfix added this after
 // a `const n = buf(dur)` bug shipped all-zero WAVs that header checks missed).
 let failures = 0;
-for (const name of [...Object.keys(RECIPES), ...Object.keys(AMBIENT)]) {
+for (const name of [...Object.keys(RECIPES), 'music']) {
   const file = path.join(OUT_DIR, `${name}.wav`);
   const p = fs.readFileSync(file);
   let peak = 0;
   for (let i = 44; i + 1 < p.length; i += 2) {
     peak = Math.max(peak, Math.abs(p.readInt16LE(i)) / 32768);
   }
+  // music.wav is owner-provided and transcoded to 22050 Hz (not SAMPLE_RATE).
+  const expectedRate = name === 'music' ? 22050 : SAMPLE_RATE;
   const ok =
     p.toString('ascii', 0, 4) === 'RIFF' &&
     p.toString('ascii', 8, 12) === 'WAVE' &&
     p.toString('ascii', 12, 16) === 'fmt ' &&
     p.readUInt16LE(20) === 1 &&           // PCM
     p.readUInt16LE(22) === 1 &&           // mono
-    p.readUInt32LE(24) === SAMPLE_RATE &&
+    p.readUInt32LE(24) === expectedRate &&
     p.readUInt16LE(34) === 16 &&          // bits
     p.toString('ascii', 36, 40) === 'data' &&
     p.readUInt32LE(40) === p.length - 44 &&
-    peak > 0.4;                           // NOT silent (peak-normalized to 0.5)
-  const dur = (p.readUInt32LE(40) / 2 / SAMPLE_RATE).toFixed(2);
+    peak > 0.4;                           // NOT silent (SFX peak-normalized to 0.5)
+  const dur = (p.readUInt32LE(40) / 2 / expectedRate).toFixed(2);
   const kb = (p.length / 1024).toFixed(0);
   if (!ok) failures++;
   console.log(`${ok ? 'ok ' : 'FAIL'}  ${name}.wav  ${dur}s  ${kb} KB  peak=${peak.toFixed(3)}`);
@@ -389,4 +335,4 @@ if (failures) {
   console.error(`\n${failures} file(s) failed verification (header or silent-peak).`);
   process.exit(1);
 }
-console.log(`\n${written} WAV files written to public/audio/ and header-verified.`);
+console.log(`\n${written} SFX WAV files written to public/audio/ and verified (music.wav checked, owner-provided).`);

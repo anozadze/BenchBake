@@ -17,7 +17,7 @@
  *      nothing.
  *   5. Persistence: the soundOn flag rides the save — after a reload +
  *      "Continue where you left off", the toggle is aria-pressed=true and the
- *      ambient loop (ambient-bakery.wav) starts through the unmute path.
+ *      music track (music.wav) starts through the unmute path.
  *
  * Usage:  node scripts/e2e/audio.mjs [--turbo=10]
  * Output: JSON summary on stdout; exit 0/1.
@@ -299,14 +299,15 @@ async function main() {
     const toggleClicks = (await audioFetches(page)).filter((u) => u.includes('ui-click.wav'));
     if (toggleClicks.length < 1) throw new Error('no ui-click fired on the sound toggle itself');
 
-    // Ambient started on unmute (kitchen scene → bakery pad, loop source).
+    // Ambient started on unmute (kitchen scene → the licensed music track, loop
+    // source). music.wav is ~7.6 MB, so wait for the DECODE + start, not just the fetch.
     await until(
-      async () => (await audioFetches(page)).some((u) => u.includes('ambient-bakery.wav')),
-      15000,
-      'ambient loop fetch after entering the kitchen with sound on',
+      async () => (await audioFetches(page)).some((u) => u.includes('music.wav')),
+      20000,
+      'music track fetch after entering the kitchen with sound on',
     );
+    await until(async () => (await probe(page)).loopSources >= 1, 20000, 'music loop source started');
     p = await probe(page);
-    if (p.loopSources < 1) throw new Error(`expected ≥1 looping ambient source, got ${p.loopSources}`);
     summary.checks.ambientStarts = { loopSources: p.loopSources };
 
     // 4. Mute again → cues are dropped (no fetch, no new source).
@@ -361,7 +362,7 @@ async function main() {
     // trusted mouse click on the wordmark is the unlock gesture here).
     await page.mouse.click(60, 25); // wordmark span — non-interactive, trusted
     await until(
-      async () => (await audioFetches(page)).some((u) => u.includes('ambient-bakery.wav')),
+      async () => (await audioFetches(page)).some((u) => u.includes('music.wav')),
       15000,
       'ambient after resume with sound on',
     );
