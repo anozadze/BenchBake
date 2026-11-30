@@ -20,6 +20,10 @@ import {
 
 import { ROUNDS } from './rounds';
 
+import { IDEAL_RECIPE, runSimulation, type BatterParams, type OvenSettings } from './simulation';
+import { KITCHENS, type KitchenId } from './franchise';
+import { juryVerdict } from './jury';
+
 import {
   OVEN_RUN_SECONDS,
   coerceGameState,
@@ -192,5 +196,121 @@ describe('store wiring: profile + tiers', () => {
     const c = coerceGameState(wild)!;
     expect(c.profile.tier).toBe(MAX_TIER);
     expect(c.profile.campaignsPlayed).toBe(0);
+  });
+});
+
+/* ------- certifiedCount: counted once on ARRIVAL at the grand final -------
+ * (playtest-reviewer M18 finding 1: the interposed-episode path must count
+ * too, not only the direct goToGrandFinal landing.) */
+
+const TUNED: OvenSettings = { heat: 50, humidity: 0, fan: 100 };
+const ROBUST: BatterParams = { ...IDEAL_RECIPE, evenness: 100 };
+const ROBUST_TRAY = runSimulation({ batter: ROBUST, settings: TUNED, oven: 'competition' });
+const COMPENSATED: Record<KitchenId, OvenSettings> = {
+  corner: { heat: 50, humidity: 0, fan: 100 },
+  butter: { heat: 40, humidity: 0, fan: 100 },
+  mill: { heat: 50, humidity: 0, fan: 100 },
+  sunny: { heat: 55, humidity: 0, fan: 85 },
+};
+
+function compensate(kitchen: KitchenId, settings: OvenSettings): GameAction[] {
+  return [
+    { type: 'setCardOvenPinned', kitchen, pinned: true },
+    { type: 'setCardOvenSetting', kitchen, key: 'heat', value: settings.heat },
+    { type: 'setCardOvenSetting', kitchen, key: 'humidity', value: settings.humidity },
+    { type: 'setCardOvenSetting', kitchen, key: 'fan', value: settings.fan },
+    { type: 'setCardMixExact', kitchen, exact: true },
+    { type: 'setCardSpreadExact', kitchen, exact: true },
+  ];
+}
+
+function bakeUntilComparison(state: GameState): GameState {
+  let s = run(state, { type: 'sendCards' });
+  for (let i = 0; i < 40 && s.franchise?.stage === 'baking'; i++) s = run(s, { type: 'tick' });
+  return s;
+}
+
+/** A won campaign in the franchise card editor with the robust recipe. */
+function franchiseStart(): GameState {
+  return run(
+    {
+      ...createInitialState(),
+      batter: { ...ROBUST },
+      ovenSettings: { service: { ...TUNED }, competition: { ...TUNED } },
+      campaign: {
+        roundIndex: 2,
+        stage: 'campaignEnd',
+        outcome: { kind: 'won' },
+        history: [
+          { roundIndex: 2, roundLabel: 'The Final', tray: ROBUST_TRAY, verdict: juryVerdict(ROBUST_TRAY), secondsSpent: 0 },
+        ],
+      },
+    },
+    { type: 'enterFranchise' },
+    { type: 'openCardEditor' },
+  );
+}
+
+/** A CERTIFIED comparison 2 with episode 1 dismissed and episode 2 pending. */
+function certifiedComparison2(): GameState {
+  let s = franchiseStart();
+  s = bakeUntilComparison(s); // iteration 1 (free cards)
+  s = run(s, { type: 'refineCards' }); // episode 1 interposes
+  while (s.franchise?.stage === 'episode') s = run(s, { type: 'skipDriftEpisode' });
+  for (const profile of KITCHENS) s = run(s, ...compensate(profile.id, COMPENSATED[profile.id]));
+  s = bakeUntilComparison(s); // iteration 2 → certified
+  expect(s.certified).toBe(true);
+  expect(s.franchise?.stage).toBe('comparison');
+  return s;
+}
+
+describe('certifiedCount: once per arrival at the grand final', () => {
+  it('interposed path — a pending drift episode before the grand final still counts the season', () => {
+    let s = certifiedComparison2();
+    expect(s.profile.certifiedCount).toBe(0);
+    // The player heads to the grand final; episode 2 is still pending → it
+    // interposes first, and the arrival at grandFinal happens LATER.
+    s = run(s, { type: 'goToGrandFinal' });
+    expect(s.franchise?.stage).toBe('episode');
+    expect(s.profile.certifiedCount).toBe(0); // not yet — no grand final yet
+    s = run(s, { type: 'skipDriftEpisode' });
+    expect(s.franchise?.stage).toBe('grandFinal');
+    expect(s.profile.certifiedCount).toBe(1); // counted on arrival
+    // No double count: further actions at grandFinal don't re-increment.
+    s = run(s, { type: 'goToGrandFinal' });
+    expect(s.franchise?.stage).toBe('grandFinal');
+    expect(s.profile.certifiedCount).toBe(1);
+  });
+
+  it('direct path — no pending episodes: goToGrandFinal lands directly and counts once', () => {
+    let s = certifiedComparison2();
+    // Mark both episodes as heard (dismissed) so nothing interposes.
+    s = {
+      ...s,
+      franchise: {
+        ...s.franchise!,
+        episode: { solved: [], dismissed: ['thermostat', 'trayCoating'], active: null, resume: 'grandFinal' },
+      },
+    };
+    s = run(s, { type: 'goToGrandFinal' });
+    expect(s.franchise?.stage).toBe('grandFinal');
+    expect(s.profile.certifiedCount).toBe(1);
+  });
+
+  it('uncertified seasons never count (the stamp is the ticket)', () => {
+    let s = certifiedComparison2();
+    s = { ...s, certified: false };
+    s = {
+      ...s,
+      franchise: {
+        ...s.franchise!,
+        episode: { solved: [], dismissed: ['thermostat', 'trayCoating'], active: null, resume: 'grandFinal' },
+      },
+    };
+    // goToGrandFinal itself no-ops without the stamp (M09 guard) — the count
+    // must stay 0 no matter how the state is reached.
+    s = run(s, { type: 'goToGrandFinal' });
+    expect(s.franchise?.stage).toBe('comparison');
+    expect(s.profile.certifiedCount).toBe(0);
   });
 });

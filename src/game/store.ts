@@ -589,6 +589,28 @@ function withFranchise(state: GameState, franchise: FranchiseState): GameState {
   return { ...state, franchise };
 }
 
+/**
+ * M18: count a certified season on the baker profile exactly once, on
+ * ARRIVAL at the grand-final stage — whether the arrival is direct
+ * (goToGrandFinal with no pending episode) or via an interposed drift
+ * episode (skipDriftEpisode/continueFromDriftEpisode resuming to
+ * 'grandFinal'). Guards: only when the stamp is earned and the season was
+ * NOT already sitting at grandFinal.
+ */
+function withGrandFinalArrival(before: GameState, next: GameState): GameState {
+  if (
+    before.certified &&
+    before.franchise?.stage !== 'grandFinal' &&
+    next.franchise?.stage === 'grandFinal'
+  ) {
+    return {
+      ...next,
+      profile: { ...next.profile, certifiedCount: next.profile.certifiedCount + 1 },
+    };
+  }
+  return next;
+}
+
 /** Replace one kitchen's drafted card (card-editor actions only). */
 function withCard(
   franchise: FranchiseState,
@@ -997,17 +1019,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!state.certified) return state; // the stamp is the ticket (M09)
       // M10: the grand final concludes a season that has heard BOTH drift
       // episodes — any pending one interposes first.
-      const next = maybeOpenEpisode(state, 'grandFinal');
-      // M18: arriving at the grand final with the stamp counts one certified
-      // season on the persistent baker profile (guarded to fire once per
-      // arrival — goToGrandFinal only runs from the comparison stage).
-      if (state.certified && next.franchise?.stage === 'grandFinal') {
-        return {
-          ...next,
-          profile: { ...next.profile, certifiedCount: next.profile.certifiedCount + 1 },
-        };
-      }
-      return next;
+      // M18: the certified season is counted on ARRIVAL at grandFinal (the
+      // wrapper also covers the interposed-episode path below).
+      return withGrandFinalArrival(state, maybeOpenEpisode(state, 'grandFinal'));
     }
 
     /* --------------------------------------------------------------------
@@ -1080,7 +1094,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
           }
         : { ...franchise.episode, active: null };
       const cleared = withFranchise(state, { ...franchise, episode: progress });
-      return maybeOpenEpisode(cleared, progress.resume);
+      // M18: resuming to 'grandFinal' after an episode counts the certified
+      // season exactly once (arrival-based, see withGrandFinalArrival).
+      return withGrandFinalArrival(state, maybeOpenEpisode(cleared, progress.resume));
     }
 
     /* --------------------------------------------------------------------

@@ -3,6 +3,7 @@ import { FAILURES, type FailureInfo, type FailureKind } from '../game/failures';
 import { InsightCard } from '../components/InsightCard';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { BakerFigure, useAvatar } from '../components/characters';
+import { MAX_TIER, tierLabel } from '../game/profile';
 
 /**
  * Defensive fallback: the shell only mounts this screen when the campaign
@@ -63,6 +64,17 @@ export function InsightScreen() {
       <ChunkyButton onClick={() => dispatch({ type: 'restartCampaign' })}>
         Take the lesson back to the bakery
       </ChunkyButton>
+      {/* M18: a failure-ended campaign can also replay at the next tier
+          (startNextTier accepts the insight stage; same profile kept). */}
+      {state.profile.tier < MAX_TIER && (
+        <ChunkyButton
+          ghost
+          testId="insight-next-tier"
+          onClick={() => dispatch({ type: 'startNextTier' })}
+        >
+          {`Or take on ${tierLabel(state.profile.tier + 1)} →`}
+        </ChunkyButton>
+      )}
       <style>{`@keyframes insight-dim { from { opacity: 0; } to { opacity: 1; } }`}</style>
     </div>
   );
