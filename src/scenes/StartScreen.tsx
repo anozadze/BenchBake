@@ -167,6 +167,11 @@ export function StartScreen({
                 aria-invalid={
                   nameInput.trim().length > 0 && !isValidName(nameInput.trim()) ? true : undefined
                 }
+                aria-describedby={
+                  nameInput.trim().length > 0 && !isValidName(nameInput.trim())
+                    ? 'start-name-error'
+                    : undefined
+                }
                 style={{
                   width: '100%',
                   minWidth: 44,
@@ -183,6 +188,7 @@ export function StartScreen({
               />
               {nameInput.trim().length > 0 && !isValidName(nameInput.trim()) && (
                 <p
+                  id="start-name-error"
                   role="alert"
                   data-testid="start-name-error"
                   style={{
