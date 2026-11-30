@@ -246,7 +246,10 @@ export function playCue(cue: Cue): void {
 /** Start (or crossfade to) an ambient mood; null fades out. Idempotent. */
 export function setAmbient(mood: AmbientMood): void {
   currentMood = mood;
-  if (!unlocked || !ctx) return; // remembered; applied on unlock()
+  // Remembered even before unlock / while muted — but while MUTED nothing is
+  // fetched or started (a sound-off player must not even download the loop);
+  // setMuted(false) / unlock() start the recorded mood when sound comes on.
+  if (!unlocked || !ctx || muted) return;
   if (mood === null) {
     stopAmbient();
     return;
@@ -261,9 +264,11 @@ export function setMuted(nextMuted: boolean): void {
   muted = nextMuted;
   if (master && ctx) ramp(master.gain, muted ? 0 : 1, 0.05);
   // Unmuting starts the desired ambient mood if it isn't running (or already
-  // starting) yet — it was never started while muted (see unlock()).
-  if (!muted && unlocked && currentMood !== null && !ambient && ambientStarting !== currentMood) {
-    void startAmbient(currentMood);
+  // starting) yet — it was never started while muted (see unlock()). If a loop
+  // is running but for a STALE mood (the mood changed while muted), crossfade
+  // to the current one.
+  if (!muted && unlocked && currentMood !== null && ambientStarting !== currentMood) {
+    if (!ambient || ambient.mood !== currentMood) void startAmbient(currentMood);
   }
 }
 

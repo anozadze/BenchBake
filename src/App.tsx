@@ -817,6 +817,8 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
           timerLabel={mmss(state.clock.secondsLeft)}
           readAloud={state.readAloud}
           onToggleReadAloud={toggleReadAloud}
+          soundOn={state.soundOn}
+          onToggleSound={() => dispatch({ type: 'setSoundOn', on: !state.soundOn })}
         />
         <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -842,6 +844,8 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
           timerLabel={mmss(state.clock.secondsLeft)}
           readAloud={state.readAloud}
           onToggleReadAloud={toggleReadAloud}
+          soundOn={state.soundOn}
+          onToggleSound={() => dispatch({ type: 'setSoundOn', on: !state.soundOn })}
         />
         <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -864,6 +868,8 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
           timerLabel={mmss(state.clock.secondsLeft)}
           readAloud={state.readAloud}
           onToggleReadAloud={toggleReadAloud}
+          soundOn={state.soundOn}
+          onToggleSound={() => dispatch({ type: 'setSoundOn', on: !state.soundOn })}
         />
         <ReadAloudEffect scopeKey={readAloudScope} paused={tourSteps !== null} />
         <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>

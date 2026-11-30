@@ -228,6 +228,20 @@ async function main() {
     }
     summary.checks.offByDefaultNoAutoplay = true;
 
+    // 1b. A trusted first interaction while sound is STILL OFF must unlock the
+    //     context but fetch/play NOTHING (ambient is not even downloaded).
+    await page.mouse.click(60, 25); // wordmark span — non-interactive, trusted
+    await until(async () => (await probe(page)).ctxCount === 1, 10000, 'AudioContext after first trusted click');
+    await sleep(500);
+    if ((await audioFetches(page)).length !== 0) {
+      throw new Error(`audio fetched while sound is off: ${JSON.stringify(await audioFetches(page))}`);
+    }
+    const pressedStillOff = await page.$eval('[data-testid="sound-toggle"]', (el) =>
+      el.getAttribute('aria-pressed'),
+    );
+    if (pressedStillOff !== 'false') throw new Error('sound must still be off after the bare click');
+    summary.checks.noFetchWhileMutedAfterUnlock = true;
+
     // 2. A REAL (trusted) click on the sound toggle = first interaction →
     //    unlock: exactly one AudioContext, resumed.
     await page.click('[data-testid="sound-toggle"]');

@@ -159,6 +159,35 @@ describe('audio: autoplay gate (nothing before first interaction)', () => {
     expect(loop!.started).toBe(1);
   });
 
+  it('setAmbient after unlock but while MUTED does not fetch or start the loop (regression: reviewer finding 2)', async () => {
+    unlock(); // unlocked but still muted (default)
+    setAmbient('bakery');
+    await flush();
+    expect(fetchedUrls).toEqual([]);
+    expect(ctxInstance.sources).toEqual([]);
+    // unmuting starts the recorded mood
+    setMuted(false);
+    await flush();
+    expect(fetchedUrls.some((u) => u.includes('audio/ambient-bakery.wav'))).toBe(true);
+    expect(ctxInstance.sources.filter((s) => s.loop)).toHaveLength(1);
+  });
+
+  it('mood changed while muted with a running (silent) loop: unmute crossfades to the NEW mood', async () => {
+    unlock();
+    setMuted(false);
+    setAmbient('bakery');
+    await flush();
+    setMuted(true); // mute: loop keeps running silently
+    setAmbient('tense'); // mood changes while muted → no fetch yet
+    await flush();
+    expect(fetchedUrls.some((u) => u.includes('ambient-tense'))).toBe(false);
+    setMuted(false); // unmute → crossfade to tense
+    await flush();
+    expect(fetchedUrls.some((u) => u.includes('audio/ambient-tense.wav'))).toBe(true);
+    const loops = ctxInstance.sources.filter((s) => s.loop);
+    expect(loops.length).toBe(2);
+  });
+
   it('degrades to a silent no-op when AudioContext is unavailable', async () => {
     vi.stubGlobal('AudioContext', undefined);
     unlock();
