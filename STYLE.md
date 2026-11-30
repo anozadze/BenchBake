@@ -307,3 +307,26 @@ held — no teaching content, layout information architecture, or sim changes):
   the start screen, flour-dusted rolling-pin shelf prop in the bakery, "EST. 1923" engraving
   on the jury table, and a 1923 flavor line on the start screen. Decorative/flavor only —
   never in teaching content (concept lock).
+
+---
+
+## 14. Oven insertion demo + bakery polish session (2026-11-30 late — append-only)
+
+- **Owner-confirmation demo page** `public/oven-insertion-demo.html` joins the public demo
+  family (`warm-bakery-demo` / `character-demo` / `oven-demo` / `kitchen-demo`): standalone,
+  dependency-free, `--wb-*` illustration layer + locked §3 text inks, the one sanctioned
+  Google-Fonts Lexend fetch, 44px controls, every loop frozen under `prefers-reduced-motion`
+  (panels hold a natural keyframe). It presents the insertion/tray-out options for the owner
+  to pick; **nothing in it is game wiring**. A tiny `window.__seek(panel, t)` hook renders a
+  panel at an exact loop time for review screenshots.
+- **In-game art fixes (owner-ordered, presentation only)**: the Bakery batter bowl renders
+  IN FRONT of the spoon (batter surface + bowl front wall layered after the baker) and sits
+  slightly lower on the work table; the Test Oven stands ELEVATED on a counter block
+  (countertop appliance) so the insert is a short reach; the Service/Competition baking
+  shelves and every tray landing/tray-out rect come from one geometry table
+  (`src/game/inGamePoses.ts` `OVEN_GEOMETRY`) that the pose/tray-contact tests assert against.
+- **Tray-out language (owner pick "oven ledge")**: the done phase slides the tray partially
+  out onto the oven's own ledge (`bb-tray-out`, cosmetic 0.9s) and rests it there — never on
+  the ground — with a gentle `bb-zoom-done` camera zoom (scale 1.06) toward the browning
+  tray. Both live in `src/styles/motion.css` and freeze under `prefers-reduced-motion`.
+  Timing windows are unchanged (2s loading phase, 1.9s `bb-tray-in`).

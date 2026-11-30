@@ -67,6 +67,26 @@
   from { transform: translateX(0); }
   to { transform: translateX(var(--tray-dx, 70px)); }
 }
+
+/* Done-phase tray-out (owner pick "oven ledge"): the finished tray slides
+   partially OUT of the mouth and rests exactly on the oven's own ledge —
+   never on the ground. Cosmetic 0.9s; the 2s loading window and the 1.9s
+   insert above are unchanged, so pacing is untouched. */
+.bb-tray-out {
+  animation: bb-tray-out 0.9s ease both;
+}
+@keyframes bb-tray-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--tray-out-dx, -40px)); }
+}
+
+/* Done-phase camera zoom toward the cavity (the browning tray). Gentle,
+   700ms ease; the transform-origin is set inline at the cavity center. */
+.bb-zoom-done {
+  transform: scale(1.06);
+  transform-box: view-box;
+  transition: transform 700ms ease;
+}
 .bb-arm--reach {
   transform: rotate(-20deg);
 }
@@ -152,6 +172,7 @@
   .bb-stir,
   .bb-bake-fill,
   .bb-tray-in,
+  .bb-tray-out,
   .bb-pop-in,
   .wb-forearm--stir,
   .wb-spoon-arm,
@@ -161,6 +182,10 @@
   .wb-forearm--judge,
   .wb-torso--idle {
     animation: none;
+  }
+  .bb-zoom-done {
+    transform: none;
+    transition: none;
   }
   .bb-door,
   .bb-arm {

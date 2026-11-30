@@ -1,15 +1,29 @@
 import type { OvenKind } from '../game/simulation';
 
-import { BakerFigure, TrayPalm, TRAY_HANDS, useAvatar } from './characters';
+import { BakerFigure, TrayPalm, useAvatar } from './characters';
+
+import {
+  OVEN_BY,
+  OVEN_FLOOR_Y,
+  OVEN_GEOMETRY,
+  POSE_ANCHORS,
+  ledgeYOf,
+  trayAnchorsAt,
+  trayLandingRect,
+  trayOutRect,
+} from '../game/inGamePoses';
 
 /**
  * OvenIllustration — the three game ovens restyled to the owner-approved
  * oven-demo targets (wiring session; references ovens/small.png|medium.jpg|
  * large.jpg):
  *
- *  - Test Oven 🥮 = black countertop ELECTRIC oven: near-black body, glass
- *    door over the cavity, silver handle across the door top, 3 control
- *    dials on the right panel, feet.
+ *  - Test Oven 🥮 = black countertop ELECTRIC oven on a counter BLOCK
+ *    (owner fix: it is a countertop appliance, so it stands ELEVATED on a
+ *    plinth — body lifted by `lift`=28, feet on the counter slab — and the
+ *    baker stands close beside it, so the tray insert is a short natural
+ *    push, never a stretched-arm reach): near-black body, glass door over
+ *    the cavity, silver handle, 3 control dials on the right panel.
  *  - Service Oven 🍞 = white WOOD-FIRED range cooker: white body with steel
  *    trim + top rail, open firebox with visible flames on the left, separate
  *    bake compartment on the right, drawer handles below.
@@ -19,14 +33,25 @@ import { BakerFigure, TrayPalm, TRAY_HANDS, useAvatar } from './characters';
  *
  * CRITICAL (owner fix): in the wood-fired ovens the bake tray sits on the
  * stone bake ledge ABOVE the flame chamber — never inside the fire. The
- * ledge line is LEDGE_Y (scene y=83); the hearth flames are drawn well below
- * it in both wood-fired ovens.
+ * ledge line is ledgeYOf(g) per oven (base 83, minus the Test Oven's lift);
+ * the hearth flames are drawn well below it in both wood-fired ovens.
+ *
+ * Scene geometry (baker x, lift, cavity, ledge span, tray landing/tray-out
+ * rects) lives in src/game/inGamePoses.ts (OVEN_GEOMETRY) — imported here so
+ * the drawn art and the tray-contact tests share one source.
  *
  * The four animation phases are unchanged (owner storyboard): idle →
  * loading → baking → done. The tray insert animation is the M12 close-out
  * behavior and is NOT regressed: the tray + both palms ride one slide group
  * (bb-tray-in, original 1.9s) that slides the tray FULLY IN and CENTERED on
  * the bake ledge, with the palms on the tray's rear edge in every frame.
+ *
+ * The done phase is the owner-picked OVEN LEDGE tray-out ("oven ledge sounds
+ * great"): the tray slides partially OUT and rests EXACTLY on the oven's own
+ * ledge (bottom == ledge line, inside the shelf span — never the ground),
+ * with a gentle camera zoom to the browning tray. The old ground-landing tray
+ * is gone. Timing windows are unchanged (the 2s loading window and the 1.9s
+ * insert are untouched; the tray-out is a cosmetic 0.9s).
  */
 
 export type OvenPhase = 'idle' | 'loading' | 'baking' | 'done';
@@ -52,80 +77,66 @@ export function phaseFromCountdown(
 const INK = 'var(--wb-ink)';
 
 /** Scene space: viewBox 0 0 440 190, counter/floor line y=150. */
-const FLOOR = 150;
-/** The bake ledge line (scene y): the tray's bottom rests here — ABOVE the
- *  wood-fired flame chambers (hearths are drawn at y ≥ 110). */
-const LEDGE_Y = 83;
+const FLOOR = OVEN_FLOOR_Y;
 /** The new figure (0 0 72 150, floor local y=148) at scale 1: by = FLOOR-148. */
-const BY = 2;
+const BY = OVEN_BY;
 
 /** Tray geometry in figure-local coords (POSE_ANCHORS.tray): x 26..80, y 70..81. */
-const TRAY_X = 26;
-const TRAY_Y = 70;
-const TRAY_W = 54;
-const TRAY_H = 11;
+const TRAY_X = POSE_ANCHORS.tray.tray.x;
+const TRAY_Y = POSE_ANCHORS.tray.tray.y;
+const TRAY_W = POSE_ANCHORS.tray.tray.w;
+const TRAY_H = POSE_ANCHORS.tray.tray.h;
 
-interface OvenLayout {
-  /** baker translate-x (feet on the floor line) */
-  bx: number;
-  /** bake cavity (interior) rect — the tray centers in here */
-  cavX: number;
-  cavY: number;
-  cavW: number;
-  cavH: number;
-  /** false = the solid, blind competition door */
-  glassDoor: boolean;
-  /** render the per-oven body (restyled designs below) */
-  kind: OvenKind;
-}
-
-const LAYOUT: Record<OvenKind, OvenLayout> = {
-  test: {
-    bx: 30, cavX: 132, cavY: 74, cavW: 152, cavH: 62, glassDoor: true, kind: 'test',
-  },
-  service: {
-    bx: 6, cavX: 228, cavY: 62, cavW: 116, cavH: 64, glassDoor: true, kind: 'service',
-  },
-  competition: {
-    bx: 16, cavX: 140, cavY: 58, cavW: 160, cavH: 74, glassDoor: false, kind: 'competition',
-  },
-};
+/** false = the solid, blind competition door */
+const GLASS_DOOR: Record<OvenKind, boolean> = { test: true, service: true, competition: false };
 
 /* ------------------------------------------------------------------ */
 /* The three restyled oven bodies (owner-approved oven-demo targets)   */
 /* ------------------------------------------------------------------ */
 
-/** 🥮 Test Oven — black countertop electric (ovens/small.png). */
-function TestOvenBody() {
+/** 🥮 Test Oven — black countertop electric (ovens/small.png) standing ON a
+ *  counter block (owner fix: countertop appliance, elevated `lift` above
+ *  the floor; the feet rest on the counter slab, never on the ground). */
+function TestOvenBody({ lift }: { lift: number }) {
+  const slabTop = FLOOR - lift;
   return (
     <g>
-      <rect x={112} y={54} width={216} height={96} rx={12} fill="var(--wb-ink)" />
-      <rect x={120} y={60} width={200} height={9} rx={4.5} fill="#fffaf0" opacity="0.14" />
-      <rect x={112} y={138} width={216} height={12} rx={6} fill="#000" opacity="0.25" />
-      {/* side vents */}
-      <g stroke="var(--wb-cream)" strokeWidth={2} strokeLinecap="round" opacity="0.5">
-        <line x1={122} y1={76} x2={136} y2={76} />
-        <line x1={122} y1={84} x2={136} y2={84} />
-        <line x1={122} y1={92} x2={136} y2={92} />
-      </g>
-      {/* 3 control dials on the right panel */}
-      {[80, 104, 128].map((cy, i) => (
-        <g key={cy}>
-          <circle cx={306} cy={cy} r={8} fill="var(--wb-cream)" stroke={INK} strokeWidth={2} />
-          <line
-            x1={306}
-            y1={cy}
-            x2={i === 0 ? 310 : i === 1 ? 306 : 302}
-            y2={i === 0 ? cy - 5.5 : i === 1 ? cy - 7 : cy - 5.5}
-            stroke={INK}
-            strokeWidth={2.2}
-            strokeLinecap="round"
-          />
+      {/* the counter block / plinth: wood cabinet + countertop slab */}
+      <rect x={100} y={slabTop} width={244} height={9} rx={4.5} fill="#c98a4b" stroke={INK} strokeWidth={2} />
+      <rect x={100} y={slabTop} width={244} height={4} rx={2} fill="var(--wb-cream)" opacity="0.55" />
+      <rect x={106} y={slabTop + 9} width={232} height={FLOOR - slabTop - 9} fill="#a06a35" stroke={INK} strokeWidth={1.8} />
+      <line x1={222} y1={slabTop + 10} x2={222} y2={FLOOR - 1} stroke={INK} strokeWidth={1.4} opacity="0.6" />
+      <rect x={196} y={slabTop + 16} width={52} height={6} rx={3} fill="var(--wb-cream)" stroke={INK} strokeWidth={1.5} />
+      {/* the oven body, lifted by `lift` — feet land exactly on the slab top */}
+      <g transform={`translate(0 ${-lift})`}>
+        <rect x={112} y={54} width={216} height={96} rx={12} fill="var(--wb-ink)" />
+        <rect x={120} y={60} width={200} height={9} rx={4.5} fill="#fffaf0" opacity="0.14" />
+        <rect x={112} y={138} width={216} height={12} rx={6} fill="#000" opacity="0.25" />
+        {/* side vents */}
+        <g stroke="var(--wb-cream)" strokeWidth={2} strokeLinecap="round" opacity="0.5">
+          <line x1={122} y1={76} x2={136} y2={76} />
+          <line x1={122} y1={84} x2={136} y2={84} />
+          <line x1={122} y1={92} x2={136} y2={92} />
         </g>
-      ))}
-      {/* feet */}
-      <rect x={126} y={150} width={16} height={6} rx={3} fill="var(--wb-ink)" />
-      <rect x={298} y={150} width={16} height={6} rx={3} fill="var(--wb-ink)" />
+        {/* 3 control dials on the right panel */}
+        {[80, 104, 128].map((cy, i) => (
+          <g key={cy}>
+            <circle cx={306} cy={cy} r={8} fill="var(--wb-cream)" stroke={INK} strokeWidth={2} />
+            <line
+              x1={306}
+              y1={cy}
+              x2={i === 0 ? 310 : i === 1 ? 306 : 302}
+              y2={i === 0 ? cy - 5.5 : i === 1 ? cy - 7 : cy - 5.5}
+              stroke={INK}
+              strokeWidth={2.2}
+              strokeLinecap="round"
+            />
+          </g>
+        ))}
+        {/* feet — bottoms at y=156-28=128... shifted: 150-lift = slab top */}
+        <rect x={126} y={150} width={16} height={6} rx={3} fill="var(--wb-ink)" />
+        <rect x={298} y={150} width={16} height={6} rx={3} fill="var(--wb-ink)" />
+      </g>
     </g>
   );
 }
@@ -150,10 +161,12 @@ function ServiceOvenBody({ baking }: { baking: boolean }) {
       {/* steel divider */}
       <line x1={220} y1={52} x2={220} y2={126} stroke="#a9825f" strokeWidth={3} />
       {/* BAKE COMPARTMENT (right) — stone bake ledge ABOVE the fire chamber:
-          LEDGE_Y = 83, the tray sits on it; the flames are at y ≥ 108. */}
+          the shelf is drawn from the shared geometry (ledgeY 83, span
+          234..338) so the tray lands EXACTLY on it, pixel-true (the
+          tray-contact tests read the same table). Flames are at y ≥ 108. */}
       <rect x={228} y={62} width={116} height={64} rx={6} fill="var(--oven-dark)" stroke="#a9825f" strokeWidth={3} />
       <rect x={234} y={68} width={104} height={52} rx={4} fill="url(#wb-cavity)" opacity={baking ? 0.8 : 0.25} className={baking ? 'bb-glow' : undefined} />
-      <rect x={234} y={LEDGE_Y} width={104} height={5} rx={2} fill="var(--wb-border)" stroke={INK} strokeWidth={1.4} />
+      <rect x={OVEN_GEOMETRY.service.ledgeX0} y={ledgeYOf(OVEN_GEOMETRY.service)} width={OVEN_GEOMETRY.service.ledgeX1 - OVEN_GEOMETRY.service.ledgeX0} height={5} rx={2} fill="var(--wb-border)" stroke={INK} strokeWidth={1.4} />
       {/* drawers below with handles */}
       <rect x={100} y={132} width={240} height={14} rx={4} fill="var(--panel-soft)" stroke="#a9825f" strokeWidth={2} />
       <rect x={128} y={136} width={56} height={6} rx={3} fill="var(--wb-cream)" stroke={INK} strokeWidth={1.6} />
@@ -164,7 +177,7 @@ function ServiceOvenBody({ baking }: { baking: boolean }) {
 
 /** 🏆 Competition Kitchen — dark steel wood-fired bakehouse oven
  *  (ovens/large.jpg): arched fire mouth, brick lining, flames at the hearth,
- *  stone bake ledge ABOVE the fire (LEDGE_Y = 83), brass towel rail, wooden
+ *  stone bake ledge ABOVE the fire (ledgeY = 83), brass towel rail, wooden
  *  peel leaning beside. */
 function CompetitionOvenBody({ baking }: { baking: boolean }) {
   return (
@@ -196,13 +209,15 @@ function CompetitionOvenBody({ baking }: { baking: boolean }) {
         <line x1={282} y1={108} x2={282} y2={124} />
       </g>
       {/* flame chamber at the hearth (bottom of the mouth, y ≥ 118) — the
-          tray NEVER goes in here; it bakes on the ledge above (LEDGE_Y = 83) */}
+          tray NEVER goes in here; it bakes on the ledge above (shared
+          geometry: ledgeY 83, span 150..290) */}
       <ellipse cx={220} cy={126} rx={60} ry={11} fill="var(--wb-orange)" className={baking ? 'bb-glow' : undefined} opacity="0.9" />
       <path d="M 196 126 c -7 -11 4 -16 2 -27 c 9 7 13 13 11 24 c 7 -5 7 -11 6 -18 c 9 9 9 20 0 29 c -7 7 -16 7 -19 -8 z" fill="var(--wb-orange)" stroke={INK} strokeWidth={1.6} strokeLinejoin="round" />
       <path d="M 220 128 c -5 -9 3 -12 2 -21 c 7 5 10 10 9 19 c 5 -3 5 -9 5 -14 c 7 7 7 15 0 23 c -6 6 -13 5 -16 -7 z" fill="var(--wb-amber)" />
       <path d="M 240 126 c -4 -7 2 -9 1 -16 c 5 4 7 7 6 13 c 4 -2 4 -7 4 -10 c 5 5 5 11 -1 16 c -4 4 -8 3 -10 -3 z" fill="var(--wb-glow)" />
-      {/* stone bake ledge ABOVE the fire — the tray sits here */}
-      <rect x={150} y={LEDGE_Y} width={140} height={6} rx={3} fill="var(--wb-border)" stroke={INK} strokeWidth={1.6} />
+      {/* stone bake ledge ABOVE the fire — the tray sits here (shared
+          geometry so the tray lands pixel-true on it) */}
+      <rect x={OVEN_GEOMETRY.competition.ledgeX0} y={ledgeYOf(OVEN_GEOMETRY.competition)} width={OVEN_GEOMETRY.competition.ledgeX1 - OVEN_GEOMETRY.competition.ledgeX0} height={6} rx={3} fill="var(--wb-border)" stroke={INK} strokeWidth={1.6} />
       {/* brass towel rail + towel */}
       <rect x={150} y={138} width={140} height={6} rx={3} fill="var(--wb-amber)" stroke={INK} strokeWidth={1.8} />
       <path d="M 206 138 h 24 v 14 q -12 4 -24 0 z" fill="var(--wb-cream)" stroke={INK} strokeWidth={1.6} />
@@ -224,13 +239,15 @@ function CompetitionOvenBody({ baking }: { baking: boolean }) {
 
 export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenPhase }) {
   const variant = useAvatar();
-  const L = LAYOUT[oven];
+  const L = OVEN_GEOMETRY[oven];
+  const ledgeY = ledgeYOf(L);
+  const glassDoor = GLASS_DOOR[oven];
 
   const doorOpen = phase === 'loading' || phase === 'done';
   const trayInCavity = phase === 'loading' || phase === 'baking';
-  const showInterior = L.glassDoor || doorOpen; // competition hides while baking
+  const showInterior = glassDoor || doorOpen; // competition hides while baking
 
-  const pose = phase === 'loading' ? 'tray' : phase === 'baking' && L.glassDoor ? 'peek' : 'stand';
+  const pose = phase === 'loading' ? 'tray' : phase === 'baking' && glassDoor ? 'peek' : 'stand';
 
   // Tray slide (M12 close-out, kept): the tray starts at the baker's hands
   // (figure-local TRAY_X) and slides FULLY IN, CENTERED on the bake ledge in
@@ -238,9 +255,14 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
   const trayCenterX = L.cavX + L.cavW / 2 - TRAY_W / 2;
   const trayStartX = L.bx + TRAY_X;
   const trayDx = trayCenterX - trayStartX;
-  // The tray rides at figure-local y 70..81 → scene LEDGE_Y-11..LEDGE_Y+... :
-  // with BY=2 the tray's bottom (local 81) lands at 83 = LEDGE_Y exactly.
-  const bakingTrayY = LEDGE_Y - TRAY_H;
+  // The tray rides at figure-local y (70..81 minus the oven's lift) → scene
+  // bottom = 81 - lift + BY = BASE_LEDGE_Y - lift = the ledge line, exactly.
+  const bakingTrayY = ledgeY - TRAY_H;
+  // Done phase (owner pick: OVEN LEDGE): the tray rests on the same ledge,
+  // slid partially out of the mouth — from the centered landing rect to the
+  // tray-out rect, both from the shared geometry (pixel-true contact).
+  const outRect = trayOutRect(L);
+  const trayOutDx = outRect.x - trayLandingRect(L).x;
 
   return (
     <svg
@@ -251,7 +273,7 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
         phase === 'baking'
           ? 'The baker watches the oven bake the brownies'
           : phase === 'done'
-            ? 'The finished tray steams in front of the open oven'
+            ? 'The finished tray rests on the open oven ledge, steaming — never on the ground'
             : phase === 'loading'
               ? 'The baker slides the tray into the oven with both hands on its edge'
               : 'The oven waits for a tray'
@@ -279,14 +301,20 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
       <rect y={FLOOR} width="440" height="5" fill="var(--wb-shade)" opacity="0.55" />
       <rect y={FLOOR + 5} width="440" height="35" fill="var(--wb-shade)" opacity="0.28" />
 
-      {/* the restyled oven body (per-oven design) */}
-      {L.kind === 'test' && <TestOvenBody />}
-      {L.kind === 'service' && <ServiceOvenBody baking={phase === 'baking'} />}
-      {L.kind === 'competition' && <CompetitionOvenBody baking={phase === 'baking'} />}
+      {/* the restyled oven body (per-oven design); the Test Oven stands
+          ELEVATED on its counter block (lift). The done phase zooms gently
+          toward the cavity ("camera zoom to the browning"). */}
+      <g
+        className={phase === 'done' ? 'bb-zoom-done' : undefined}
+        style={{ transformOrigin: `${L.cavX + L.cavW / 2}px ${L.cavY + L.cavH / 2}px` }}
+      >
+      {oven === 'test' && <TestOvenBody lift={L.lift} />}
+      {oven === 'service' && <ServiceOvenBody baking={phase === 'baking'} />}
+      {oven === 'competition' && <CompetitionOvenBody baking={phase === 'baking'} />}
 
       {/* cavity glow + racks + the baking tray (centered on the bake ledge,
           above the fire in the wood-fired ovens) — only when visible */}
-      {showInterior && L.kind === 'test' && (
+      {showInterior && oven === 'test' && (
         <>
           <rect x={L.cavX} y={L.cavY} width={L.cavW} height={L.cavH} rx={8} fill="var(--oven-dark)" stroke="#000" strokeWidth={2} />
           <rect
@@ -300,7 +328,7 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
             className={phase === 'baking' ? 'bb-glow' : undefined}
           />
           <g stroke="#fffaf0" strokeWidth={2} opacity="0.55">
-            <line x1={L.cavX + 4} y1={LEDGE_Y} x2={L.cavX + L.cavW - 4} y2={LEDGE_Y} />
+            <line x1={L.ledgeX0} y1={ledgeY} x2={L.ledgeX1} y2={ledgeY} />
           </g>
           {trayInCavity && (
             <g>
@@ -326,7 +354,7 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
 
       {/* the baking tray inside the Service Oven's bake compartment (visible
           through the glass; centered on the ledge ABOVE the firebox flames) */}
-      {showInterior && L.kind === 'service' && trayInCavity && (
+      {showInterior && oven === 'service' && trayInCavity && (
         <g>
           <rect x={trayCenterX} y={bakingTrayY} width={TRAY_W} height={TRAY_H} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.6} />
           {Array.from({ length: 3 }, (_, i) => (
@@ -353,7 +381,7 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
         className={doorOpen ? 'bb-door bb-door--open' : 'bb-door'}
         style={{ transformOrigin: '50% 100%' }}
       >
-        {L.kind === 'competition' ? (
+        {oven === 'competition' ? (
           <path
             d="M 136 136 L 136 92 Q 136 54 220 54 Q 304 54 304 92 L 304 136 Z"
             fill="var(--oven-dark)"
@@ -368,12 +396,12 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
             width={L.cavW + 8}
             height={L.cavH + 8}
             rx={9}
-            fill={L.glassDoor ? 'rgba(32, 24, 16, 0.30)' : 'var(--oven-dark)'}
+            fill={glassDoor ? 'rgba(32, 24, 16, 0.30)' : 'var(--oven-dark)'}
             stroke={INK}
             strokeWidth={2.5}
           />
         )}
-        {L.glassDoor && (
+        {glassDoor && (
           <>
             <path d={`M ${L.cavX + 8} ${L.cavY + 10} l 16 26`} stroke="#fffaf0" strokeWidth={4.5} strokeLinecap="round" opacity="0.35" />
             <path d={`M ${L.cavX + 26} ${L.cavY + 8} l 13 21`} stroke="#fffaf0" strokeWidth={3} strokeLinecap="round" opacity="0.22" />
@@ -381,27 +409,34 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
         )}
         {/* handle bar across the door top (silver on the Test, steel on Service) */}
         <rect
-          x={L.kind === 'competition' ? 176 : L.cavX - 10}
-          y={L.kind === 'competition' ? 48 : L.cavY - 14}
-          width={L.kind === 'competition' ? 88 : L.cavW + 20}
+          x={oven === 'competition' ? 176 : L.cavX - 10}
+          y={oven === 'competition' ? 48 : L.cavY - 14}
+          width={oven === 'competition' ? 88 : L.cavW + 20}
           height={8}
           rx={4}
-          fill={L.kind === 'test' ? 'var(--wb-cream)' : L.kind === 'service' ? 'var(--wb-cream)' : 'var(--oven-dark)'}
+          fill={oven === 'competition' ? 'var(--oven-dark)' : 'var(--wb-cream)'}
           stroke={INK}
           strokeWidth={1.8}
         />
       </g>
 
-      {/* the finished tray, steaming on the counter in front of the oven */}
+      {/* the finished tray in the done phase — OWNER PICK "oven ledge": it
+          slides partially OUT of the mouth (bb-tray-out, cosmetic 0.9s) and
+          rests EXACTLY on the oven's own ledge (bottom == ledge line, inside
+          the shelf span — see trayOutRect + the tray-contact tests). Never
+          on the ground. */}
       {phase === 'done' && (
-        <g>
-          <rect x={L.cavX + 20} y={138} width={64} height={10} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.8} />
+        <g
+          className="bb-tray-out"
+          style={{ ['--tray-out-dx' as string]: `${trayOutDx}px` } as React.CSSProperties}
+        >
+          <rect x={trayLandingRect(L).x} y={bakingTrayY} width={TRAY_W} height={TRAY_H} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.8} />
           {Array.from({ length: 3 }, (_, i) => (
-            <rect key={i} x={L.cavX + 26 + i * 19} y={129} width={15} height={10} rx={3} fill="var(--cocoa)" stroke={INK} strokeWidth={1.4} />
+            <rect key={i} x={trayLandingRect(L).x + 5 + i * 16} y={bakingTrayY - 8} width={12} height={9} rx={2.5} fill="var(--cocoa)" stroke={INK} strokeWidth={1.2} />
           ))}
           <g fill="none" stroke="#fffaf0" strokeWidth={3} strokeLinecap="round" opacity="0.8">
-            <path className="bb-steam" d={`M ${L.cavX + 34} 124 c 3 -4 -3 -7 0 -11`} />
-            <path className="bb-steam bb-steam-2" d={`M ${L.cavX + 58} 123 c 3 -4 -3 -7 0 -11`} />
+            <path className="bb-steam" d={`M ${trayLandingRect(L).x + 8} ${bakingTrayY - 13} c 3 -4 -3 -7 0 -11`} />
+            <path className="bb-steam bb-steam-2" d={`M ${trayLandingRect(L).x + 32} ${bakingTrayY - 14} c 3 -4 -3 -7 0 -11`} />
           </g>
         </g>
       )}
@@ -409,22 +444,29 @@ export function OvenIllustration({ oven, phase }: { oven: OvenKind; phase: OvenP
       {/* the player's baker (full-matrix personalized). During loading the
           tray + both palms ride one slide group (bb-tray-in, 1.9s): the palms
           sit on the tray's rear edge in EVERY frame while it slides fully in
-          and centers on the bake ledge. */}
+          and centers on the bake ledge. Elevated ovens lift the tray pose
+          (`trayLift`) so the hold stays a natural chest-height reach. */}
       <g transform={`translate(${L.bx}, ${BY})`}>
-        <BakerFigure variant={variant} pose={pose} traySlide={pose === 'tray' ? trayDx : undefined} />
+        <BakerFigure
+          variant={variant}
+          pose={pose}
+          traySlide={pose === 'tray' ? trayDx : undefined}
+          trayLift={pose === 'tray' ? L.lift : undefined}
+        />
         {phase === 'loading' && (
           <g
             className="bb-tray-in"
             style={{ ['--tray-dx' as string]: `${trayDx}px` } as React.CSSProperties}
           >
-            <rect x={TRAY_X} y={TRAY_Y} width={TRAY_W} height={TRAY_H} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.8} />
+            <rect x={TRAY_X} y={TRAY_Y - L.lift} width={TRAY_W} height={TRAY_H} rx={3} fill="var(--oven-warm)" stroke={INK} strokeWidth={1.8} />
             {Array.from({ length: 3 }, (_, i) => (
-              <rect key={i} x={TRAY_X + 5 + i * 16} y={TRAY_Y - 8} width={12} height={9} rx={2.5} fill="var(--cocoa)" stroke={INK} strokeWidth={1.2} />
+              <rect key={i} x={TRAY_X + 5 + i * 16} y={TRAY_Y - L.lift - 8} width={12} height={9} rx={2.5} fill="var(--cocoa)" stroke={INK} strokeWidth={1.2} />
             ))}
-            <TrayPalm v={variant} at={TRAY_HANDS[0]} />
-            <TrayPalm v={variant} at={TRAY_HANDS[1]} />
+            <TrayPalm v={variant} at={trayAnchorsAt(L.lift).hands[0]} />
+            <TrayPalm v={variant} at={trayAnchorsAt(L.lift).hands[1]} />
           </g>
         )}
+      </g>
       </g>
 
       {/* vignette depth cue */}
