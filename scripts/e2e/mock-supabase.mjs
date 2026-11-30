@@ -13,6 +13,14 @@
  *   GET  /rest/v1/scoreboard?select=*&order=final_score.desc,created_at.asc
  *                         [&code=eq.X][&limit=N]
  *                         → the best row per code (the real view's semantics)
+ *
+ *   POST /rest/v1/room_events  append-only insert (M15); check-constrained
+ *                              shape (mirrors 20261130_rooms.sql)
+ *   GET  /rest/v1/room_live?select=*&room=eq.X&order=created_at.desc[&limit=N]
+ *                         → the newest event per player_code, a FINISH always
+ *                           beating progress rows, newest first (the real
+ *                           view's distinct-on semantics)
+ *
  *   GET  /__mock/debug    → raw rows + request counts (e2e assertions only)
  *
  * Not shipped, not used by the game — e2e infrastructure only.
@@ -24,6 +32,8 @@ export function startMockSupabase(port) {
   const rows = new Map(); // code → { code, save }
   const scoreRows = []; // append-only score rows (M07)
   const scoreLog = []; // every POST body, in order (for assertions)
+  const roomRows = []; // append-only room events (M15)
+  const roomLog = []; // every POST body, in order (for assertions)
   let requests = 0;
 
   /** The real `scoreboard` view: best row per code (final_score desc, then
@@ -93,6 +103,8 @@ export function startMockSupabase(port) {
             saves: [...rows.keys()],
             scores: scoreRows,
             scoreLog,
+            rooms: roomRows,
+            roomLog,
           }),
         );
         return;
@@ -217,6 +229,107 @@ export function startMockSupabase(port) {
         return;
       }
 
+      /* ------------- M15: room_events (append-only) + room_live view ------- */
+
+      if (url.pathname === "/rest/v1/room_events" && req.method === "POST") {
+        let items;
+        try {
+          items = JSON.parse(body);
+        } catch {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ message: "bad json" }));
+          return;
+        }
+        const arr = Array.isArray(items) ? items : [items];
+        // The DB check constraints, mirrored loosely (20261130_rooms.sql).
+        const okShape = (item) =>
+          typeof item.room === "string" &&
+          /^[a-z0-9_-]{1,40}$/.test(item.room) &&
+          typeof item.player_code === "string" &&
+          /^[0-9A-HJKMNP-TV-Z]{4}$/.test(item.player_code) &&
+          (item.player_name === null ||
+            item.player_name === undefined ||
+            (typeof item.player_name === "string" &&
+              item.player_name.length >= 2 &&
+              item.player_name.length <= 20)) &&
+          (item.kind === "progress" || item.kind === "finished") &&
+          (item.round_index === null ||
+            item.round_index === undefined ||
+            (Number.isInteger(item.round_index) &&
+              item.round_index >= 0 &&
+              item.round_index <= 9)) &&
+          (item.round_label === null ||
+            item.round_label === undefined ||
+            (typeof item.round_label === "string" &&
+              item.round_label.length <= 40)) &&
+          (item.final_score === null ||
+            item.final_score === undefined ||
+            (Number.isInteger(item.final_score) &&
+              item.final_score >= 0 &&
+              item.final_score <= 100)) &&
+          (item.source === undefined || ["player", "manual"].includes(item.source));
+        for (const item of arr) {
+          if (!okShape(item)) {
+            res.writeHead(400, { "content-type": "application/json" });
+            res.end(
+              JSON.stringify({
+                code: "23514",
+                message: "new row violates check constraint",
+              }),
+            );
+            return;
+          }
+        }
+        for (const item of arr) {
+          roomLog.push(item);
+          roomRows.push({
+            id: roomRows.length + 1,
+            room: item.room,
+            player_code: item.player_code,
+            player_name: item.player_name ?? null,
+            kind: item.kind,
+            round_index: item.round_index ?? null,
+            round_label: item.round_label ?? null,
+            final_score: item.final_score ?? null,
+            rounds_won: item.rounds_won ?? null,
+            rounds_lost: item.rounds_lost ?? null,
+            duration_seconds: item.duration_seconds ?? null,
+            certification: item.certification === true,
+            source: item.source ?? "player",
+            created_at: new Date().toISOString(),
+          });
+        }
+        res.writeHead(201, { "content-type": "application/json" });
+        res.end(JSON.stringify([]));
+        return;
+      }
+
+      if (url.pathname === "/rest/v1/room_live" && req.method === "GET") {
+        const roomMatch = /^eq\.(.+)$/.exec(url.searchParams.get("room") ?? "");
+        let out = roomMatch ? roomRows.filter((r) => r.room === roomMatch[1]) : [...roomRows];
+        // The real view: newest event per player_code, FINISH beats progress
+        // ("never let a late progress update replace a final result").
+        const best = new Map();
+        for (const row of out) {
+          const prev = best.get(row.player_code);
+          const rowFinished = row.kind === "finished";
+          const prevFinished = prev ? prev.kind === "finished" : false;
+          if (
+            !prev ||
+            (rowFinished && !prevFinished) ||
+            (rowFinished === prevFinished && row.created_at > prev.created_at)
+          ) {
+            best.set(row.player_code, row);
+          }
+        }
+        out = [...best.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const limit = parseInt(url.searchParams.get("limit") ?? "", 10);
+        if (Number.isInteger(limit) && limit > 0) out = out.slice(0, limit);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify(out));
+        return;
+      }
+
       res.writeHead(404, { "content-type": "application/json" });
       res.end(JSON.stringify({ message: "not found" }));
     });
@@ -231,6 +344,8 @@ export function startMockSupabase(port) {
         getScoreRows: () => [...scoreRows],
         getScoreLog: () => [...scoreLog],
         getSaveRows: () => [...rows.keys()],
+        getRoomRows: () => [...roomRows],
+        getRoomLog: () => [...roomLog],
       }),
     );
   });

@@ -27,6 +27,46 @@ The global scoreboard (M07) needs a second table in the same project:
 2. Open [supabase/migrations/20261129_scores.sql](../supabase/migrations/20261129_scores.sql) in this repo, copy **the whole file**, paste, **Run** → "Success. No rows returned".
 3. Verify: **Table Editor** → the `scores` table exists (and a `scoreboard` view). That's all — RLS policies are in the file.
 
+## 2c. Run the classroom (rooms) migration
+
+Classroom live mode (M15) needs one more table in the same project:
+
+1. Back in **SQL Editor** → **New query**.
+2. Open [supabase/migrations/20261130_rooms.sql](../supabase/migrations/20261130_rooms.sql) in this repo, copy **the whole file**, paste, **Run** → "Success. No rows returned".
+3. Verify: **Table Editor** → the `room_events` table exists (and a `room_live` view). RLS policies are in the file.
+
+How it works (no extra keys, no new project):
+
+- Give your class a **room link**: the game's URL plus `?room=<name>` — for example
+  `https://anozadze.github.io/BenchBake/?room=monday8am`. Names may use lowercase
+  letters, digits, `-` and `_` (max 40 chars). Pick a name that is **not easy to
+  guess** — anyone who knows the room name can see that room's board and add rows
+  to it (same tradeoff as the scoreboard, see the honest-limits notes in the
+  migration file).
+- Students open the room link and just play. Their devices post **rare** progress
+  events (round starts, finished campaigns) — a classroom shares one internet
+  address, so posts stay minimal by design.
+- **Teacher screen:** open the same link with `#board` at the end —
+  `https://anozadze.github.io/BenchBake/?room=monday8am#board`. It refreshes
+  about every 10 seconds and shows who is playing at which round plus finished
+  results (score + certification), newest first.
+- **Offline fallback:** if a student's device couldn't reach the board, their
+  finish screen shows a **result code** (`BAKE-XXXXX-XXXXX`) that holds the whole
+  result. Type it under "Add a result code" on the board — it decodes right in
+  the browser, no network needed.
+- **Clear this screen** hides the rows on that one screen only — nothing is
+  deleted from the database (clean-up of noise rows is a dashboard job, as with
+  saves/scores).
+
+Sanity check (optional), same style as above:
+
+```sql
+insert into public.room_events (room, player_code, kind, round_index, round_label)
+  values ('testroom', 'TEST', 'progress', 0, 'Qualifier 1');
+select * from public.room_live where room = 'testroom';
+delete from public.room_events where room = 'testroom';
+```
+
 ## 3. Copy the two keys into `.env`
 
 1. In the sidebar: **Project Settings** (gear) → **API**.

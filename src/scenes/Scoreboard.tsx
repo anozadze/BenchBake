@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { formatCode } from '../game/saveService';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { PixelIcon } from '../components/pixel';
+import { RoomBoard } from '../components/RoomBoard';
 
 /* ============================================================================
  * Scoreboard — M07 "The Board". Purely presentational: the shell fetches
@@ -193,31 +195,71 @@ function BoardRow({ row, index }: { row: BoardRowView; index: number }) {
  * Scoreboard — the global board scene (M07). One centered column of row
  * cards; loading skeletons, warm empty/offline/error panels. All data and
  * state arrive via props from the shell.
+ *
+ * M15 room toggle: when the link carries a room (?room=), the scene offers
+ * the classroom board (a room-scoped view) as the DEFAULT view, with the
+ * global board one tap away. Without a room the scene renders byte-identical
+ * to M14 (the whole room feature is invisible — infra around the game).
  */
 export function Scoreboard({
   status,
   rows,
   onRetry,
   onBack,
+  room,
 }: {
   status: BoardStatus;
   rows: BoardRowView[];
   onRetry: () => void;
   onBack?: () => void;
+  /** Active classroom room from the URL (?room=), or null. */
+  room?: string | null;
 }) {
+  // Room view by default in a classroom; the global board stays reachable.
+  const [view, setView] = useState<'room' | 'global'>(room ? 'room' : 'global');
+
   return (
     <div data-testid="board-scene" style={STAGE_STYLE}>
-      <h1
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-display)',
-          fontWeight: 800,
-          fontSize: 20,
-          color: 'var(--choc)',
-        }}
-      >
-        <PixelIcon name="medal" size={20} /> The Board
-      </h1>
+      {room && (
+        <div
+          role="group"
+          aria-label="Which board to show"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}
+        >
+          <ChunkyButton
+            ghost
+            testId="board-view-room"
+            pressed={view === 'room'}
+            onClick={() => setView('room')}
+          >
+            Class board “{room}”
+          </ChunkyButton>
+          <ChunkyButton
+            ghost
+            testId="board-view-global"
+            pressed={view === 'global'}
+            onClick={() => setView('global')}
+          >
+            The Board
+          </ChunkyButton>
+        </div>
+      )}
+
+      {room && view === 'room' ? (
+        <RoomBoard room={room} onBack={onBack} />
+      ) : (
+        <>
+          <h1
+            style={{
+              margin: 0,
+              fontFamily: 'var(--font-display)',
+              fontWeight: 800,
+              fontSize: 20,
+              color: 'var(--choc)',
+            }}
+          >
+            <PixelIcon name="medal" size={20} /> The Board
+          </h1>
       <p style={{ margin: 0, color: 'var(--cocoa)', fontSize: 13 }}>
         Finishing a campaign puts your best tray here — your continue code is
         your name tag.
@@ -312,6 +354,8 @@ export function Scoreboard({
           to { opacity: 1; }
         }
       `}</style>
+        </>
+      )}
     </div>
   );
 }

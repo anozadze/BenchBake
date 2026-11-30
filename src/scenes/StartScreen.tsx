@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { formatCode } from '../game/saveService';
+import { getRoom } from '../game/roomService';
 import type { LocalSave } from '../game/saveFile';
 
 /** Result of the async continue-code load, rendered inline (never an alert). */
@@ -85,6 +86,18 @@ export function StartScreen({
       }}
     >
       <h1 style={{ margin: 0, fontSize: 22 }}>Welcome back to the bakery 🧁</h1>
+
+      {/* M15: when the link carries a classroom room, say so — progress lands
+          on the teacher's class board (greenhouse honesty). */}
+      {getRoom() && (
+        <p
+          data-testid="start-room"
+          style={{ margin: 0, color: 'var(--cocoa)', fontSize: 13 }}
+        >
+          Playing in room “{getRoom()}” — your teacher’s class board sees your
+          progress.
+        </p>
+      )}
 
       {saved && (
         <Panel title="Your kitchen is waiting">

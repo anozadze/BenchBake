@@ -15,6 +15,16 @@ import { generateCode, isCloudConfigured, loadGame, normalizeCode } from './game
 import { readLocalSave, writeLocalSave, isScorePosted, markScorePosted, type LocalSave } from './game/saveFile';
 import { requestCloudSave, setConflictHandler } from './game/cloudSync';
 import { fetchTop, queueCampaignScore, type ScoreEntry } from './game/scoreService';
+import {
+  getRoom,
+  isRoomConfigured,
+  markRoomEventPosted,
+  markRoomFinishUnreachable,
+  queueRoomEvent,
+  wasRoomEventPosted,
+  type RoomEventInput,
+} from './game/roomService';
+import { roundDef } from './game/rounds';
 import { TopBar } from './components/TopBar';
 import { SceneTabs } from './components/SceneTabs';
 import { ChunkyButton } from './components/ChunkyButton';
@@ -35,6 +45,7 @@ import { InsightScreen } from './scenes/InsightScreen';
 import type { OvenKind } from './game/simulation';
 import { StartScreen, type CodeEntryResult } from './scenes/StartScreen';
 import { Scoreboard, type BoardRowView, type BoardStatus } from './scenes/Scoreboard';
+import { RoomBoard } from './components/RoomBoard';
 import { FranchiseHandover } from './scenes/FranchiseHandover';
 import { FranchiseCardEditor } from './scenes/FranchiseCardEditor';
 import { FranchiseBaking } from './scenes/FranchiseBaking';
@@ -294,6 +305,139 @@ function ScorePoster() {
   return null;
 }
 
+/**
+ * Always-mounted classroom poster (M15): posts RARE progress events to the
+ * room from the URL (?room=) — greenhouse rate discipline, "a classroom
+ * shares one internet address": one event at each round's kitchen start
+ * ("playing · Qualifier N"), one per finished campaign (won or lost), plus
+ * the certification finish a certified player's grand final appends (the
+ * M09 repost, mirrored). Re-posts are suppressed across reloads via
+ * localStorage markers (ScorePoster's isScorePosted pattern). No room on
+ * the link ⇒ nothing here ever runs (infra around the unchanged game).
+ *
+ * The finish event does NOT wait for the name decision (unlike ScorePoster's
+ * held board row): room events are ephemeral classroom plumbing and the
+ * teacher's board must see results land live; the continue code is the row's
+ * identity either way. Without Supabase env, the finish marks 'unreachable'
+ * so the result-code panel shows the teacher line (the fallback path).
+ */
+function RoomPoster() {
+  const { state } = useGame();
+  // The finish event waits for the name decision (ScorePoster's hold pattern):
+  // a held row appears on the teacher board as "Anonymous baker" otherwise,
+  // because the name step sits on the same finish screen.
+  const heldFinish = useRef<RoomEventInput | null>(null);
+
+  const postFinish = useCallback(
+    (entry: RoomEventInput) => {
+      const room = getRoom();
+      const code = state.saveCode;
+      if (!room || !code) return;
+      if (!isRoomConfigured()) {
+        markRoomFinishUnreachable();
+        return;
+      }
+      if (!wasRoomEventPosted(code, 'finished')) {
+        markRoomEventPosted(code, 'finished');
+        queueRoomEvent(room, code, state.nameDecided ? state.playerName : null, entry);
+      }
+    },
+    [state.saveCode, state.nameDecided, state.playerName],
+  );
+
+  useEffect(() => {
+    const room = getRoom();
+    const code = state.saveCode;
+    if (!room || !code) return;
+    const name = state.nameDecided ? state.playerName : null;
+
+    // "Playing · round N": at the start of each round's kitchen.
+    if (state.campaign.stage === 'kitchen') {
+      const key = `progress:${state.campaign.roundIndex}`;
+      if (!wasRoomEventPosted(code, key)) {
+        markRoomEventPosted(code, key);
+        queueRoomEvent(room, code, name, {
+          kind: 'progress',
+          roundIndex: state.campaign.roundIndex,
+          roundLabel: roundDef(state.campaign.roundIndex).label,
+        });
+      }
+    }
+
+    // Finished: one event per finished campaign, the same moment ScorePoster
+    // files its board row (buildScoreEntry covers failure-ended campaigns).
+    if (state.campaign.stage === 'campaignEnd') {
+      const entry = buildScoreEntry(state);
+      if (entry) {
+        const finish: RoomEventInput = {
+          kind: 'finished',
+          finalScore: entry.finalScore,
+          roundsWon: entry.roundsWon,
+          roundsLost: entry.roundsLost,
+          durationSeconds: entry.durationSeconds,
+          certification: false,
+        };
+        if (state.phase === 'campaign' && !state.nameDecided) {
+          heldFinish.current = finish;
+        } else {
+          heldFinish.current = null;
+          postFinish(finish);
+        }
+      }
+    } else if (heldFinish.current) {
+      // Left the name undecided (back to menu): post as anonymous.
+      const finish = heldFinish.current;
+      heldFinish.current = null;
+      postFinish(finish);
+    }
+
+    // Certification finish (M09 mirror): a certified player's grand final
+    // appends a SECOND finish event carrying the stamp (append-only).
+    if (
+      state.phase === 'franchise' &&
+      state.franchise?.stage === 'grandFinal' &&
+      state.certified &&
+      isRoomConfigured() &&
+      !wasRoomEventPosted(code, 'finished:certified')
+    ) {
+      const entry = buildScoreEntry(state);
+      if (entry) {
+        markRoomEventPosted(code, 'finished:certified');
+        queueRoomEvent(room, code, name, {
+          kind: 'finished',
+          finalScore: entry.finalScore,
+          roundsWon: entry.roundsWon,
+          roundsLost: entry.roundsLost,
+          durationSeconds: entry.durationSeconds,
+          certification: true,
+        });
+      }
+    }
+  }, [state, postFinish]);
+  return null;
+}
+
+/**
+ * Teacher board boot (M15): /#board renders the class board INSTEAD of the
+ * game — the greenhouse boots its board the same way. No game state, no
+ * tour, no save writes; the board reads the same ?room= from the link.
+ */
+function BoardScreen({ onExit }: { onExit: () => void }) {
+  const room = getRoom();
+  return (
+    <>
+      <TopBar context={room ? `Class board · room “${room}”` : 'Class board'} />
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <RoomBoard
+          room={room}
+          pollMs={10000}
+          onBack={onExit}
+        />
+      </main>
+    </>
+  );
+}
+
 /** Everything under the Provider — routes the campaign's stages. */
 function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
   const { state, dispatch } = useGame();
@@ -532,6 +676,7 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
             rows={board.rows}
             onRetry={() => void loadBoard()}
             onBack={() => setBoardOpen(false)}
+            room={getRoom()}
           />
         </main>
       </>
@@ -661,6 +806,7 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
             rows={board.rows}
             onRetry={() => void loadBoard()}
             onBack={() => setActive('Bakery')} /* empty state: a path back (sketch §2) */
+            room={getRoom()}
           />
         ) : (
           <Scene onNavigate={(scene) => setActive(scene as keyof typeof SCENES)} />
@@ -690,6 +836,12 @@ function GameShell({ tourRequest, onTourRequestHandled }: ShellTourProps) {
 
 /** The Provider element lives here: useReducer must be called in a component. */
 export function App() {
+  // M15: /#board boots the teacher's class board instead of the game (the
+  // greenhouse boots its board the same way). The hash never changes in-app,
+  // so the route is read once per page load; "Back" returns to the game.
+  const [route, setRoute] = useState<'board' | 'game'>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#board' ? 'board' : 'game',
+  );
   const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   // Read the local autosave ONCE per page load (M06 resume flow): it decides
   // whether the start screen can offer "continue where you left off".
@@ -702,6 +854,22 @@ export function App() {
   // Cloud save is optional (env absent ⇒ offline mode); the start screen says
   // so honestly instead of offering a code box that can never load.
   const cloudConfigured = isCloudConfigured();
+
+  if (route === 'board') {
+    return (
+      <BoardScreen
+        onExit={() => {
+          // Drop the #board hash so a reload lands in the game again.
+          try {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          } catch {
+            // History unavailable (sandboxed iframe): the route still flips.
+          }
+          setRoute('game');
+        }}
+      />
+    );
+  }
 
   useEffect(() => {
     // Code collision (a freak 1-in-2²⁰ duplicate): the shell generates a
@@ -775,6 +943,7 @@ export function App() {
     <GameContext.Provider value={{ state, dispatch }}>
       <SaveSync />
       <ScorePoster />
+      <RoomPoster />
       {state.phase === 'franchise' ? (
         <FranchiseShell
           tourRequest={tourRequest}

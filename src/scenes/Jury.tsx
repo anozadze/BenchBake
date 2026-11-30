@@ -7,6 +7,7 @@ import { ChunkyButton } from '../components/ChunkyButton';
 import { PixelIcon } from '../components/pixel';
 import { useCountUp } from '../components/useCountUp';
 import { NameSetup } from '../components/NameSetup';
+import { RoomFinishPanel } from '../components/RoomFinishPanel';
 
 /* ============================================================================
  * Shared pieces (render-only — all scoring already happened in src/game/)
@@ -271,6 +272,10 @@ function CampaignEnd({
           />
         </div>
       )}
+
+      {/* M15: the classroom result-code fallback — hidden entirely when no
+          room is on the link (infra around the unchanged game). */}
+      <RoomFinishPanel />
 
       {onSeeScoreboard && (
         <ChunkyButton testId="board-open" onClick={() => onSeeScoreboard?.()}>

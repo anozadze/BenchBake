@@ -25,7 +25,7 @@ gameplay feel of onboarding** (guided tour, plain language, read-aloud → M14, 
 |---|---|---|---|
 | M09 | Certification & fragile-recipe payoff | none (paper's Phase-2 core) | ☑ integrated & live |
 | **M14** | **Guided tour + accessibility** (tour over real scenes, Lexend, read-aloud, plain-language copy) | none — teaches the SAME content, friendlier | **in flight (night)** |
-| **M15** | **Classroom live mode** (room codes, live teacher board, result-code fallback) | none — infrastructure around the same game | approved |
+| **M15** | **Classroom live mode** (room codes, live teacher board, result-code fallback) — [spec](M15-classroom-live-mode.md) | none — infrastructure around the same game | ☑ built & verified (see DECISIONS 2026-11-30 M15 rows) |
 | **M17** | **Butter & eggs sim split** (feedback pass #1 deferral: separate butter / eggs knobs) | per the paper — one tuning re-verification pass (jury, failures, franchise carry-over, M09 certification thresholds re-checked) | queued BEFORE M10 so later content tunes on the final sim |
 | M10 | Drift episodes (per original spec) | none | queued (original chain position restored) |
 | M11 | Audio & SFX (assets already synthesized) | none | queued |
