@@ -10,15 +10,10 @@
  * checks actually fail when the geometry loses contact.
  */
 
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 
-const SRC = readFileSync(
-  fileURLToPath(new URL('../../public/character-poses.js', import.meta.url)),
-  'utf8',
-);
+// Vite ?raw import: the exact module the demo page loads, as text.
+import SRC from '../../public/character-poses.js?raw';
 
 /** Evaluate the poses module in a fresh scope and return its exports. */
 function loadModule(source: string = SRC): {

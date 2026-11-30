@@ -4,6 +4,8 @@ import { ChunkyButton } from '../components/ChunkyButton';
 import { AvatarPicker, BakerFigure } from '../components/characters';
 import { AVATARS } from '../game/avatar';
 import { formatCode } from '../game/saveService';
+
+import { isValidName } from '../game/scoreService';
 import { getRoom } from '../game/roomService';
 
 import { BUILD_STAMP } from '../game/versionCheck';
@@ -26,6 +28,8 @@ export function StartScreen({
   cloudConfigured,
   avatar,
   onPickAvatar,
+  playerName,
+  onSetStartName,
   onContinue,
   onStartNew,
   onEnterCode,
@@ -37,6 +41,9 @@ export function StartScreen({
   /** The persisted baker avatar (M12 personalization). */
   avatar: number;
   onPickAvatar: (index: number) => void;
+  /** Name-at-start: the baker's board name chosen here (default at campaign end). */
+  playerName: string | null;
+  onSetStartName: (name: string | null) => void;
   onContinue: () => void;
   onStartNew: () => void;
   onEnterCode: (code: string) => Promise<CodeEntryResult>;
@@ -47,6 +54,9 @@ export function StartScreen({
   const [status, setStatus] = useState<'idle' | 'loading'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Name-at-start input (local echo of state.playerName; valid values are
+  // dispatched straight through — the campaign-end flow defaults to them).
+  const [nameInput, setNameInput] = useState(playerName ?? '');
   // Two-step confirm: "Start a new campaign" destroys the local save, so the
   // first click asks, the second click acts (reviewer M06 finding 6).
   const [confirmingNew, setConfirmingNew] = useState(false);
@@ -125,6 +135,68 @@ export function StartScreen({
               This is you in the kitchen — your baker stirs the batter and slides the trays in.
             </p>
             <AvatarPicker value={avatar} onPick={onPickAvatar} />
+            {/* Name-at-start: optional board name beside the avatar picker.
+                Valid values dispatch straight through as the campaign-end
+                default (setStartName does NOT mark the name decision, so
+                "Stay anonymous" at the campaign end still works). */}
+            <div style={{ marginTop: 12 }}>
+              <label
+                htmlFor="start-name-input"
+                style={{ display: 'block', fontSize: 13, color: 'var(--cocoa)', marginBottom: 6 }}
+              >
+                Baker’s name (optional — shows on the scoreboard)
+              </label>
+              <input
+                id="start-name-input"
+                data-testid="start-name-input"
+                className="start-name-input"
+                value={nameInput}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setNameInput(v);
+                  const t = v.trim();
+                  if (t === '') onSetStartName(null);
+                  else if (isValidName(t)) onSetStartName(t);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && isValidName(nameInput.trim())) onSetStartName(nameInput.trim());
+                }}
+                placeholder="Flora"
+                maxLength={20}
+                aria-label="Baker’s name (optional)"
+                aria-invalid={
+                  nameInput.trim().length > 0 && !isValidName(nameInput.trim()) ? true : undefined
+                }
+                style={{
+                  width: '100%',
+                  minWidth: 44,
+                  minHeight: 44,
+                  padding: '8px 14px',
+                  borderRadius: 14,
+                  border: '2px solid var(--panel-soft)',
+                  background: 'var(--panel-soft)',
+                  color: 'var(--choc)',
+                  fontFamily: 'var(--font-display)',
+                  fontWeight: 700,
+                  fontSize: 16,
+                }}
+              />
+              {nameInput.trim().length > 0 && !isValidName(nameInput.trim()) && (
+                <p
+                  role="alert"
+                  data-testid="start-name-error"
+                  style={{
+                    margin: '10px 0 0',
+                    color: 'var(--bad)', /* 4.02:1 on panel — large-text tier only (§9): 19px/800 ≥ 3:1 */
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 800,
+                    fontSize: 19,
+                  }}
+                >
+                  2–20 characters — letters, numbers, spaces and . ’ _ - only.
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </Panel>
@@ -285,6 +357,11 @@ export function StartScreen({
           outline-offset: 2px;
         }
         .start-code-input:focus:not(:focus-visible) { outline: none; }
+        .start-name-input:focus-visible {
+          outline: 3px solid var(--accent-dark);
+          outline-offset: 2px;
+        }
+        .start-name-input:focus:not(:focus-visible) { outline: none; }
       `}</style>
     </div>
   );

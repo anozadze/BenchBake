@@ -368,6 +368,14 @@ export type GameAction =
    */
   | { type: 'setPlayerName'; name: string | null }
   /**
+   * Set the baker's name at the START screen (name-at-start). Stores the
+   * default board name but deliberately does NOT mark the name decision:
+   * the campaign-end flow (M07) stays responsible for the decision, prefilled
+   * with this name, and "Stay anonymous" remains possible there. The caller
+   * validates via isValidName; the reducer stays dumb.
+   */
+  | { type: 'setStartName'; name: string | null }
+  /**
    * Give the campaign its continue code (shell-generated, M06). Keeps the
    * reducer pure: the code arrives as data, entropy never enters the store.
    */
@@ -774,6 +782,15 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const name = action.name === null ? null : action.name.trim();
       if (state.playerName === name && state.nameDecided) return state;
       return { ...state, playerName: name, nameDecided: true };
+    }
+
+    case 'setStartName': {
+      // Name-at-start: remember the name as the campaign-end default WITHOUT
+      // marking the decision (nameDecided untouched) — "Stay anonymous" at
+      // the campaign end still overrides it via setPlayerName(null).
+      const name = action.name === null || action.name.trim() === '' ? null : action.name.trim();
+      if (state.playerName === name) return state;
+      return { ...state, playerName: name };
     }
 
     case 'assignSaveCode': {

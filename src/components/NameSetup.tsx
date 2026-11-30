@@ -15,14 +15,18 @@ import { isValidName } from '../game/scoreService';
  */
 export function NameSetup({
   code,
+  defaultName,
   onSave,
   onAnonymous,
 }: {
   code: string;
+  /** Name-at-start: the baker's name chosen on the start screen, prefilled
+   *  here as the default — no re-entry forced, "Stay anonymous" still works. */
+  defaultName?: string | null;
   onSave: (name: string) => void;
   onAnonymous: () => void;
 }) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(defaultName ?? '');
   const valid = isValidName(name);
   // Inline error only once the player actually typed something — never on a
   // fresh, untouched field.
@@ -52,7 +56,9 @@ export function NameSetup({
   return (
     <Panel title="You're on the board! 🏅">
       <p style={{ margin: '0 0 10px', color: 'var(--cocoa)', fontSize: 14 }}>
-        Pick a name others will see next to your score — your code{' '}
+        {defaultName
+          ? 'Your baker’s name is prefilled — save it as-is, edit it, or stay anonymous. Your code '
+          : 'Pick a name others will see next to your score — your code '}{' '}
         <strong
           style={{
             fontFamily: 'var(--font-display)',

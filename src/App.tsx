@@ -1128,6 +1128,8 @@ export function App() {
           cloudConfigured={cloudConfigured}
           avatar={state.avatar}
           onPickAvatar={(index) => dispatch({ type: 'setAvatar', index })}
+          playerName={state.playerName}
+          onSetStartName={(name) => dispatch({ type: 'setStartName', name })}
           onContinue={() => {
             if (!saved) return;
             dispatch({ type: 'hydrateSave', state: saved.state });
