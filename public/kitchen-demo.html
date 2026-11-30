@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bakery scene rebuild demo — Warm Bakery (BenchBake)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* §3 locked inks (text) + §12 Warm Bakery illustration tokens — same values
+       as src/styles/tokens.css, copied so this demo is dependency-free. */
+    --bg:#f6e8d2; --panel:#fffaf0; --panel-soft:#f9f0de;
+    --choc:#4a2c1a; --cocoa:#6b4a2f; --tan:#a9825f;
+    --accent:#e8833a; --accent-dark:#b9612a; --good:#7aa05a; --bad:#c85a4a;
+    --oven-dark:#3c2413; --oven-warm:#5d3d24; --oven-text:#ffe9d2;
+    --wb-amber:#f0c070; --wb-orange:#e07000; --wb-shade:#c05000; --wb-deep:#8a3d08;
+    --wb-cream:#f0e0b0; --wb-ink:#202020; --wb-paper:#fdf6e9; --wb-border:#f0e2c2;
+    --wb-glow:#fbe8c8; --wb-tile-a:#f3e3c6; --wb-tile-b:#f0dfbf; --wb-tab:#fff4dc;
+    --wb-tab-border:#ecd7ac; --wb-hint:#fff7e6; --wb-hint-border:#e7cf9d;
+    --wb-shadow:0 10px 24px rgba(90,55,20,.14), 0 2px 6px rgba(90,55,20,.10);
+    --font-display:'Lexend','Quicksand',system-ui,sans-serif;
+    --font-body:'Lexend','Quicksand',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:var(--font-body); color:var(--choc); font-size:14px; line-height:1.45;
+    background:
+      radial-gradient(1200px 500px at 50% -100px, var(--wb-glow) 0%, rgba(251,232,200,0) 60%),
+      repeating-linear-gradient(0deg, var(--wb-tile-a) 0 46px, var(--wb-tile-b) 46px 48px),
+      var(--bg);
+    min-height:100vh; padding:20px 12px 48px; display:flex; flex-direction:column; align-items:center;
+  }
+  .note{max-width:980px;text-align:center;color:var(--cocoa);font-size:14px;margin:0 0 16px}
+  .note b{color:var(--choc)}
+  .note code{font-size:12px}
+  h1{font-family:var(--font-display);font-weight:800;font-size:20px;margin:0 0 4px;text-align:center}
+  .card{
+    width:min(980px,100%); background:var(--panel); border:1.5px solid var(--wb-border);
+    border-radius:22px; box-shadow:var(--wb-shadow); padding:16px; margin-bottom:18px;
+  }
+  .card h2{font-family:var(--font-display);font-weight:800;font-size:17px;margin:0}
+  .card .ref{font-size:12.5px;color:var(--cocoa);margin:2px 0 12px}
+  .card .ref code{font-size:11.5px}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:680px){ .pair{grid-template-columns:1fr} }
+  .side{border-radius:16px;overflow:hidden;border:1.5px solid var(--wb-border);background:var(--wb-hint)}
+  .side svg{display:block;width:100%;height:auto}
+  .cap{
+    font-size:12px;font-weight:700;color:var(--cocoa);padding:7px 10px;border-top:1.5px solid var(--wb-border);
+    background:var(--panel-soft);
+  }
+  .cap .new{color:var(--accent-dark);font-weight:800}
+  .foot{font-size:11.5px;color:var(--cocoa);max-width:980px;text-align:center;margin-top:6px}
+  /* ambient loops (mirror src/styles/motion.css; stepped animation is allowed
+     in this direction, smooth kept here; off under prefers-reduced-motion) */
+  @keyframes demo-glow { 0%,100%{opacity:.55} 50%{opacity:.95} }
+  .demo-glow{ animation:demo-glow 1.6s ease-in-out infinite }
+  @keyframes bb-steam { 0%{opacity:0; transform:translateY(4px)} 35%{opacity:.75} 100%{opacity:0; transform:translateY(-8px)} }
+  .bb-steam{ animation:bb-steam 2.6s ease-in-out infinite }
+  .bb-steam-2{ animation-delay:1.3s }
+  @keyframes wb-spoon-sweep { 0%,100%{transform:rotate(-5deg)} 50%{transform:rotate(5deg)} }
+  .wb-spoon-arm{ animation:wb-spoon-sweep 2.6s ease-in-out infinite; transform-box:view-box }
+  @media (prefers-reduced-motion: reduce){ .demo-glow,.bb-steam,.wb-spoon-arm{animation:none} }
+</style>
+</head>
+<body>
+
+<h1>Bakery scene rebuild demo</h1>
+<p class="note">The Bakery scene <b>old</b> (current <code>src/components/BakeryIllustration.tsx</code>) vs <b>new</b>.
+Owner's target: <code>references/characters/kitchen-scene-painterly-target.png</code> — warm painterly bakery
+(wooden shelves stocked with pots/bread/bowls, warm light shafts, brick oven glow, night window, flour-dusted
+central work table with a big boule). Owner's words: <b>“better but still a bit unrealistic”</b> — so the rebuild
+keeps the flat-2D illustration language and the --wb-* palette family and adds only depth + atmosphere
+(layered background → midground oven → foreground table). No photoreal. Demo only — no DOM/testid/label changes.</p>
+
+<section class="card" aria-label="Bakery scene old versus new">
+  <h2>🥣 The Bakery — old vs rebuilt scene</h2>
+  <p class="ref">New side also uses the proposed new character shape from <code>character-demo.html</code>
+  (natural ~7-head proportions, grip-correct spoon). Reference: <code>references/characters/kitchen-scene-painterly-target.png</code>.</p>
+  <div class="pair">
+    <figure class="side" style="margin:0" id="old-side">
+      <figcaption class="cap">Current game scene — <code>BakeryIllustration.tsx</code></figcaption>
+    </figure>
+    <figure class="side" style="margin:0" id="new-side">
+      <figcaption class="cap">Rebuilt scene <span class="new">— layered depth + atmosphere, still flat-2D</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<p class="foot">Owner-confirmation demo only — nothing here is wired into the game. Text uses the locked §3 inks
+(§9 floors); all illustration colors come from the §12 --wb-* token family + the locked §3 palette
+(no new hues — the “night” window reads dark via the sanctioned --oven-dark brown). Animations are decorative
+loops only and stop under prefers-reduced-motion.</p>
+
+<script>
+'use strict';
+
+const INK = '#202020';
+const SHIRT = '#fffaf0';
+const TROUSERS = '#4a3524';
+const SHOE = '#2f1e10';
+
+/* ================================================================== */
+/* OLD scene — current BakeryIllustration.tsx composition (static),  */
+/* old M12 figure (characters.tsx shape) in the mix pose.             */
+/* ================================================================== */
+
+function oldFigure(v) {
+  const arm = (s, e, w, tool) => {
+    const mid = [(e[0] + w[0]) / 2, (e[1] + w[1]) / 2];
+    const t = tool ? `<line x1="${w[0]}" y1="${w[1]}" x2="${tool[0]}" y2="${tool[1]}" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="${tool[0]}" cy="${tool[1]}" rx="3.4" ry="2.6" fill="#a89a80" stroke="${INK}" stroke-width="1" transform="rotate(33 ${tool[0]} ${tool[1]})"/>` : '';
+    return `<line x1="${s[0]}" y1="${s[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${v.apron}" stroke-width="6.5" stroke-linecap="round"/>
+      <g>${t}
+      <line x1="${e[0]}" y1="${e[1]}" x2="${mid[0]}" y2="${mid[1]}" stroke="${v.apron}" stroke-width="6.5" stroke-linecap="round"/>
+      <line x1="${mid[0]}" y1="${mid[1]}" x2="${w[0]}" y2="${w[1]}" stroke="${v.skin}" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="${w[0]}" cy="${w[1]}" r="4.4" fill="${v.skin}" stroke="${INK}" stroke-width="1.5"/>
+      <circle cx="${w[0] + 2.6}" cy="${w[1] - 1.8}" r="1.9" fill="${v.skin}" stroke="${INK}" stroke-width="1.2"/></g>`;
+  };
+  return `<g transform="rotate(-6 32 64)">
+    <rect x="29.6" y="23.5" width="4.8" height="9" fill="${v.skin}"/>
+    <path d="M20,34 Q32,28.5 44,34 L41.5,63 Q32,67.5 22.5,63 Z" fill="${v.apron}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M26,40 L38,40 L37,61.5 Q32,64 27,61.5 Z" fill="rgba(255,250,240,0.32)"/>
+    <path d="M24.5,33 L27.5,40.5" stroke="${v.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <path d="M39.5,33 L36.5,40.5" stroke="${v.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    <circle cx="32" cy="16" r="10" fill="${v.skin}" stroke="${INK}" stroke-width="2"/>
+    <path d="M23.5,13 Q24,19 26,21 L26,14 Z" fill="${v.hair}"/>
+    <path d="M40.5,13 Q40,19 38,21 L38,14 Z" fill="${v.hair}"/>
+    <rect x="24.5" y="0.5" width="15" height="6.5" rx="3.2" fill="#fffaf0" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="25.5" y="6" width="13" height="4.5" rx="2" fill="#fffaf0" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="28.6" cy="16.5" r="1.35" fill="${INK}"/><circle cx="35.4" cy="16.5" r="1.35" fill="${INK}"/>
+    <path d="M29,20.5 Q32,23 35,20.5" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+    ${arm([20.5, 35], [12, 50], [14, 64])}
+    ${arm([43.5, 35], [48, 52], [30, 62], [19, 69])}
+  </g>`;
+}
+
+function oldSceneSVG() {
+  const v = { skin: '#f6c99b', hair: '#6b4226', apron: '#e07000', strap: '#c05000' };
+  const BX = 312, BY = 48, TABLE_TOP = 126, bowlCx = BX + 16, bowlCy = BY + 70;
+  return `<svg viewBox="0 0 396 190" role="img" aria-label="Current Bakery scene: shelf, counter, work table with bowl, baker stirring">
+    <defs>
+      <linearGradient id="k-old-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+      <radialGradient id="k-old-vig" cx="0.5" cy="0.42" r="0.85"><stop offset="0.62" stop-color="#5b3a1e" stop-opacity="0"/><stop offset="1" stop-color="#5b3a1e" stop-opacity="0.14"/></radialGradient>
+    </defs>
+    <rect width="396" height="190" fill="url(#k-old-wall)"/>
+    <rect x="24" y="40" width="128" height="8" rx="4" fill="#c98a4b" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="32" y="16" width="18" height="24" rx="5" fill="#fffaf0" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="36" y="22" width="10" height="12" rx="3" fill="#f0e0b0"/>
+    <rect x="56" y="20" width="16" height="20" rx="5" fill="#f0c070" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="78" y="14" width="20" height="26" rx="6" fill="#fffaf0" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="88" cy="26" r="6" fill="#e07000" opacity="0.85"/>
+    <path d="M112 40 c0-10 12-10 12 0" fill="#7aa05a" stroke="${INK}" stroke-width="1.4"/>
+    <rect x="110" y="38" width="16" height="6" rx="2" fill="#c05000" stroke="${INK}" stroke-width="1.4"/>
+    <g stroke="#8a7a63" stroke-width="2.5" stroke-linecap="round">
+      <line x1="168" y1="8" x2="168" y2="34"/><ellipse cx="168" cy="41" rx="5.5" ry="7.5" fill="#a89a80" stroke="${INK}" stroke-width="1.4"/>
+      <line x1="184" y1="8" x2="184" y2="30"/><ellipse cx="184" cy="37" rx="5.5" ry="7.5" fill="#a89a80" stroke="${INK}" stroke-width="1.4"/>
+    </g>
+    <rect y="150" width="396" height="40" fill="#f0c070"/>
+    <rect y="150" width="396" height="5" fill="#c05000" opacity="0.55"/>
+    <rect y="155" width="396" height="35" fill="#c05000" opacity="0.28"/>
+    <rect x="24" y="132" width="34" height="18" rx="4" fill="#5b3a1e" stroke="${INK}" stroke-width="1.8"/>
+    <line x1="35" y1="132" x2="35" y2="150" stroke="${INK}" stroke-width="1.4"/>
+    <line x1="46" y1="132" x2="46" y2="150" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M70 150 v-16 q0-4 5-4 h6 q5 0 5 4 v16 z" fill="#fffaf0" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="72" y="136" width="12" height="6" rx="2" fill="#f0e0b0"/>
+    <ellipse cx="104" cy="144" rx="13" ry="7" fill="#f3b13c" stroke="${INK}" stroke-width="1.8"/>
+    <ellipse cx="132" cy="145" rx="9" ry="6" fill="#fffaf0" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="268" y="${TABLE_TOP}" width="74" height="8" rx="4" fill="#c98a4b" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="272" y="${TABLE_TOP + 8}" width="7" height="${150 - TABLE_TOP - 8}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="330" y="${TABLE_TOP + 8}" width="7" height="${150 - TABLE_TOP - 8}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M ${bowlCx - 13} ${bowlCy - 6} Q ${bowlCx - 13} ${bowlCy + 8} ${bowlCx} ${bowlCy + 8} Q ${bowlCx + 13} ${bowlCy + 8} ${bowlCx + 13} ${bowlCy - 6} Z" fill="#fffaf0" stroke="${INK}" stroke-width="2.2"/>
+    <ellipse cx="${bowlCx}" cy="${bowlCy - 6}" rx="13" ry="4" fill="#8a5a2b" stroke="${INK}" stroke-width="1.8"/>
+    <ellipse cx="${bowlCx - 3}" cy="${bowlCy - 7}" rx="5" ry="1.6" fill="#a9744a"/>
+    <g fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" opacity="0.8">
+      <path class="bb-steam" d="M ${bowlCx - 5} ${bowlCy - 14} c 3 -4 -3 -7 0 -11"/>
+      <path class="bb-steam bb-steam-2" d="M ${bowlCx + 6} ${bowlCy - 15} c 3 -4 -3 -7 0 -11"/>
+    </g>
+    <ellipse cx="312" cy="149.5" rx="17" ry="3.2" fill="rgba(90,55,20,0.18)"/>
+    <g transform="translate(${BX}, ${BY})">
+      <path d="M27,64 L25.5,82 L25.5,99" fill="none" stroke="${TROUSERS}" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M37,64 L38.5,82 L38.5,99" fill="none" stroke="${TROUSERS}" stroke-width="6.5" stroke-linecap="round"/>
+      <rect x="21" y="96.5" width="10" height="5.5" rx="2.6" fill="${SHOE}"/>
+      <rect x="34" y="96.5" width="10" height="5.5" rx="2.6" fill="${SHOE}"/>
+      ${oldFigure(v)}
+    </g>
+    <rect width="396" height="190" fill="url(#k-old-vig)"/>
+  </svg>`;
+}
+
+/* ================================================================== */
+/* NEW scene — layered depth + atmosphere, still flat-2D.             */
+/* Layers: back wall + night window + light shafts → stocked wooden    */
+/* shelves (left) + brick oven with glowing mouth (right) → counter    */
+/* line → foreground flour-dusted work table with a big boule + batter  */
+/* bowl → the new-shape baker stirring (grip-correct spoon).            */
+/* ================================================================== */
+
+function hairSVG(style, color) {
+  const cap = `<path d="M25.8,12.5 Q26.5,4 36,4 Q45.5,4 46.2,12.5 Q41,8.4 36,8.4 Q31,8.4 25.8,12.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  if (style === 'long') return cap +
+    `<path d="M25.8,11.5 C24,20 24,32 26.5,44 L32.5,44 C30,33 30,20 31,11.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>` +
+    `<path d="M46.2,11.5 C48,20 48,32 45.5,44 L39.5,44 C42,33 42,20 41,11.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+  if (style === 'ponytail') return cap +
+    `<path d="M44.5,8.5 Q51,13 50,24 Q49.5,31 45.5,32.5 Q43.5,28 44.5,22.5 Q45.5,14.5 42.5,10.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>` +
+    `<rect x="43" y="9" width="4.6" height="3.2" rx="1.6" fill="${INK}"/>`;
+  return cap;
+}
+
+function handSVG(x, y, angDeg, skin, grip) {
+  const a = (angDeg * Math.PI) / 180;
+  const fx = Math.cos(a), fy = Math.sin(a);
+  const px = -fy, py = fx;
+  let fingers = '';
+  for (let i = 0; i < 3; i++) {
+    const t = -2.2 + i * 2.2;
+    fingers += `<line x1="${x + px * t - fx * 1.2}" y1="${y + py * t - fy * 1.2}" x2="${x + px * t + fx * 3.4}" y2="${y + py * t + fy * 3.4}" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>`;
+  }
+  return `<g transform="rotate(${angDeg} ${x} ${y})">
+    <ellipse cx="${x}" cy="${y}" rx="4.9" ry="4" fill="${skin}" stroke="${INK}" stroke-width="1.4"/>
+    <circle cx="${x + 4.2}" cy="${y - 2.4}" r="1.8" fill="${skin}" stroke="${INK}" stroke-width="1.1"/>
+    ${fingers}
+  </g>`;
+}
+
+function armNew(c, s, e, w, opts = {}) {
+  const mid = [(e[0] + w[0]) / 2, (e[1] + w[1]) / 2];
+  const ang = Math.atan2(w[1] - e[1], w[0] - e[0]) * 57.3;
+  let tool = '';
+  if (opts.spoon) {
+    const tip = opts.spoonTip;
+    const tang = Math.atan2(tip[1] - w[1], tip[0] - w[0]) * 57.3;
+    tool = `<line x1="${w[0]}" y1="${w[1]}" x2="${tip[0]}" y2="${tip[1]}" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>` +
+      `<ellipse cx="${tip[0]}" cy="${tip[1]}" rx="3.6" ry="2.8" fill="#a89a80" stroke="${INK}" stroke-width="1" transform="rotate(${tang} ${tip[0]} ${tip[1]})"/>`;
+  }
+  const palm = opts.flat ? '' : handSVG(w[0], w[1], ang, c.skin, true);
+  return `<line x1="${s[0]}" y1="${s[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${SHIRT}" stroke-width="7" stroke-linecap="round"/>` +
+    `<g class="${opts.cls || ''}" ${opts.cls ? `style="transform-origin:${e[0]}px ${e[1]}px"` : ''}>` + tool +
+    `<line x1="${e[0]}" y1="${e[1]}" x2="${mid[0]}" y2="${mid[1]}" stroke="${SHIRT}" stroke-width="6.4" stroke-linecap="round"/>` +
+    `<line x1="${mid[0]}" y1="${mid[1]}" x2="${w[0]}" y2="${w[1]}" stroke="${c.skin}" stroke-width="4.6" stroke-linecap="round"/>` +
+    palm + `</g>`;
+}
+
+function newFigureSVG(c) {
+  // stir pose, leaning over the bowl (anchors figure-local, viewBox 0 0 72 150)
+  const legs = (h, k, a, shoeX) =>
+    `<line x1="${h[0]}" y1="${h[1]}" x2="${k[0]}" y2="${k[1]}" stroke="${TROUSERS}" stroke-width="8" stroke-linecap="round"/>` +
+    `<line x1="${k[0]}" y1="${k[1]}" x2="${a[0]}" y2="${a[1]}" stroke="${TROUSERS}" stroke-width="6" stroke-linecap="round"/>` +
+    `<rect x="${shoeX}" y="139.5" width="13.5" height="7" rx="3.4" fill="${SHOE}"/>`;
+  return `<g>
+    <ellipse cx="36" cy="147.5" rx="20" ry="3.4" fill="rgba(90,55,20,0.18)"/>
+    ${legs([30, 90], [28.5, 118], [29, 141], 22.5)}
+    ${legs([42, 90], [43.5, 118], [43, 141], 36)}
+    <g transform="rotate(-6 36 88)">
+      <rect x="33.2" y="23" width="5.6" height="9" fill="${c.skin}"/>
+      <path d="M16,36 Q36,27.5 56,36 L52.5,82 Q36,88 19.5,82 Z" fill="${SHIRT}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M21,62 L51,62 L53,84 Q36,90 19,84 Z" fill="${c.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M27.5,38 L44.5,38 L43.5,64 L28.5,64 Z" fill="${c.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M23.5,34.5 L28,40" stroke="${c.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <path d="M48.5,34.5 L44,40" stroke="${c.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <circle cx="36" cy="14.5" r="10.5" fill="${c.skin}" stroke="${INK}" stroke-width="2"/>
+      <circle cx="26.2" cy="15.5" r="2.1" fill="${c.skin}" stroke="${INK}" stroke-width="1.2"/>
+      ${hairSVG('long', c.hairColorHex)}
+      <circle cx="32.4" cy="14.8" r="1.35" fill="${INK}"/><circle cx="39.6" cy="14.8" r="1.35" fill="${INK}"/>
+      <path d="M32.8,19 Q36,21.6 39.2,19" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+      ${armNew(c, [17.5, 38], [8, 60], [4, 90], { flat: true })}
+      ${armNew(c, [54.5, 38], [64, 56], [46, 80], { cls: 'wb-spoon-arm', spoon: true, spoonTip: [10, 94] })}
+    </g>
+  </g>`;
+}
+
+function newSceneSVG() {
+  const c = { skin: '#f6c99b', hairColorHex: '#6b4226', apron: '#e07000', strap: '#c05000' };
+  const BX = 262, BY = 2;                    // feet (local 148) on the floor line y=150
+  const tableTop = BY + 102;                 // = 104, bowl sits on it
+  const bowlCx = BX + 8, bowlCy = BY + 96;   // = (270, 98); rim 90, body to 104
+  return `<svg viewBox="0 0 396 190" role="img" aria-label="Rebuilt bakery: night window, stocked shelves, glowing brick oven, flour-dusted work table with a boule, baker stirring batter">
+    <defs>
+      <linearGradient id="k-new-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbe8c8"/><stop offset="0.55" stop-color="#f3e3c6"/><stop offset="1" stop-color="#ecd9b4"/></linearGradient>
+      <radialGradient id="k-new-vig" cx="0.5" cy="0.42" r="0.9"><stop offset="0.55" stop-color="#5b3a1e" stop-opacity="0"/><stop offset="1" stop-color="#5b3a1e" stop-opacity="0.20"/></radialGradient>
+      <radialGradient id="k-new-hearth" cx="0.5" cy="0.8" r="0.85"><stop offset="0" stop-color="#fbe8c8"/><stop offset="0.5" stop-color="#e07000"/><stop offset="1" stop-color="#3c2413"/></radialGradient>
+    </defs>
+    <!-- back wall -->
+    <rect width="396" height="190" fill="url(#k-new-wall)"/>
+    <!-- warm light shafts from the top left -->
+    <polygon points="0,0 70,0 190,150 110,150" fill="#fbe8c8" opacity="0.20"/>
+    <polygon points="90,0 130,0 250,150 200,150" fill="#fbe8c8" opacity="0.13"/>
+    <!-- night window, center-back -->
+    <rect x="168" y="16" width="76" height="60" rx="7" fill="#3c2413" stroke="${INK}" stroke-width="2.5"/>
+    <line x1="206" y1="18" x2="206" y2="74" stroke="#f0e0b0" stroke-width="3"/>
+    <line x1="170" y1="46" x2="242" y2="46" stroke="#f0e0b0" stroke-width="3"/>
+    <rect x="162" y="76" width="88" height="6" rx="3" fill="#c98a4b" stroke="${INK}" stroke-width="1.6"/>
+    <!-- left stocked wooden shelves -->
+    <rect x="16" y="42" width="126" height="7" rx="3.5" fill="#c98a4b" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="16" y="86" width="126" height="7" rx="3.5" fill="#c98a4b" stroke="${INK}" stroke-width="1.6"/>
+    <!-- shelf 1: pot, bowl, dough, jar -->
+    <path d="M24 42 v-14 q0-3 3-3 h12 q3 0 3 3 v14 z" fill="#fffaf0" stroke="${INK}" stroke-width="1.7"/>
+    <rect x="26" y="28" width="14" height="4" rx="2" fill="#f0c070" stroke="${INK}" stroke-width="1.4"/>
+    <path d="M52 42 a9 7 0 0 0 18 0 z" fill="#e07000" stroke="${INK}" stroke-width="1.7"/>
+    <circle cx="82" cy="36" r="6.5" fill="#f0e0b0" stroke="${INK}" stroke-width="1.7"/>
+    <rect x="98" y="22" width="16" height="20" rx="4" fill="#fffaf0" stroke="${INK}" stroke-width="1.7"/>
+    <rect x="101" y="28" width="10" height="9" rx="2.5" fill="#f0c070"/>
+    <path d="M122 42 c0-8 10-8 10 0" fill="#7aa05a" stroke="${INK}" stroke-width="1.4"/>
+    <!-- shelf 2: bread loaf, stacked bowls, rolling pin -->
+    <ellipse cx="34" cy="80" rx="13" ry="6.5" fill="#e07000" stroke="${INK}" stroke-width="1.7"/>
+    <path d="M27 77 q4 -3 7 0 M33 79 q4 -3 7 0" stroke="#fbe8c8" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M56 86 a8 6 0 0 0 16 0 z" fill="#f0c070" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M60 80 a6 4.5 0 0 0 12 0 z" fill="#fffaf0" stroke="${INK}" stroke-width="1.5"/>
+    <rect x="86" y="78" width="40" height="7" rx="3.5" fill="#c98a4b" stroke="${INK}" stroke-width="1.6"/>
+    <circle cx="84" cy="81.5" r="4.5" fill="#a06a35" stroke="${INK}" stroke-width="1.4"/>
+    <circle cx="128" cy="81.5" r="4.5" fill="#a06a35" stroke="${INK}" stroke-width="1.4"/>
+    <!-- right brick oven with glowing arched mouth -->
+    <rect x="298" y="34" width="90" height="116" rx="9" fill="#5d3d24" stroke="${INK}" stroke-width="2.5"/>
+    <g stroke="#c05000" stroke-width="1.4" opacity="0.55">
+      <line x1="302" y1="50" x2="384" y2="50"/><line x1="302" y1="66" x2="384" y2="66"/><line x1="302" y1="82" x2="384" y2="82"/>
+      <line x1="302" y1="98" x2="384" y2="98"/><line x1="302" y1="114" x2="384" y2="114"/><line x1="302" y1="130" x2="384" y2="130"/>
+      <line x1="322" y1="34" x2="322" y2="50"/><line x1="360" y1="34" x2="360" y2="50"/>
+      <line x1="312" y1="50" x2="312" y2="66"/><line x1="344" y1="50" x2="344" y2="66"/><line x1="372" y1="50" x2="372" y2="66"/>
+      <line x1="322" y1="66" x2="322" y2="82"/><line x1="360" y1="66" x2="360" y2="82"/>
+    </g>
+    <rect x="292" y="26" width="102" height="7" rx="3.5" fill="#c98a4b" stroke="${INK}" stroke-width="1.6"/>
+    <path d="M300 26 a6 5 0 0 0 12 0 z" fill="#f0c070" stroke="${INK}" stroke-width="1.4"/>
+    <ellipse cx="326" cy="22" rx="8" ry="4.5" fill="#e07000" stroke="${INK}" stroke-width="1.4"/>
+    <circle cx="352" cy="21" r="5" fill="#f0e0b0" stroke="${INK}" stroke-width="1.4"/>
+    <rect x="364" y="12" width="14" height="14" rx="3" fill="#fffaf0" stroke="${INK}" stroke-width="1.5"/>
+    <path d="M 312 140 L 312 96 Q 312 76 343 76 Q 374 76 374 96 L 374 140 Z" fill="#3c2413" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/>
+    <ellipse cx="343" cy="128" rx="26" ry="9" fill="url(#k-new-hearth)" class="demo-glow"/>
+    <path d="M 330 128 c -5 -8 3 -11 2 -19 c 6 5 9 9 8 16 c 4 -3 4 -7 4 -11 c 6 6 6 13 0 19 c -5 5 -11 4 -14 -3 z" fill="#e07000" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M 348 130 c -3 -6 2 -8 1 -14 c 4 4 6 6 5 11 c 3 -2 3 -5 3 -8 c 4 4 4 9 -1 13 c -3 3 -7 2 -8 -2 z" fill="#f0c070"/>
+    <!-- counter line (midground) -->
+    <rect y="150" width="396" height="40" fill="#f0c070"/>
+    <rect y="150" width="396" height="5" fill="#c05000" opacity="0.55"/>
+    <rect y="155" width="396" height="35" fill="#c05000" opacity="0.28"/>
+    <!-- foreground flour-dusted work table -->
+    <rect x="150" y="${tableTop}" width="122" height="9" rx="4.5" fill="#c98a4b" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="150" y="${tableTop}" width="122" height="4" rx="2" fill="#f0e0b0" opacity="0.55"/>
+    <rect x="156" y="${tableTop + 9}" width="8" height="${150 - tableTop - 9}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="258" y="${tableTop + 9}" width="8" height="${150 - tableTop - 9}" fill="#a06a35" stroke="${INK}" stroke-width="1.6"/>
+    <!-- flour dust on the table top -->
+    <ellipse cx="188" cy="${tableTop + 2.5}" rx="17" ry="2.6" fill="#fdf6e9" opacity="0.85"/>
+    <g fill="#fdf6e9" opacity="0.9">
+      <circle cx="172" cy="${tableTop + 2}" r="0.9"/><circle cx="205" cy="${tableTop + 3}" r="0.8"/><circle cx="228" cy="${tableTop + 2}" r="0.9"/><circle cx="245" cy="${tableTop + 3}" r="0.8"/><circle cx="196" cy="${tableTop + 4}" r="0.7"/>
+    </g>
+    <!-- the big boule -->
+    <circle cx="188" cy="${tableTop - 9}" r="10.5" fill="#f0e0b0" stroke="${INK}" stroke-width="1.8"/>
+    <path d="M182 ${tableTop - 12} q3 -3 6 0 M189 ${tableTop - 9} q3 -3 6 0" stroke="#c98a4b" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <!-- batter bowl the baker stirs (spoon lands inside) -->
+    <path d="M ${bowlCx - 14} ${bowlCy - 8} Q ${bowlCx - 14} ${bowlCy + 6} ${bowlCx} ${bowlCy + 6} Q ${bowlCx + 14} ${bowlCy + 6} ${bowlCx + 14} ${bowlCy - 8} Z" fill="#fffaf0" stroke="${INK}" stroke-width="2.2"/>
+    <ellipse cx="${bowlCx}" cy="${bowlCy - 8}" rx="14" ry="4.4" fill="#8a5a2b" stroke="${INK}" stroke-width="1.8"/>
+    <ellipse cx="${bowlCx - 3}" cy="${bowlCy - 9}" rx="5" ry="1.7" fill="#a9744a"/>
+    <g fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" opacity="0.8">
+      <path class="bb-steam" d="M ${bowlCx - 5} ${bowlCy - 16} c 3 -4 -3 -7 0 -11"/>
+      <path class="bb-steam bb-steam-2" d="M ${bowlCx + 6} ${bowlCy - 17} c 3 -4 -3 -7 0 -11"/>
+    </g>
+    <!-- the baker (new shape, stir pose) -->
+    <g transform="translate(${BX}, ${BY})">${newFigureSVG(c)}</g>
+    <!-- atmosphere vignette -->
+    <rect width="396" height="190" fill="url(#k-new-vig)"/>
+  </svg>`;
+}
+
+document.getElementById('old-side').insertAdjacentHTML('afterbegin', oldSceneSVG());
+document.getElementById('new-side').insertAdjacentHTML('afterbegin', newSceneSVG());
+</script>
+
+</body>
+</html>
