@@ -51,11 +51,14 @@ export interface PoseAnchors {
  */
 export const POSE_ANCHORS: PoseAnchors = {
   stir: {
-    bowl: { cx: 6, rimCy: 90, rx: 14, bodyBottom: 104 },
-    spoonTip: [6, 93], // blade anchor — must be submerged in the batter
+    // Bowl sits slightly LOWER on the work table (owner fix: about the
+    // boule's height, a bit more downwards — the base sinks ~3u into the
+    // tabletop like the boule does, so it reads as resting ON the surface).
+    bowl: { cx: 6, rimCy: 93, rx: 14, bodyBottom: 107 },
+    spoonTip: [6, 96], // blade anchor — must be submerged in the batter
     handleFrom: [46, 80], // gripping hand (wrist) — must be ON the handle
-    handleTo: [6, 93],
-    steadyHand: [-11, 89], // other hand on the rim — must NOT be in the bowl
+    handleTo: [6, 96],
+    steadyHand: [-11, 92], // other hand on the rim — must NOT be in the bowl
   },
   tray: {
     tray: { x: 26, y: 70, w: 54, h: 11 },
@@ -95,6 +98,137 @@ function distToSegment(px: number, py: number, ax: number, ay: number, bx: numbe
 
 function inBowl(b: PoseAnchors['stir']['bowl'], x: number, y: number): boolean {
   return Math.abs(x - b.cx) < b.rx && y > b.rimCy && y < b.bodyBottom;
+}
+
+/* ------------------------------------------------------------------ */
+/* Oven scene geometry + tray-on-shelf contact (shared source)         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Per-oven scene geometry for OvenIllustration (viewBox 0 0 440 190, floor
+ * y=150, figure translate-y BY=2). OvenIllustration imports this table so the
+ * drawn art and these checks cannot drift apart (same pattern as
+ * POSE_ANCHORS above).
+ *
+ * `lift` = how much the oven is ELEVATED relative to the baker (owner fix:
+ * the Test Oven is a countertop appliance on a block, so its bake ledge sits
+ * at BASE_LEDGE_Y - lift and the tray pose is raised by the same amount —
+ * the baker never stretches). The tray's figure-local rect is
+ * POSE_ANCHORS.tray.tray shifted up by `lift`; its scene bottom is then
+ * 81 - lift + BY = BASE_LEDGE_Y - lift = the ledge line, pixel-true.
+ */
+
+export const OVEN_FLOOR_Y = 150;
+export const OVEN_BY = 2;
+export const BASE_LEDGE_Y = 83;
+
+export interface OvenGeometry {
+  /** baker translate-x (feet on the floor line) */
+  bx: number;
+  /** elevation of the oven (plinth height); tray pose lifts by this too */
+  lift: number;
+  /** bake cavity rect (scene coords) */
+  cavX: number;
+  cavY: number;
+  cavW: number;
+  cavH: number;
+  /** baking shelf (ledge) span in scene x — the tray must land inside it */
+  ledgeX0: number;
+  ledgeX1: number;
+}
+
+export const OVEN_GEOMETRY: Record<import('./simulation').OvenKind, OvenGeometry> = {
+  // Elevated on a counter block (PLINTH = 28): body y 26..122, feet on the
+  // slab top y=122, cavity 46..108, rack/ledge at 83-28 = 55.
+  test: { bx: 95, lift: 28, cavX: 132, cavY: 46, cavW: 152, cavH: 62, ledgeX0: 136, ledgeX1: 280 },
+  // Floor-standing range cooker (correct for a range): ledge stays at 83.
+  service: { bx: 6, lift: 0, cavX: 228, cavY: 62, cavW: 116, cavH: 64, ledgeX0: 234, ledgeX1: 338 },
+  competition: { bx: 16, lift: 0, cavX: 140, cavY: 58, cavW: 160, cavH: 74, ledgeX0: 150, ledgeX1: 290 },
+};
+
+/** The baking-shelf line (scene y) for an oven. */
+export function ledgeYOf(g: OvenGeometry): number {
+  return BASE_LEDGE_Y - g.lift;
+}
+
+/** The tray pose anchors lifted by `lift` (figure-local coords). */
+export function trayAnchorsAt(lift: number): PoseAnchors['tray'] {
+  const t = POSE_ANCHORS.tray;
+  return {
+    tray: { x: t.tray.x, y: t.tray.y - lift, w: t.tray.w, h: t.tray.h },
+    hands: [
+      [t.hands[0][0], t.hands[0][1] - lift],
+      [t.hands[1][0], t.hands[1][1] - lift],
+    ],
+  };
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Scene rect where the tray lands after the insert slide (centered in the
+ *  cavity, bottom exactly on the ledge). */
+export function trayLandingRect(g: OvenGeometry): Rect {
+  const t = POSE_ANCHORS.tray.tray;
+  return {
+    x: g.cavX + g.cavW / 2 - t.w / 2,
+    y: ledgeYOf(g) - t.h,
+    w: t.w,
+    h: t.h,
+  };
+}
+
+/** Scene rect where the tray rests in the done phase (owner pick: OVEN LEDGE —
+ *  slid partially out of the mouth, still exactly on the ledge, never the
+ *  ground). */
+export function trayOutRect(g: OvenGeometry): Rect {
+  const t = POSE_ANCHORS.tray.tray;
+  return { x: g.ledgeX0 + 6, y: ledgeYOf(g) - t.h, w: t.w, h: t.h };
+}
+
+/**
+ * Oven tray-contact checks: the insert must land EXACTLY on the baking shelf
+ * (bottom == ledge line, inside the shelf span) and the tray-out must rest on
+ * the same ledge — never floating, never on the ground. Plus the lifted tray
+ * pose keeps both hands on the tray for the oven's lift.
+ */
+export function checkOvenTrayContact(oven: import('./simulation').OvenKind): PoseCheck[] {
+  const g = OVEN_GEOMETRY[oven];
+  const ledgeY = ledgeYOf(g);
+  const checks: PoseCheck[] = [];
+  const land = trayLandingRect(g);
+  checks.push({
+    name: 'tray lands exactly ON the baking shelf (pixel-true)',
+    ok: land.y + land.h === ledgeY && land.x >= g.ledgeX0 && land.x + land.w <= g.ledgeX1,
+    detail: `landing rect ${land.x}..${land.x + land.w} bottom ${land.y + land.h} vs ledge y=${ledgeY} span ${g.ledgeX0}..${g.ledgeX1}`,
+  });
+  const out = trayOutRect(g);
+  checks.push({
+    name: 'tray-out rests on the oven ledge, never the ground',
+    ok:
+      out.y + out.h === ledgeY &&
+      out.x >= g.ledgeX0 &&
+      out.x + out.w <= g.ledgeX1 &&
+      out.y + out.h < OVEN_FLOOR_Y - 10,
+    detail: `tray-out rect ${out.x}..${out.x + out.w} bottom ${out.y + out.h} vs ledge y=${ledgeY}, floor y=${OVEN_FLOOR_Y}`,
+  });
+  const lifted = trayAnchorsAt(g.lift);
+  lifted.hands.forEach((h, i) => {
+    checks.push({
+      name: `lifted tray pose (lift ${g.lift}): hand ${i + 1} on the tray rear edge`,
+      ok:
+        h[0] >= lifted.tray.x &&
+        h[0] <= lifted.tray.x + lifted.tray.w &&
+        h[1] >= lifted.tray.y &&
+        h[1] <= lifted.tray.y + 4,
+      detail: `hand (${h}) in lifted tray band x ${lifted.tray.x}..${lifted.tray.x + lifted.tray.w}, y ${lifted.tray.y}..${lifted.tray.y + 4}`,
+    });
+  });
+  return checks;
 }
 
 /** Returns [{ name, ok, detail }] — every check must be ok. */

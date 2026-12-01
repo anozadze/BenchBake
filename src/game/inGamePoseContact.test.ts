@@ -14,13 +14,21 @@ import { describe, expect, it } from 'vitest';
 
 import {
   FIGURE_FLOOR_Y,
+  OVEN_FLOOR_Y,
+  OVEN_GEOMETRY,
   POSE_ANCHORS,
   SHOE_SOLE_Y,
+  checkOvenTrayContact,
   checkPoseContact,
+  ledgeYOf,
+  trayAnchorsAt,
+  trayLandingRect,
+  trayOutRect,
   type InGamePose,
 } from './inGamePoses';
 
 const POSES: InGamePose[] = ['stir', 'tray', 'peel'];
+const OVENS = ['test', 'service', 'competition'] as const;
 
 describe('in-game pose-contact checks (src/game/inGamePoses.ts)', () => {
   it('every in-game action pose keeps full contact', () => {
@@ -93,6 +101,72 @@ describe('in-game pose-contact checks (src/game/inGamePoses.ts)', () => {
     // drawn 8u too high (sole at 138) would fail it:
     expect(Math.abs(138 - FIGURE_FLOOR_Y) > 3).toBe(true);
     expect(Math.abs(SHOE_SOLE_Y - FIGURE_FLOOR_Y) <= 3).toBe(true);
+  });
+});
+
+describe('oven tray-on-shelf contact (src/game/inGamePoses.ts OVEN_GEOMETRY)', () => {
+  it('every oven: the insert lands exactly on the baking shelf and the tray-out rests on the ledge, never the ground', () => {
+    for (const oven of OVENS) {
+      const checks = checkOvenTrayContact(oven);
+      expect(checks.length, oven).toBeGreaterThan(0);
+      for (const c of checks) expect(c.ok, `${oven}: ${c.name} — ${c.detail}`).toBe(true);
+    }
+  });
+
+  it('the Test Oven is elevated (lift > 0) so its ledge sits above the base line and the tray pose is raised', () => {
+    const g = OVEN_GEOMETRY.test;
+    expect(g.lift).toBeGreaterThan(0);
+    expect(ledgeYOf(g)).toBeLessThan(83);
+    // the lifted tray pose keeps both hands on the (raised) tray band
+    const lifted = trayAnchorsAt(g.lift);
+    for (const h of lifted.hands) {
+      expect(h[0]).toBeGreaterThanOrEqual(lifted.tray.x);
+      expect(h[0]).toBeLessThanOrEqual(lifted.tray.x + lifted.tray.w);
+      expect(h[1]).toBeGreaterThanOrEqual(lifted.tray.y);
+      expect(h[1]).toBeLessThanOrEqual(lifted.tray.y + 4);
+    }
+  });
+
+  it('the Service Oven baking shelf stays at the base ledge and the tray landing is pixel-true on it', () => {
+    const g = OVEN_GEOMETRY.service;
+    expect(ledgeYOf(g)).toBe(83);
+    const land = trayLandingRect(g);
+    expect(land.y + land.h).toBe(83);
+    expect(land.x).toBeGreaterThanOrEqual(g.ledgeX0);
+    expect(land.x + land.w).toBeLessThanOrEqual(g.ledgeX1);
+  });
+
+  it('tray-out geometry: bottom exactly on the ledge, inside the shelf span, far above the floor', () => {
+    for (const oven of OVENS) {
+      const g = OVEN_GEOMETRY[oven];
+      const out = trayOutRect(g);
+      expect(out.y + out.h).toBe(ledgeYOf(g));
+      expect(out.x).toBeGreaterThanOrEqual(g.ledgeX0);
+      expect(out.x + out.w).toBeLessThanOrEqual(g.ledgeX1);
+      expect(out.y + out.h).toBeLessThan(OVEN_FLOOR_Y - 10);
+    }
+  });
+
+  it('negative: a tray resting at the old ground position (bottom 148) is caught by the ledge check', () => {
+    const g = OVEN_GEOMETRY.test;
+    const ground = { ...trayOutRect(g), y: 148 - trayOutRect(g).h }; // bottom = 148, the old ground tray
+    const ledgeY = ledgeYOf(g);
+    const onLedge = ground.y + ground.h === ledgeY;
+    const aboveFloor = ground.y + ground.h < OVEN_FLOOR_Y - 10;
+    expect(onLedge).toBe(false);
+    expect(aboveFloor).toBe(false);
+  });
+
+  it('negative: a tray floating 3u above the shelf (bottom < ledge) is caught', () => {
+    const g = OVEN_GEOMETRY.service;
+    const floating = { ...trayLandingRect(g), y: trayLandingRect(g).y - 3 };
+    expect(floating.y + floating.h === ledgeYOf(g)).toBe(false);
+  });
+
+  it('negative: a shelf moved out from under the tray (ledge +4) breaks the pixel-true contact', () => {
+    const g = { ...OVEN_GEOMETRY.service };
+    const land = trayLandingRect(g);
+    expect(land.y + land.h === ledgeYOf(g) + 4).toBe(false);
   });
 });
 

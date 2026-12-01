@@ -30,9 +30,12 @@ const BX = 232;
 /** Work table top (scene y); the batter bowl stands ON it, centered. */
 const TABLE_TOP = 104;
 /** Batter bowl: centered on the table surface (table spans x 170..292,
- *  center 231; the mix pose's bowl anchor is figure-local (6, 90)). */
+ *  center 231; the mix pose's bowl anchor is figure-local (6, 93)). The bowl
+ *  sits slightly LOWER than before (owner fix): about the boule's height, a
+ *  bit more downwards — its base sinks ~3u into the tabletop like the boule
+ *  does, so it reads as resting ON the surface, still fully on the table. */
 const BOWL_CX = BX + 8;
-const BOWL_CY = BY + 96;
+const BOWL_CY = BY + 99;
 
 export function BakeryIllustration() {
   const variant = useAvatar();
@@ -153,25 +156,31 @@ export function BakeryIllustration() {
       <circle cx="193" cy={TABLE_TOP - 9} r="10.5" fill="var(--wb-cream)" stroke={INK} strokeWidth={1.8} />
       <path d={`M187 ${TABLE_TOP - 12} q3 -3 6 0 M194 ${TABLE_TOP - 9} q3 -3 6 0`} stroke="#c98a4b" strokeWidth={1.6} fill="none" strokeLinecap="round" />
 
-      {/* batter bowl CENTERED on the table — the stir pose's spoon tip lands
-          inside it (bowl local anchor (6, 90) → scene (BOWL_CX-2, BY+90)) */}
+      {/* the player's baker, mixing — the spoon rides inside the hand group,
+          so it stays in the bowl AND in the grip through the stir loop */}
+      <g transform={`translate(${BX}, ${BY})`}>
+        <BakerFigure variant={variant} pose="mix" />
+      </g>
+
+      {/* batter bowl CENTERED on the table — drawn in TWO layers so the bowl
+          renders IN FRONT of the spoon (owner fix: "spoon in bowl", not
+          "spoon in front of bowl"). The stir pose's spoon tip lands inside
+          it (bowl local anchor (6, 93) → scene (BOWL_CX-2, BY+96)).
+          Layer 1 (after the baker): the batter surface — the spoon handle
+          disappears through it. Layer 2: the bowl's front wall + rim — it
+          overlaps the blade and the lower handle, so the blade reads as
+          submerged inside the bowl. */}
+      <ellipse cx={BOWL_CX} cy={BOWL_CY - 8} rx={14} ry={4.4} fill="#8a5a2b" stroke={INK} strokeWidth={1.8} />
+      <ellipse cx={BOWL_CX - 3} cy={BOWL_CY - 9} rx={5} ry={1.7} fill="#a9744a" />
       <path
         d={`M ${BOWL_CX - 14} ${BOWL_CY - 8} Q ${BOWL_CX - 14} ${BOWL_CY + 6} ${BOWL_CX} ${BOWL_CY + 6} Q ${BOWL_CX + 14} ${BOWL_CY + 6} ${BOWL_CX + 14} ${BOWL_CY - 8} Z`}
         fill="#fffaf0"
         stroke={INK}
         strokeWidth={2.2}
       />
-      <ellipse cx={BOWL_CX} cy={BOWL_CY - 8} rx={14} ry={4.4} fill="#8a5a2b" stroke={INK} strokeWidth={1.8} />
-      <ellipse cx={BOWL_CX - 3} cy={BOWL_CY - 9} rx={5} ry={1.7} fill="#a9744a" />
       <g fill="none" stroke="#fffaf0" strokeWidth={3} strokeLinecap="round" opacity="0.8">
         <path className="bb-steam" d={`M ${BOWL_CX - 5} ${BOWL_CY - 16} c 3 -4 -3 -7 0 -11`} />
         <path className="bb-steam bb-steam-2" d={`M ${BOWL_CX + 6} ${BOWL_CY - 17} c 3 -4 -3 -7 0 -11`} />
-      </g>
-
-      {/* the player's baker, mixing — the spoon rides inside the hand group,
-          so it stays in the bowl AND in the grip through the stir loop */}
-      <g transform={`translate(${BX}, ${BY})`}>
-        <BakerFigure variant={variant} pose="mix" />
       </g>
 
       {/* atmosphere vignette */}

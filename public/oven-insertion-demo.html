@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oven insertion demo — pick an approach (BenchBake)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* §3 locked inks (text) + §12 Warm Bakery illustration tokens — same values
+       as src/styles/tokens.css, copied so this demo is dependency-free. */
+    --bg:#f6e8d2; --panel:#fffaf0; --panel-soft:#f9f0de;
+    --choc:#4a2c1a; --cocoa:#6b4a2f; --tan:#a9825f;
+    --accent:#e8833a; --accent-dark:#b9612a; --good:#7aa05a; --bad:#c85a4a;
+    --oven-dark:#3c2413; --oven-warm:#5d3d24; --oven-text:#ffe9d2;
+    --wb-amber:#f0c070; --wb-orange:#e07000; --wb-shade:#c05000; --wb-deep:#8a3d08;
+    --wb-cream:#f0e0b0; --wb-ink:#202020; --wb-paper:#fdf6e9; --wb-border:#f0e2c2;
+    --wb-glow:#fbe8c8; --wb-tile-a:#f3e3c6; --wb-tile-b:#f0dfbf; --wb-tab:#fff4dc;
+    --wb-tab-border:#ecd7ac; --wb-hint:#fff7e6; --wb-hint-border:#e7cf9d;
+    --wb-shadow:0 10px 24px rgba(90,55,20,.14), 0 2px 6px rgba(90,55,20,.10);
+    --font-display:'Lexend','Quicksand',system-ui,sans-serif;
+    --font-body:'Lexend','Quicksand',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:var(--font-body); color:var(--choc); font-size:14px; line-height:1.45;
+    background:
+      radial-gradient(1200px 500px at 50% -100px, var(--wb-glow) 0%, rgba(251,232,200,0) 60%),
+      repeating-linear-gradient(0deg, var(--wb-tile-a) 0 46px, var(--wb-tile-b) 46px 48px),
+      var(--bg);
+    min-height:100vh; padding:20px 12px 48px; display:flex; flex-direction:column; align-items:center;
+  }
+  .note{max-width:980px;text-align:center;color:var(--cocoa);font-size:14px;margin:0 0 16px}
+  .note b{color:var(--choc)}
+  .note code{font-size:12px}
+  h1{font-family:var(--font-display);font-weight:800;font-size:20px;margin:0 0 4px;text-align:center}
+  .card{
+    width:min(980px,100%); background:var(--panel); border:1.5px solid var(--wb-border);
+    border-radius:22px; box-shadow:var(--wb-shadow); padding:16px; margin-bottom:18px;
+  }
+  .card h2{font-family:var(--font-display);font-weight:800;font-size:17px;margin:0}
+  .card .ref{font-size:12.5px;color:var(--cocoa);margin:2px 0 12px}
+  .card .ref code{font-size:11.5px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .panel{border-radius:16px;overflow:hidden;border:1.5px solid var(--wb-border);background:var(--wb-hint);display:flex;flex-direction:column}
+  .panel .stage{background:var(--wb-hint)}
+  .panel .stage svg{display:block;width:100%;height:auto}
+  .cap{
+    font-size:12px;font-weight:700;color:var(--cocoa);padding:7px 10px;border-top:1.5px solid var(--wb-border);
+    background:var(--panel-soft);
+  }
+  .cap .tag{display:inline-block;font-family:var(--font-display);font-weight:800;color:var(--panel);background:var(--wb-shade);border-radius:8px;padding:1px 7px;margin-right:6px;font-size:11px}
+  .cap .tag.chosen{background:var(--good)}
+  .cap .pro{display:block;margin-top:4px;font-weight:400;color:var(--cocoa)}
+  .cap .pro b{color:var(--choc)}
+  .pp{
+    min-width:44px;min-height:44px;border-radius:12px;border:2px solid var(--wb-border);cursor:pointer;
+    background:var(--panel-soft);color:var(--choc);font-family:var(--font-body);font-weight:700;font-size:12px;
+    align-self:flex-start;margin:8px 10px 0;
+  }
+  .pp[aria-pressed="true"]{border-color:var(--wb-shade);background:var(--wb-tab)}
+  .pp:focus-visible{outline:3px solid var(--accent-dark);outline-offset:2px}
+  .foot{font-size:11.5px;color:var(--cocoa);max-width:980px;text-align:center;margin-top:6px}
+  ol.rules{font-size:13px;color:var(--cocoa);margin:8px 0 0;padding-left:20px;display:grid;gap:6px;max-width:980px}
+  ol.rules b{color:var(--choc)}
+  ol.rules code{font-size:11.5px}
+  @keyframes demo-glow { 0%,100%{opacity:.55} 50%{opacity:.95} }
+  .demo-glow{ animation:demo-glow 1.6s ease-in-out infinite }
+  @media (prefers-reduced-motion: reduce){ .demo-glow{animation:none} }
+</style>
+</head>
+<body>
+
+<h1>Oven insertion demo — pick an approach</h1>
+<p class="note">The owner rejected the current Test Oven insert (<b>“the baker gets extremely (very unrealistically!) long hands”</b>).
+Below are <b>three fully animated insertion approaches</b> and <b>five tray-out variants</b>, all in the Warm Bakery flat-2D style
+with the v2 character construction (natural ~7-head proportions, grip-correct hands, <b>no limb stretching beyond the taper rules</b>).
+<b>Nothing here is wired into the game yet</b> — the current in-game animations stay until the owner picks
+(tray-out variant 2 is the exception: the owner already picked <b>“oven ledge sounds great”</b> and it is wired in).
+Each panel loops; use its 44px play/pause button. Text uses the locked §3 inks (§9 floors); illustration uses the §12 <code>--wb-*</code> family.</p>
+
+<section class="card" aria-label="Part 1 — three tray-insertion approaches">
+  <h2>Part 1 · Tray insertion into the oven — 3 approaches</h2>
+  <p class="ref">Approach 1 is the owner's described version (back-view walk). Approaches 2–3 are design alternatives that solve the
+  same realism problem (photo references: <code>references/characters/baker-photo-female-peel-load.png</code>,
+  <code>…/baker-photo-female-tray-carry.png</code>). The tray must land <b>centered in length and height</b> in every approach.</p>
+  <div class="grid" id="insertion-grid"></div>
+</section>
+
+<section class="card" aria-label="Part 2 — five tray-out variants after baking">
+  <h2>Part 2 · Tray-out after baking — 5 variants</h2>
+  <p class="ref">Owner feedback: <b>“the tray should NOT land on the ground after baking.”</b> Variant 2 is
+  <b>CHOSEN BY THE OWNER</b> (“oven ledge sounds great”) and is already wired into the game (all three oven scenes);
+  the other four are shown for the record only.</p>
+  <div class="grid" id="trayout-grid"></div>
+</section>
+
+<section class="card" aria-label="Proposed back-view construction rules">
+  <h2>Proposed back-view construction rules (benchbake-characters skill amendment)</h2>
+  <p class="ref">Approach 1 needs a back-view walk cycle; the skill currently defines front/three-quarter views only. Proposed amendment,
+  implemented in the demo above (panel 1):</p>
+  <ol class="rules">
+    <li><b>Same v2 construction, same proportions.</b> Back view keeps head ≈ 1/7 (r=10.5 in the 72×150 figure), shoulders ≈ 1.7× head width,
+      waist→hip silhouette (34→24→30u), tapered limbs (6.6/4.4 arms, 7.4/5.6 legs), shoe toe box + heel on the floor line (y=148), soft ground shadow.</li>
+    <li><b>Head from behind = hair, never a face.</b> No eyes/brow/smile; the head circle is covered by the hairstyle's back mass
+      (long hair falls to the shoulder blades, bob to the jaw, bun/ponytail/curly/short each read from behind); both ears may peek at the sides; the neck trunk stays visible below the hair.</li>
+    <li><b>Apron renders as its back panel:</b> waist skirt + bib back + shoulder straps (straight or crossed) over the shirt — the same layering as the front, seen from behind.</li>
+    <li><b>Arms, hands, tools identical to the front view</b> — the grip rule is view-independent: tool handle → palm over it → finger lines over the palm.
+      A tray carried in front of the body is drawn over the lower torso (rear three-quarter read) with both palms on its rear edge.</li>
+    <li><b>Walk cycle from behind:</b> thighs rotate around the hips (±~14°), knees bend peaking mid-swing (~35°), heel strikes first, feet stay on the floor line;
+      arms swing opposite the legs (±~8°) around the shoulders; slight torso bob (1–2u). Carrying a tray couples the arms+tray into one gentle swing (±5°) — arms do not windmill while carrying.</li>
+    <li><b>Depth cue for walking away:</b> flat 2D, so at most a mild scale (≈1.0 → 0.85) toward the back wall — never perspective distortion of the construction.</li>
+    <li><b>Same palette, outlines, palette tokens, reduced-motion freeze</b> (a natural mid-step keyframe) as every other pose in the skill.</li>
+  </ol>
+</section>
+
+<p class="foot">Demo only — nothing on this page is wired into the game (except tray-out variant 2, already live).
+Animations are decorative loops and stop under <code>prefers-reduced-motion</code> (each panel freezes at a natural keyframe).
+44px play/pause controls. No new dependencies; the only runtime fetch is the sanctioned Google-Fonts Lexend request.</p>
+
+<script>
+'use strict';
+
+/* ================================================================ helpers */
+const INK = '#202020';
+const SHIRT = '#fffaf0';
+const TROUSERS = '#4a3524';
+const SHOE = '#2f1e10';
+const WOOD = '#c98a4b';
+const WOOD_D = '#a06a35';
+const MIT = '#e07000';       // oven mitt
+const MIT_D = '#c05000';
+const V = { skin: '#f6c99b', hair: 'long', hairColor: '#6b4226', apron: '#e07000', strap: '#c05000' };
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = (t) => t * t * (3 - 2 * t);
+const seg = (t, t0, t1) => clamp((t - t0) / (t1 - t0), 0, 1); // raw segment progress
+
+/* ================================================================ figure builders (v2 construction) */
+
+function hairMarkup(style, color, back) {
+  const cap = `<path d="M25.8,12.5 Q26.5,4 36,4 Q45.5,4 46.2,12.5 Q41,8.4 36,8.4 Q31,8.4 25.8,12.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  if (back) {
+    // back of the head: hair mass covers the skull; long hair falls to the shoulders
+    if (style === 'long') return cap +
+      `<path d="M25.8,11.5 C23.5,22 23.5,36 26.5,46 L45.5,46 C48.5,36 48.5,22 46.2,11.5 Q41,7.6 36,7.6 Q31,7.6 25.8,11.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+    if (style === 'ponytail') return cap +
+      `<path d="M26,10 C24,26 25,40 28,50 L44,50 C47,40 48,26 46,10 Q41,7.4 36,7.4 Q31,7.4 26,10 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>` +
+      `<path d="M40,6 Q50,12 49,26 Q48.5,36 43,38 Q41,30 43,20 Q44.5,12 41,8 Z" fill="${color}" stroke="${INK}" stroke-width="1.3"/>`;
+    if (style === 'bun') return cap + `<circle cx="36" cy="3.4" r="5" fill="${color}" stroke="${INK}" stroke-width="1.5"/>` +
+      `<path d="M26.5,10 C25,20 25.5,30 27.5,38 L44.5,38 C46.5,30 47,20 45.5,10 Q41,7.6 36,7.6 Q31,7.6 26.5,10 Z" fill="${color}" stroke="${INK}" stroke-width="1.3"/>`;
+    // short / curly / bob: a fuller cap covering the crown
+    return cap + `<path d="M25.8,12.5 C25,20 26,26 28,30 L44,30 C46,26 47,20 46.2,12.5 Q41,8.4 36,8.4 Q31,8.4 25.8,12.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+  }
+  // front (only used in carry/close-up panels)
+  if (style === 'long') return cap +
+    `<path d="M25.8,11.5 C24,20 24,32 26.5,44 L32.5,44 C30,33 30,20 31,11.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>` +
+    `<path d="M46.2,11.5 C48,20 48,32 45.5,44 L39.5,44 C42,33 42,20 41,11.5 Z" fill="${color}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/>`;
+  return cap;
+}
+
+function handMarkup(x, y, angDeg, skin, mitt) {
+  const fill = mitt ? MIT : skin;
+  const stroke = mitt ? MIT_D : INK;
+  const a = (angDeg * Math.PI) / 180, fx = Math.cos(a), fy = Math.sin(a), px = -fy, py = fx;
+  let fingers = '';
+  if (!mitt) for (let i = 0; i < 3; i++) {
+    const t = -2.2 + i * 2.2;
+    fingers += `<line x1="${x + px * t - fx * 1.2}" y1="${y + py * t - fy * 1.2}" x2="${x + px * t + fx * 3.4}" y2="${y + py * t + fy * 3.4}" stroke="${INK}" stroke-width="1" stroke-linecap="round"/>`;
+  }
+  return `<g transform="rotate(${angDeg} ${x} ${y})">
+    <ellipse cx="${x}" cy="${y}" rx="${mitt ? 5.4 : 4.9}" ry="${mitt ? 4.6 : 4}" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+    ${mitt ? `<path d="M ${x - 4.4} ${y + 2.6} q 4.4 2.6 8.8 0" stroke="${MIT_D}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`
+           : `<circle cx="${x + 4.2}" cy="${y - 2.4}" r="1.8" fill="${skin}" stroke="${INK}" stroke-width="1.1"/>${fingers}`}
+  </g>`;
+}
+
+/** v2 figure (local 0 0 72 150, floor 148). back=true → back view.
+ *  Returns markup with animatable groups carrying data-ref names. */
+function figureMarkup(o) {
+  const v = o.v || V;
+  const back = !!o.back;
+  const arm = (side, mitt) => {
+    // shoulder -> elbow -> wrist, drawn absolute; wrapped in a shoulder-pivot group for swing
+    const s = side === 'L' ? [17.5, 38] : [54.5, 38];
+    const e = side === 'L' ? [10, 56] : [62, 56];
+    const w = side === 'L' ? [8, 76] : [64, 76];
+    const mid = [(e[0] + w[0]) / 2, (e[1] + w[1]) / 2];
+    const ang = Math.atan2(w[1] - e[1], w[0] - e[0]) * 57.3;
+    return `<g data-ref="arm${side}" transform="rotate(0 ${s[0]} ${s[1]})">
+      <line x1="${s[0]}" y1="${s[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${SHIRT}" stroke-width="6.6" stroke-linecap="round"/>
+      <line x1="${e[0]}" y1="${e[1]}" x2="${mid[0]}" y2="${mid[1]}" stroke="${SHIRT}" stroke-width="6" stroke-linecap="round"/>
+      <line x1="${mid[0]}" y1="${mid[1]}" x2="${w[0]}" y2="${w[1]}" stroke="${v.skin}" stroke-width="4.4" stroke-linecap="round"/>
+      ${handMarkup(w[0], w[1], ang, v.skin, mitt)}
+    </g>`;
+  };
+  const leg = (side) => {
+    const h = side === 'L' ? [30, 90] : [42, 90];
+    return `<g data-ref="leg${side}" transform="rotate(0 ${h[0]} ${h[1]})">
+      <line x1="${h[0]}" y1="${h[1]}" x2="${h[0] + (side === 'L' ? -1.5 : 1.5)}" y2="118" stroke="${TROUSERS}" stroke-width="7.4" stroke-linecap="round" data-ref="thigh${side}"/>
+      <g data-ref="shin${side}" transform="rotate(0 ${h[0]} 118)">
+        <line x1="${h[0]}" y1="118" x2="${h[0] + (side === 'L' ? -1 : 1)}" y2="141" stroke="${TROUSERS}" stroke-width="5.6" stroke-linecap="round"/>
+        <rect x="${side === 'L' ? 22.5 : 36}" y="139.5" width="13.5" height="7" rx="3.4" fill="${SHOE}"/>
+        <rect x="${side === 'L' ? 22.5 : 36}" y="144.6" width="4.6" height="2.4" rx="1.1" fill="${SHOE}"/>
+      </g>
+    </g>`;
+  };
+  const apron = back
+    ? `<path d="M24,62 L48,62 L51,84 Q36,90 21,84 Z" fill="${v.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+       <path d="M27,38 L45,38 L44,63 L28,63 Z" fill="${v.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+       <path d="M24.5,34.5 L45,62 M47.5,34.5 L27,62" stroke="${v.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`
+    : `<path d="M24,62 L48,62 L51,84 Q36,90 21,84 Z" fill="${v.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+       <path d="M28,38 L44,38 L43,63 L29,63 Z" fill="${v.apron}" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>
+       <path d="M24.5,34.5 L28.5,40" stroke="${v.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+       <path d="M47.5,34.5 L43.5,40" stroke="${v.strap}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+  const face = back ? '' :
+    `<circle cx="32.4" cy="14.8" r="1.35" fill="${INK}"/><circle cx="39.6" cy="14.8" r="1.35" fill="${INK}"/>
+     <path d="M30.6,11.6 q1.8,-1.2 3.4,-0.4" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>
+     <path d="M40,11.2 q1.6,-0.8 3.4,0.4" fill="none" stroke="${INK}" stroke-width="1.1" stroke-linecap="round"/>
+     <path d="M32.8,19 Q36,21.6 39.2,19" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`;
+  const ears = back ? `<circle cx="25.4" cy="15.5" r="2" fill="${v.skin}" stroke="${INK}" stroke-width="1.2"/><circle cx="46.6" cy="15.5" r="2" fill="${v.skin}" stroke="${INK}" stroke-width="1.2"/>`
+                    : `<circle cx="26.2" cy="15.5" r="2.1" fill="${v.skin}" stroke="${INK}" stroke-width="1.2"/>`;
+  return `<g data-ref="figure">
+    <ellipse cx="36" cy="147.5" rx="20" ry="3.4" fill="rgba(90,55,20,0.18)"/>
+    ${leg('L')}${leg('R')}
+    <g data-ref="torso">
+      <rect x="33.2" y="23" width="5.6" height="9" fill="${v.skin}"/>
+      <path d="M19,36 Q36,28 53,36 L48,62 Q47,68 50,76 L51.5,84 Q36,90 20.5,84 L22,76 Q25,68 24,62 Z" fill="${SHIRT}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+      ${apron}
+      <g data-ref="head">
+        <circle cx="36" cy="14.5" r="10.5" fill="${v.skin}" stroke="${INK}" stroke-width="2"/>
+        ${ears}${hairMarkup(v.hair, v.hairColor, back)}${face}
+      </g>
+      ${arm('L', o.mitt)}${arm('R', o.mitt)}
+    </g>
+  </g>`;
+}
+
+/** tray with 3 brownie squares (local x 0..54, y 0..11; brownies above) */
+function trayMarkup(x, y, baked) {
+  const brownie = baked ? '#6b4a2f' : '#cocoa';
+  let cells = '';
+  for (let i = 0; i < 3; i++) cells += `<rect x="${x + 5 + i * 16}" y="${y - 8}" width="12" height="9" rx="2.5" fill="${baked ? '#c05000' : '#8a5a2b'}" stroke="${INK}" stroke-width="1.2" class="${baked ? 'demo-brownie' : ''}"/>`;
+  return `<g data-ref="tray">
+    <rect x="${x}" y="${y}" width="54" height="11" rx="3" fill="var(--wb-oven-warm, #5d3d24)" stroke="${INK}" stroke-width="1.8" fill="#5d3d24"/>
+    ${cells}
+  </g>`;
+}
+
+/* ================================================================ scene builders */
+
+/** black countertop oven, FRONT view, on a counter block. cavity rect given. */
+function frontOvenMarkup(p, cav) {
+  return `<g data-ref="oven">
+    <rect x="${cav.x - 78}" y="${cav.y + 108}" width="${cav.w + 156}" height="9" rx="4.5" fill="${WOOD}" stroke="${INK}" stroke-width="2"/>
+    <rect x="${cav.x - 84}" y="${cav.y + 117}" width="${cav.w + 168}" height="${p.floorY - cav.y - 117}" fill="${WOOD_D}" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="${cav.x - 62}" y="${cav.y - 22}" width="${cav.w + 124}" height="${130}" rx="12" fill="${INK}"/>
+    <rect x="${cav.x - 54}" y="${cav.y - 16}" width="${cav.w + 108}" height="9" rx="4.5" fill="#fffaf0" opacity="0.14"/>
+    <rect x="${cav.x}" y="${cav.y}" width="${cav.w}" height="${cav.h}" rx="8" fill="${INK}" stroke="#000" stroke-width="2" data-ref="cavity"/>
+    <rect x="${cav.x + 4}" y="${cav.y + 4}" width="${cav.w - 8}" height="${cav.h - 8}" rx="6" fill="url(#${p.id}-cav)" opacity="0.25" data-ref="cavglow"/>
+    <g stroke="#fffaf0" stroke-width="2" opacity="0.55"><line x1="${cav.x + 4}" y1="${cav.y + cav.h * 0.32}" x2="${cav.x + cav.w - 4}" y2="${cav.y + cav.h * 0.32}"/><line x1="${cav.x + 4}" y1="${cav.y + cav.h * 0.62}" x2="${cav.x + cav.w - 4}" y2="${cav.y + cav.h * 0.62}"/></g>
+    ${[0.22, 0.5, 0.78].map(f => `<circle cx="${cav.x + cav.w + 34}" cy="${cav.y + cav.h * f}" r="8" fill="var(--wb-cream)" stroke="${INK}" stroke-width="2"/>`).join('')}
+    <rect x="${cav.x - 10}" y="${cav.y - 14}" width="${cav.w + 20}" height="8" rx="4" fill="#f0e0b0" stroke="${INK}" stroke-width="1.8" data-ref="handle"/>
+    <g data-ref="door">
+      <rect x="${cav.x - 4}" y="${cav.y - 4}" width="${cav.w + 8}" height="${cav.h + 8}" rx="9" fill="rgba(32,24,16,0.30)" stroke="${INK}" stroke-width="2.5"/>
+      <path d="M ${cav.x + 8} ${cav.y + 10} l 16 26" stroke="#fffaf0" stroke-width="4.5" stroke-linecap="round" opacity="0.35"/>
+    </g>
+    <rect x="${cav.x - 48}" y="${cav.y + 130}" width="16" height="6" rx="3" fill="${INK}"/>
+    <rect x="${cav.x + cav.w + 32}" y="${cav.y + 130}" width="16" height="6" rx="3" fill="${INK}"/>
+  </g>`;
+}
+
+/** side-view oven (black countertop on block, like the fixed in-game Test Oven) with door group. */
+function sideOvenMarkup(p, box, cav) {
+  return `<g data-ref="oven">
+    <rect x="${box.x}" y="${box.y}" width="${box.w}" height="9" rx="4.5" fill="${WOOD}" stroke="${INK}" stroke-width="2"/>
+    <rect x="${box.x + 6}" y="${box.y + 9}" width="${box.w - 12}" height="${p.floorY - box.y - 9}" fill="${WOOD_D}" stroke="${INK}" stroke-width="1.8"/>
+    <g transform="translate(0 ${-p.lift})">
+      <rect x="${box.x + 12}" y="${box.y - 96}" width="${box.w - 24}" height="96" rx="12" fill="${INK}"/>
+      <rect x="${cav.x}" y="${cav.y}" width="${cav.w}" height="${cav.h}" rx="8" fill="${INK}" stroke="#000" stroke-width="2" data-ref="cavity"/>
+      <rect x="${cav.x + 4}" y="${cav.y + 4}" width="${cav.w - 8}" height="${cav.h - 8}" rx="6" fill="url(#${p.id}-cav)" opacity="0.25" data-ref="cavglow"/>
+      <line x1="${cav.x + 4}" y1="${cav.y + cav.h * 0.18}" x2="${cav.x + cav.w - 4}" y2="${cav.y + cav.h * 0.18}" stroke="#fffaf0" stroke-width="2" opacity="0.55" data-ref="rack"/>
+      ${[0.3, 0.55, 0.8].map(f => `<circle cx="${cav.x + cav.w + 26}" cy="${cav.y + cav.h * f}" r="7" fill="#f0e0b0" stroke="${INK}" stroke-width="2"/>`).join('')}
+      <g data-ref="door">
+        <rect x="${cav.x - 4}" y="${cav.y - 4}" width="${cav.w + 8}" height="${cav.h + 8}" rx="9" fill="rgba(32,24,16,0.30)" stroke="${INK}" stroke-width="2.5"/>
+      </g>
+      <rect x="${cav.x - 10}" y="${cav.y - 14}" width="${cav.w + 20}" height="8" rx="4" fill="#f0e0b0" stroke="${INK}" stroke-width="1.8"/>
+    </g>
+  </g>`;
+}
+
+function sceneShell(p, inner) {
+  return `<svg viewBox="0 0 440 ${p.h}" role="img" aria-label="${p.label}">
+    <defs><linearGradient id="${p.id}-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7e6"/><stop offset="1" stop-color="#f3e3c6"/></linearGradient>
+    <linearGradient id="${p.id}-cav" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#e07000"/></linearGradient></defs>
+    <rect width="440" height="${p.h}" fill="url(#${p.id}-wall)"/>
+    <rect y="${p.floorY}" width="440" height="${p.h - p.floorY}" fill="#f0c070"/>
+    <rect y="${p.floorY}" width="440" height="5" fill="#c05000" opacity="0.55"/>
+    ${inner}
+  </svg>`;
+}
+
+/* ================================================================ panel engine */
+
+const panels = [];
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function makePanel(gridId, def) {
+  const host = document.getElementById(gridId);
+  const el = document.createElement('figure');
+  el.className = 'panel';
+  el.style.margin = '0';
+  el.innerHTML = `<div class="stage"></div>
+    <button type="button" class="pp" aria-pressed="${REDUCED ? 'false' : 'true'}">${REDUCED ? 'Play' : 'Pause'}</button>
+    <figcaption class="cap"></figcaption>`;
+  host.appendChild(el);
+  const stage = el.querySelector('.stage');
+  stage.innerHTML = sceneShell(def, def.markup);
+  const refs = {};
+  stage.querySelectorAll('[data-ref]').forEach((n) => { refs[n.getAttribute('data-ref')] = n; });
+  const btn = el.querySelector('.pp');
+  const cap = el.querySelector('.cap');
+  cap.innerHTML = `<span class="tag${def.chosen ? ' chosen' : ''}">${def.tag}</span>${def.title}` + (def.pros ? `<span class="pro">${def.pros}</span>` : '');
+  const panel = { def, refs, stage, dur: def.dur, render: def.render, playing: !REDUCED, t0: performance.now(), el };
+  btn.addEventListener('click', () => {
+    panel.playing = !panel.playing;
+    btn.setAttribute('aria-pressed', String(panel.playing));
+    btn.textContent = panel.playing ? 'Pause' : 'Play';
+    if (panel.playing) panel.t0 = performance.now() - (panel.lastT || 0) * 1000;
+  });
+  panels.push(panel);
+  def.render(REDUCED ? def.staticT ?? def.dur * 0.45 : 0, refs);
+}
+
+function frame(ts) {
+  for (const p of panels) {
+    if (!p.playing) continue;
+    const t = ((ts - p.t0) / 1000) % p.dur;
+    p.lastT = t;
+    p.render(t, p.refs);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* Debug/review hook: freeze every panel and render panel i at exact time t (s). */
+window.__seek = (i, t) => {
+  panels.forEach((p) => { p.playing = false; });
+  document.querySelectorAll('.pp').forEach((b) => { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Play'; });
+  panels[i].render(t, panels[i].refs);
+};
+
+/* ================================================================ PART 1 — insertion approaches */
+
+/* ---- Approach 1: back-view walk up, place centered, door closes, walk back ---- */
+makePanel('insertion-grid', {
+  id: 'p1', h: 300, floorY: 252, dur: 9.5, label: 'Approach 1: baker walks to the oven with the tray (back view), places it centered, door closes, walks back',
+  tag: 'A1 · owner’s version', chosen: false,
+  title: 'Walk up &amp; place (back view)',
+  pros: '<b>Pros:</b> reads exactly like the owner’s description; full body, believable walk. <b>Cons:</b> longest timeline (~9.5s loop) — highest pacing impact; back view is new construction (proposed rules below); on a 375px phone the rear-quarter read needs the mild scale cue. <b>Cost:</b> medium-high (walk cycle + back view + placement).',
+  markup: (() => {
+    const cav = { x: 176, y: 46, w: 150, h: 74 };
+    return frontOvenMarkup({ id: 'p1', floorY: 252 }, cav) +
+      `<g data-ref="baker" transform="translate(213 132)">${figureMarkup({ back: true })}</g>` +
+      `<g data-ref="carrytray" opacity="0">${trayMarkup(0, 0, false)}</g>`;
+  })(),
+  render(t, r) {
+    // walk up: feet 280 -> 214, scale 1 -> 0.86 ; place ; door ; walk back
+    const walkUp = ease(seg(t, 0, 2.6));
+    const place = ease(seg(t, 2.8, 4.4));
+    const doorClose = ease(seg(t, 4.6, 5.3));
+    const back = ease(seg(t, 6.0, 8.6));
+    const fY = lerp(280, 214, walkUp) - back * 66;         // feet scene y
+    const s = lerp(1, 0.86, walkUp) * (1 - back * 0.14);
+    const x = 213;
+    const y = fY - 148 * s;
+    r.baker.setAttribute('transform', `translate(${x} ${y}) scale(${s})`);
+    // walk cycle (from behind): thighs ±, knees bend mid-swing, heel first
+    const walking = (walkUp > 0 && walkUp < 1) || (back > 0 && back < 1);
+    const ph = walking ? (t * 2.2) % (Math.PI * 2) : 0;
+    const swing = Math.sin(ph);
+    const aL = swing * 14, aR = -swing * 14;
+    const kL = Math.max(0, -Math.cos(ph)) * 32, kR = Math.max(0, Math.cos(ph)) * 32;
+    r.legL.setAttribute('transform', `rotate(${aL} 30 90)`);
+    r.legR.setAttribute('transform', `rotate(${aR} 42 90)`);
+    r.shinL.setAttribute('transform', `rotate(${kL} 30 118)`);
+    r.shinR.setAttribute('transform', `rotate(${kR} 42 118)`);
+    // arms: gentle coupled swing while carrying (±5°), raise during place
+    const armSwing = walking && back === 0 ? Math.sin(ph) * 5 : 0;
+    const raise = place * 46;
+    r.armL.setAttribute('transform', `rotate(${-armSwing + raise * 0.9} 17.5 38)`);
+    r.armR.setAttribute('transform', `rotate(${armSwing - raise * 0.9} 54.5 38)`);
+    // tray: carried in front (over the apron, rear three-quarter read) from t=0.4,
+    // slides into the cavity CENTER (length + height) during place, stays baking inside
+    const cavCx = 176 + 150 / 2, cavCy = 46 + 74 / 2;
+    r.carrytray.setAttribute('opacity', String(clamp(seg(t, 0.4, 0.9), 0, 1)));
+    const hx = x + s * 36, hy = y + s * 100;               // hands in scene coords
+    const tx = lerp(hx - 27, cavCx - 27, place);
+    const ty = lerp(hy - 8, cavCy - 5.5, place);
+    r.carrytray.setAttribute('transform', `translate(${tx} ${ty})`);
+    // door: opens as the baker arrives, closes over the placed tray
+    const openAmt = ease(seg(t, 2.0, 2.8)) * (1 - doorClose);
+    r.door.setAttribute('opacity', String(1 - openAmt));
+    r.door.setAttribute('transform', `translate(0 ${openAmt * 10}) scale(1 ${1 - openAmt * 0.7})`);
+    // glow warms after the door closes
+    const glow = seg(t, 5.3, 7.5);
+    r.cavglow.setAttribute('opacity', String(0.25 + glow * 0.6));
+  },
+});
+
+/* ---- Approach 2: scene-cut close-up at the oven front, hands-only (mitts) ---- */
+makePanel('insertion-grid', {
+  id: 'p2', h: 300, floorY: 252, dur: 6.5, staticT: 3.2,
+  label: 'Approach 2: scene cut to a close-up of the oven front; two mittened hands slide the tray in centered, then the door closes',
+  tag: 'A2 · close-up', chosen: false,
+  title: 'Close-up hands-only insert (photo refs)',
+  pros: '<b>Pros:</b> mirrors the owner’s photo references (peel-load / tray-carry); the centered landing is unmissable even on a small phone; short (~6.5s). <b>Cons:</b> scene cut costs a beat of orientation; no full-body read (owner may want the baker visible). <b>Cost:</b> low (two hands + tray + door).',
+  markup: (() => {
+    const cav = { x: 60, y: 60, w: 320, h: 120 };
+    return `<g data-ref="zoom">
+      ${frontOvenMarkup({ id: 'p2', floorY: 252 }, cav)}
+      <g data-ref="hands">
+        <g data-ref="armL2"><line x1="-20" y1="150" x2="120" y2="118" stroke="${SHIRT}" stroke-width="9" stroke-linecap="round"/><line x1="120" y1="118" x2="150" y2="112" stroke="${V.skin}" stroke-width="6" stroke-linecap="round"/>${handMarkup(154, 111, -8, V.skin, true)}</g>
+        <g data-ref="armR2"><line x1="-20" y1="196" x2="126" y2="152" stroke="${SHIRT}" stroke-width="9" stroke-linecap="round"/><line x1="126" y1="152" x2="156" y2="144" stroke="${V.skin}" stroke-width="6" stroke-linecap="round"/>${handMarkup(160, 143, -14, V.skin, true)}</g>
+      </g>
+      <g data-ref="carrytray">${trayMarkup(158, 104, false)}</g>
+    </g>`;
+  })(),
+  render(t, r) {
+    const slide = ease(seg(t, 0.8, 2.6));
+    const release = ease(seg(t, 2.8, 3.6));
+    const doorClose = ease(seg(t, 3.8, 4.6));
+    const cavCx = 60 + 320 / 2, cavCy = 60 + 120 / 2;
+    const tx = lerp(158, cavCx - 27, slide);
+    const ty = lerp(104, cavCy - 5.5, slide);
+    r.carrytray.setAttribute('transform', `translate(${tx - 158} ${ty - 104})`);
+    const wd = release * 120;
+    r.hands.setAttribute('transform', `translate(${-wd * 0.4} ${wd * 0.55}) rotate(${-release * 4} 160 130)`);
+    // door: open while the hands slide the tray in, closes over it
+    const openAmt = ease(seg(t, 0.2, 0.8)) * (1 - doorClose);
+    r.door.setAttribute('opacity', String(1 - openAmt));
+    r.door.setAttribute('transform', `translate(0 ${openAmt * 12}) scale(1 ${1 - openAmt * 0.7})`);
+    const glow = seg(t, 4.6, 6.2);
+    r.cavglow.setAttribute('opacity', String(0.25 + glow * 0.6));
+  },
+});
+
+/* ---- Approach 3: glass-door interior view — tray slides in along the rack ---- */
+makePanel('insertion-grid', {
+  id: 'p3', h: 300, floorY: 252, dur: 6.5, staticT: 3.0,
+  label: 'Approach 3: interior view through the oven glass — the tray slides in along the middle rack and centers in length and height',
+  tag: 'A3 · glass interior', chosen: false,
+  title: 'Glass-door interior slide',
+  pros: '<b>Pros:</b> the centered-in-length-and-height landing is shown literally on the rack; no character needed at all (cheapest to wire, zero grip-rule risk); short (~6.5s); great on phones (big shapes). <b>Cons:</b> less storytelling — the baker is off-screen; reads more “mechanism” than “baker”. <b>Cost:</b> lowest (tray + rack + glow only).',
+  markup: (() => {
+    const cav = { x: 40, y: 40, w: 360, h: 170 };
+    return `<g data-ref="zoom">
+      <rect x="${cav.x - 14}" y="${cav.y - 14}" width="${cav.w + 28}" height="${cav.h + 28}" rx="14" fill="${INK}"/>
+      <rect x="${cav.x}" y="${cav.y}" width="${cav.w}" height="${cav.h}" rx="9" fill="url(#p3-cav)" opacity="0.3" data-ref="cavglow"/>
+      <g stroke="#fffaf0" stroke-width="3" opacity="0.6">
+        <line x1="${cav.x}" y1="${cav.y + cav.h * 0.36}" x2="${cav.x + cav.w}" y2="${cav.y + cav.h * 0.36}" data-ref="rack"/>
+        <line x1="${cav.x}" y1="${cav.y + cav.h * 0.68}" x2="${cav.x + cav.w}" y2="${cav.y + cav.h * 0.68}"/>
+      </g>
+      <g data-ref="carrytray">${trayMarkup(cav.x - 70, cav.y + cav.h * 0.36 - 11, false)}</g>
+      <rect x="${cav.x - 14}" y="${cav.y - 14}" width="${cav.w + 28}" height="${cav.h + 28}" rx="14" fill="rgba(32,24,16,0.22)" stroke="${INK}" stroke-width="3"/>
+      <path d="M ${cav.x + 14} ${cav.y + 16} l 26 42" stroke="#fffaf0" stroke-width="6" stroke-linecap="round" opacity="0.3"/>
+      <rect x="${cav.x - 24}" y="${cav.y - 26}" width="${cav.w + 48}" height="10" rx="5" fill="#f0e0b0" stroke="${INK}" stroke-width="2"/>
+    </g>`;
+  })(),
+  render(t, r) {
+    const cavCx = 40 + 360 / 2, rackY = 40 + 170 * 0.36;
+    const slide = ease(seg(t, 0.6, 2.8));
+    const tx = lerp(40 - 70, cavCx - 27, slide);
+    r.carrytray.setAttribute('transform', `translate(${tx - (40 - 70)} 0)`);
+    const glow = seg(t, 2.8, 6.0);
+    r.cavglow.setAttribute('opacity', String(0.3 + glow * 0.55));
+    r.cavglow.setAttribute('class', glow > 0.5 ? 'demo-glow' : '');
+  },
+});
+
+/* ================================================================ PART 2 — tray-out variants */
+
+function worktableMarkup(x, y, w) {
+  return `<g>
+    <rect x="${x}" y="${y}" width="${w}" height="9" rx="4.5" fill="${WOOD}" stroke="${INK}" stroke-width="1.8"/>
+    <rect x="${x}" y="${y}" width="${w}" height="4" rx="2" fill="#f0e0b0" opacity="0.55"/>
+    <rect x="${x + 6}" y="${y + 9}" width="8" height="${252 - y - 9}" fill="${WOOD_D}" stroke="${INK}" stroke-width="1.6"/>
+    <rect x="${x + w - 14}" y="${y + 9}" width="8" height="${252 - y - 9}" fill="${WOOD_D}" stroke="${INK}" stroke-width="1.6"/>
+    <ellipse cx="${x + w * 0.4}" cy="${y + 2.5}" rx="16" ry="2.4" fill="#fdf6e9" opacity="0.85"/>
+  </g>`;
+}
+
+/** shared side oven for tray-out panels (door opens, tray starts on the ledge) */
+function trayOutOven(p) {
+  const box = { x: 150, y: 208, w: 220 };
+  const cav = { x: 176, y: 208 - 96 + 12, w: 150, h: 62 };
+  return { box, cav, markup: sideOvenMarkup({ id: p.id, floorY: 252, lift: 28 }, box, cav) };
+}
+
+/* ---- T1 cooling rack ---- */
+makePanel('trayout-grid', {
+  id: 't1', h: 300, floorY: 252, dur: 7, staticT: 4.4,
+  label: 'Tray-out variant 1: baker with oven mitts sets the tray on a wire cooling rack on the worktable',
+  tag: 'T1 · cooling rack', chosen: false,
+  title: 'Cooling rack on the worktable',
+  pros: '<b>Pros:</b> very realistic bakery move; the rack reads clearly at phone size. <b>Cons:</b> needs a full baker + mitts + rack prop (highest animation cost of the five); adds a worktable to every oven scene; pacing +~4s.',
+  markup: (() => {
+    const o = trayOutOven({ id: 't1' });
+    return o.markup + worktableMarkup(300, 208, 120) +
+      `<g data-ref="rack" opacity="0">
+        <rect x="322" y="188" width="76" height="6" rx="3" fill="#a89a80" stroke="${INK}" stroke-width="1.6"/>
+        <g stroke="#a89a80" stroke-width="1.6">${[0,1,2,3,4,5,6,7].map(i => `<line x1="${326 + i * 9}" y1="188" x2="${326 + i * 9}" y2="194"/>`).join('')}</g>
+        <rect x="322" y="194" width="76" height="14" fill="none"/>
+      </g>` +
+      `<g data-ref="trayg">${trayMarkup(0, 0, true)}</g>` +
+      `<g data-ref="baker" transform="translate(96 104)">${figureMarkup({ mitt: true })}</g>`;
+  })(),
+  render(t, r) {
+    // oven rack line: cav.y + cav.h*0.18 = 135.2 → tray sits with bottom on it
+    const rackY = 124 + 62 * 0.18;
+    const pick = ease(seg(t, 0.8, 2.0));
+    const toTable = ease(seg(t, 2.2, 3.6));
+    // tray: from the ledge (centered on the rack) to the cooling rack on the table
+    const tx = lerp(224, 322, toTable);
+    const ty = lerp(rackY - 11, 177, toTable);
+    r.trayg.setAttribute('transform', `translate(${tx} ${ty})`);
+    r.trayg.setAttribute('opacity', String(clamp(seg(t, 0.6, 1.0), 0, 1)));
+    r.rack.setAttribute('opacity', String(clamp(seg(t, 3.4, 4.2) - seg(t, 5.6, 6.4), 0, 1)));
+    // baker steps toward the table and sets the tray down
+    const bx = lerp(96, 214, ease(seg(t, 2.0, 3.8)));
+    r.baker.setAttribute('transform', `translate(${bx} 104)`);
+    const walking = seg(t, 2.0, 3.8) > 0 && seg(t, 2.0, 3.8) < 1;
+    const ph = walking ? (t * 2.4) % (Math.PI * 2) : 0;
+    r.legL.setAttribute('transform', `rotate(${Math.sin(ph) * 12} 30 90)`);
+    r.legR.setAttribute('transform', `rotate(${-Math.sin(ph) * 12} 42 90)`);
+    const lower = ease(seg(t, 3.6, 4.4));
+    r.armL.setAttribute('transform', `rotate(${-40 * lower + 20 * pick} 17.5 38)`);
+    r.armR.setAttribute('transform', `rotate(${40 * lower - 20 * pick} 54.5 38)`);
+    r.door.setAttribute('opacity', String(1 - ease(seg(t, 0.2, 0.9))));
+    r.door.setAttribute('transform', `translate(0 10) scale(1 0.3)`);
+    r.cavglow.setAttribute('opacity', String(0.3 + seg(t, 0.4, 2.5) * 0.5));
+  },
+});
+
+/* ---- T2 OVEN LEDGE (CHOSEN — wired) ---- */
+makePanel('trayout-grid', {
+  id: 't2', h: 300, floorY: 252, dur: 6, staticT: 3.4,
+  label: 'Tray-out variant 2 (CHOSEN BY OWNER, wired into the game): the tray slides partially out and rests on the open oven door / the oven’s own ledge; the camera zooms to the browning tray',
+  tag: 'T2 · oven ledge — CHOSEN', chosen: true,
+  title: 'Rests on the open oven ledge + camera zoom <b>(wired into the game)</b>',
+  pros: '<b>Pros:</b> zero new props, zero character animation — the tray never leaves the oven, so it can never land on the ground; the zoom sells the browning; shortest loop (~6s, and in-game it’s a cosmetic 0.9s inside the existing done phase — pacing untouched). <b>Cons:</b> the tray stays at the oven, so the “fresh out” reveal is smaller than carrying it to the table. <b>Cost:</b> lowest — already wired.',
+  markup: (() => {
+    const o = trayOutOven({ id: 't2' });
+    return `<g data-ref="zoomg">${o.markup}
+      <g data-ref="trayg">${trayMarkup(0, 0, true)}</g>
+    </g>
+    <g fill="none" stroke="#fffaf0" stroke-width="3" stroke-linecap="round" opacity="0.8" data-ref="steam">
+      <path d="M 214 118 c 3 -4 -3 -7 0 -11"/><path d="M 238 117 c 3 -4 -3 -7 0 -11"/>
+    </g>`;
+  })(),
+  render(t, r) {
+    const rackY = 124 + 62 * 0.18;
+    const slide = ease(seg(t, 0.5, 1.8));
+    // slide partially out: from centered in the cavity toward the mouth, resting on the rack
+    const cavCx = 176 + 150 / 2;
+    const outX = lerp(cavCx - 27, 176 + 6, slide);
+    r.trayg.setAttribute('transform', `translate(${outX} ${rackY - 11})`);
+    // door open
+    r.door.setAttribute('opacity', String(1 - ease(seg(t, 0.2, 0.8))));
+    r.door.setAttribute('transform', `translate(0 10) scale(1 0.3)`);
+    // camera zoom to the browning
+    const zoom = ease(seg(t, 1.8, 3.2));
+    r.zoomg.setAttribute('transform', `translate(${220 * -0.06 * zoom} ${160 * -0.06 * zoom}) scale(${1 + 0.06 * zoom})`);
+    r.cavglow.setAttribute('opacity', String(0.3 + seg(t, 0.4, 3.0) * 0.6));
+    r.cavglow.setAttribute('class', seg(t, 3.0, 5.5) > 0.3 ? 'demo-glow' : '');
+    r.steam.setAttribute('opacity', String(seg(t, 1.8, 5.8) * 0.8));
+  },
+});
+
+/* ---- T3 baker carries it to the worktable ---- */
+makePanel('trayout-grid', {
+  id: 't3', h: 300, floorY: 252, dur: 8, staticT: 5.0,
+  label: 'Tray-out variant 3: the baker takes the tray with both hands (mitts) and carries it to the worktable',
+  tag: 'T3 · baker carries it', chosen: false,
+  title: 'Carried to the worktable (v2 tray-carry pose)',
+  pros: '<b>Pros:</b> reuses the existing v2 tray-carry pose (both hands on the rear edge) — familiar and warm; the table landing is explicit. <b>Cons:</b> a short walk needs the walk cycle (cost); mitts needed; pacing +~6s. On small phones the carry reads well.',
+  markup: (() => {
+    const o = trayOutOven({ id: 't3' });
+    return o.markup + worktableMarkup(288, 208, 132) +
+      `<g data-ref="baker" transform="translate(84 104)">${figureMarkup({ mitt: true })}</g>` +
+      `<g data-ref="trayg" opacity="0">${trayMarkup(0, 0, true)}</g>`;
+  })(),
+  render(t, r) {
+    const rackY = 124 + 62 * 0.18; // oven rack line
+    const pick = ease(seg(t, 0.8, 2.0));
+    const walk = ease(seg(t, 2.2, 5.2));
+    const set = ease(seg(t, 5.4, 6.2));
+    r.door.setAttribute('opacity', String(1 - ease(seg(t, 0.2, 0.9))));
+    r.door.setAttribute('transform', `translate(0 10) scale(1 0.3)`);
+    // baker walks right toward the table
+    const bx = lerp(84, 236, walk);
+    r.baker.setAttribute('transform', `translate(${bx} 104)`);
+    const ph = walk > 0 && walk < 1 ? (t * 2.6) % (Math.PI * 2) : 0;
+    r.legL.setAttribute('transform', `rotate(${Math.sin(ph) * 13} 30 90)`);
+    r.legR.setAttribute('transform', `rotate(${-Math.sin(ph) * 13} 42 90)`);
+    // arms: hold the tray at the chest while carrying, lower to set it down
+    const carry = pick * (1 - set);
+    r.armL.setAttribute('transform', `rotate(${-34 * carry + 26 * set} 17.5 38)`);
+    r.armR.setAttribute('transform', `rotate(${34 * carry - 26 * set} 54.5 38)`);
+    // tray rides the hands from the oven rack, while walking, then is set on the table
+    const hx = bx + 9, hy = 200; // at the baker's hands (figure-local chest)
+    const sx = lerp(224, hx, pick), sy = lerp(rackY - 11, hy, pick);
+    const tx = lerp(sx, 316, set), ty = lerp(sy, 197, set);
+    r.trayg.setAttribute('opacity', String(clamp(pick, 0, 1)));
+    r.trayg.setAttribute('transform', `translate(${tx} ${ty})`);
+    r.cavglow.setAttribute('opacity', String(0.3 + seg(t, 0.4, 3.0) * 0.5));
+  },
+});
+
+/* ---- T4 straight onto the worktable (close-up) ---- */
+makePanel('trayout-grid', {
+  id: 't4', h: 300, floorY: 252, dur: 5.5, staticT: 2.6,
+  label: 'Tray-out variant 4: close-up at the oven front — mittened hands pull the tray straight out onto the flour-dusted worktable beside the oven',
+  tag: 'T4 · close-up to table', chosen: false,
+  title: 'Close-up: mitts pull it onto the table',
+  pros: '<b>Pros:</b> no full figure (cheap); the flour-dusted table beside the oven is a natural landing; short (~5.5s). <b>Cons:</b> scene cut again; the table must exist next to the oven in every scene (prop cost); less “ceremony”.',
+  markup: (() => {
+    const o = trayOutOven({ id: 't4' });
+    return `<g data-ref="zoomg">${o.markup}${worktableMarkup(60, 216, 120)}
+      <g data-ref="trayg">${trayMarkup(0, 0, true)}</g>
+      <g data-ref="hands">
+        <g data-ref="armL2"><line x1="150" y1="252" x2="216" y2="150" stroke="${SHIRT}" stroke-width="9" stroke-linecap="round"/><line x1="216" y1="150" x2="232" y2="142" stroke="${V.skin}" stroke-width="6" stroke-linecap="round"/>${handMarkup(236, 141, -10, V.skin, true)}</g>
+        <g data-ref="armR2"><line x1="290" y1="252" x2="248" y2="158" stroke="${SHIRT}" stroke-width="9" stroke-linecap="round"/><line x1="248" y1="158" x2="236" y2="150" stroke="${V.skin}" stroke-width="6" stroke-linecap="round"/>${handMarkup(233, 149, 8, V.skin, true)}</g>
+      </g>
+    </g>`;
+  })(),
+  render(t, r) {
+    const rackY = 124 + 62 * 0.18;
+    const pull = ease(seg(t, 0.6, 2.4));
+    r.door.setAttribute('opacity', String(1 - ease(seg(t, 0.2, 0.8))));
+    r.door.setAttribute('transform', `translate(0 10) scale(1 0.3)`);
+    // tray pulled out of the mouth (rack line) straight onto the table beside the oven
+    const tx = lerp(224, 84, pull), ty = lerp(rackY - 11, 205, pull);
+    r.trayg.setAttribute('transform', `translate(${tx} ${ty})`);
+    r.hands.setAttribute('transform', `translate(${lerp(0, -140, pull)} ${lerp(0, 64, pull)})`);
+    r.cavglow.setAttribute('opacity', String(0.3 + seg(t, 0.4, 3.0) * 0.5));
+  },
+});
+
+/* ---- T5 serving presentation ---- */
+makePanel('trayout-grid', {
+  id: 't5', h: 300, floorY: 252, dur: 7, staticT: 5.2,
+  label: 'Tray-out variant 5: the tray sits on a wooden serving board that rises into the tasting-map transition',
+  tag: 'T5 · serving board', chosen: false,
+  title: 'Serving board rises into the tasting map',
+  pros: '<b>Pros:</b> the most “ceremony” — ties the bake directly to the tasting-map reveal (nice pacing hand-off). <b>Cons:</b> needs a board prop + a map transition overlay in every oven scene; highest prop cost; the rise can feel like a screen change, not a tray-out.',
+  markup: (() => {
+    const o = trayOutOven({ id: 't5' });
+    let cells = '';
+    for (let i = 0; i < 25; i++) {
+      const cx = 300 + (i % 5) * 24, cy = 60 + Math.floor(i / 5) * 22;
+      cells += `<rect x="${cx}" y="${cy}" width="21" height="19" rx="4" fill="#e8833a" stroke="${INK}" stroke-width="1" opacity="0.9"/>`;
+    }
+    return `<g data-ref="zoomg">${o.markup}
+      <g data-ref="boardg" opacity="0">
+        <rect x="-6" y="0" width="66" height="9" rx="4.5" fill="${WOOD}" stroke="${INK}" stroke-width="1.8"/>
+        ${trayMarkup(0, -11, true)}
+      </g>
+    </g>
+    <g data-ref="mapg" opacity="0"><rect x="286" y="34" width="132" height="128" rx="10" fill="#fdf6e9" stroke="${INK}" stroke-width="2"/>${cells}</g>`;
+  })(),
+  render(t, r) {
+    const rackY = 124 + 62 * 0.18; // oven rack line
+    const out = ease(seg(t, 0.5, 1.6));   // tray slides out onto the open door, on the board
+    const rise = ease(seg(t, 2.6, 4.4));  // board + tray rise
+    const map = ease(seg(t, 4.4, 5.6));   // tasting map fades in
+    r.door.setAttribute('opacity', String(1 - ease(seg(t, 0.2, 0.8))));
+    r.door.setAttribute('transform', `translate(0 10) scale(1 0.3)`);
+    // board+tray start at the oven mouth on the rack line, then rise up-screen and fade into the map
+    const bx = lerp(230, 268, rise);
+    const by = lerp(rackY, 150, rise);
+    r.boardg.setAttribute('opacity', String(clamp(seg(t, 0.5, 1.2) - map * 0.95, 0, 1)));
+    r.boardg.setAttribute('transform', `translate(${bx} ${by - rise * 40})`);
+    r.mapg.setAttribute('opacity', String(map));
+    r.mapg.setAttribute('transform', `translate(0 ${lerp(30, 0, map)})`);
+    r.cavglow.setAttribute('opacity', String(0.3 + seg(t, 0.4, 3.0) * 0.5));
+  },
+});
+
+</script>
+</body>
+</html>

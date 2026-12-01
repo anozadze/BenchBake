@@ -9,7 +9,7 @@ import {
   type AvatarChoice,
   type AvatarVariant,
 } from '../game/avatar';
-import { POSE_ANCHORS } from '../game/inGamePoses';
+import { POSE_ANCHORS, trayAnchorsAt } from '../game/inGamePoses';
 import { useGame } from '../game/store';
 
 /**
@@ -277,7 +277,8 @@ function Arm({ v, spec }: { v: AvatarVariant; spec: ArmSpec }) {
   );
 }
 
-/** The tray pose's palm anchors (scene slide group renders the hands here). */
+/** The tray pose's palm anchors at lift 0 (scene slide group renders the
+ *  hands here; elevated ovens use trayAnchorsAt(lift).hands instead). */
 export const TRAY_HANDS: readonly Pt[] = POSE_ANCHORS.tray.hands;
 
 /** One hand for the tray-slide group (drawn inside the sliding group so the
@@ -326,7 +327,7 @@ function PeelTool() {
 /* Torso — shirt base + apron (bib, waist skirt, shoulder straps)      */
 /* ------------------------------------------------------------------ */
 
-function Torso({ v, pose, traySlide }: { v: AvatarVariant; pose: Pose; traySlide?: number }) {
+function Torso({ v, pose, traySlide, trayLift }: { v: AvatarVariant; pose: Pose; traySlide?: number; trayLift?: number }) {
   const lean = pose === 'mix' ? -6 : pose === 'peel' ? -8 : pose === 'write' ? -5 : pose === 'tray' ? -3 : 0;
   const idle = pose === 'stand';
   return (
@@ -351,7 +352,7 @@ function Torso({ v, pose, traySlide }: { v: AvatarVariant; pose: Pose; traySlide
         <path d="M47.5,34.5 L43.5,40" stroke={v.strap} strokeWidth={2.6} strokeLinecap="round" fill="none" />
         <Head v={v} tilt={pose === 'peek' || pose === 'peel'} />
         {pose === 'peel' && <PeelTool />}
-        <ArmsForPose v={v} pose={pose} traySlide={traySlide} />
+        <ArmsForPose v={v} pose={pose} traySlide={traySlide} trayLift={trayLift} />
       </g>
     </g>
   );
@@ -365,7 +366,7 @@ function reachFor(traySlide: number | undefined): Pt {
   return traySlide ? [traySlide, 0] : [0, 0];
 }
 
-function ArmsForPose({ v, pose, traySlide }: { v: AvatarVariant; pose: Pose; traySlide?: number }) {
+function ArmsForPose({ v, pose, traySlide, trayLift }: { v: AvatarVariant; pose: Pose; traySlide?: number; trayLift?: number }) {
   const L: ArmSpec = { s: [17.5, 38], e: [14, 58], w: [16, 78] };
   const R: ArmSpec = { s: [54.5, 38], e: [58, 58], w: [56, 78] };
   const stir = POSE_ANCHORS.stir;
@@ -390,15 +391,21 @@ function ArmsForPose({ v, pose, traySlide }: { v: AvatarVariant; pose: Pose; tra
           />
         </>
       );
-    case 'tray':
+    case 'tray': {
       // Both palms on the tray's rear edge; the scene draws the tray + palms
-      // in one slide group (TRAY_HANDS) that slides fully in, centered.
+      // in one slide group that slides fully in, centered. `trayLift` raises
+      // the whole pose (elevated countertop oven): wrists ride the lifted
+      // hand anchors, elbows rise with them — a natural chest-height hold,
+      // never a stretched arm.
+      const lift = trayLift ?? 0;
+      const hands = trayAnchorsAt(lift).hands;
       return (
         <>
-          <Arm v={v} spec={{ s: L.s, e: [24, 56], w: POSE_ANCHORS.tray.hands[0], reach: reachFor(traySlide) }} />
-          <Arm v={v} spec={{ s: R.s, e: [64, 54], w: POSE_ANCHORS.tray.hands[1], reach: reachFor(traySlide) }} />
+          <Arm v={v} spec={{ s: L.s, e: [24, 56 - lift * 0.75], w: hands[0], reach: reachFor(traySlide) }} />
+          <Arm v={v} spec={{ s: R.s, e: [64, 54 - lift * 0.75], w: hands[1], reach: reachFor(traySlide) }} />
         </>
       );
+    }
     case 'peel':
       // Peel load (owner reference photo): both hands on the long handle,
       // blade low + level carrying the loaf toward the oven mouth, lean in.
@@ -476,18 +483,21 @@ export function BakerFigure({
   variant,
   pose = 'stand',
   traySlide,
+  trayLift,
 }: {
   variant: AvatarVariant;
   pose?: Pose;
   /** Tray-slide distance (local units): the tray pose's palms ride the slide. */
   traySlide?: number;
+  /** Tray-pose lift (local units): raised hold for an elevated oven. */
+  trayLift?: number;
 }) {
   const bent = pose === 'tray' || pose === 'peel';
   return (
     <g>
       <GroundShadow />
       <Legs bent={bent} />
-      <Torso v={variant} pose={pose} traySlide={traySlide} />
+      <Torso v={variant} pose={pose} traySlide={traySlide} trayLift={trayLift} />
     </g>
   );
 }
