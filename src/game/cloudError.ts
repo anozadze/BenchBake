@@ -21,5 +21,14 @@ export function isCloudUnavailableError(
   if (!error) return false;
   if (error.code === '42501' || error.code === 'PGRST205' || error.code === '401') return true;
   const msg = error.message ?? '';
-  return /permission denied|could not find the table|invalid api key/i.test(msg);
+  if (/permission denied|could not find the table|invalid api key/i.test(msg)) return true;
+  // M13 final gate: network-layer failures. postgrest-js does NOT throw on a
+  // failed fetch — it resolves `{ error: { message: "TypeError: Failed to
+  // fetch", code: "" } }` (browser-dependent wording), so the services' catch
+  // branch never sees these. Classify them here so the board/save/room paths
+  // report offline (warm retryable panel) per the module contract instead of a
+  // hard "hiccup" error.
+  return /failed to fetch|fetch failed|network ?error|load failed|err_failed|err_connection|err_name_not_resolved|err_timed_out|timed out/i.test(
+    msg,
+  );
 }

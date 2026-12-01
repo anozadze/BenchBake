@@ -17,12 +17,12 @@ The teaching material that lives *next to* the game, and the final robustness pa
 Day-2 brownie "later levels" (not chosen as a stretch item; revisit only by owner decision).
 
 ## Acceptance checklist
-- [ ] Debrief sheet is accurate to the built game (every mechanic listed maps to a real one)
-- [ ] All hardening states exercised deliberately and recovered from
-- [ ] The owner's done-definition verified item by item on the live URL
-- [ ] Timed playthroughs confirm Phase 1 ≈10 min and Phase 2 ≈10 min pure gameplay (±2 min each)
-- [ ] Final reviewer run logged clean
-- [ ] `DECISIONS.md` contains the final state of every deferred choice
+- [x] Debrief sheet is accurate to the built game (every mechanic listed maps to a real one)
+- [x] All hardening states exercised deliberately and recovered from
+- [x] The owner's done-definition verified item by item on the live URL
+- [x] Timed playthroughs confirm Phase 1 ≈10 min and Phase 2 ≈10 min pure gameplay (±2 min each)
+- [x] Final reviewer run logged clean
+- [x] `DECISIONS.md` contains the final state of every deferred choice
 
 ## Session notes
 Spawn `playtest-reviewer` for the full verification. Keep the debrief sheet faithful to DESIGN.md — it is the bridge to the paper (Ehelebe et al. 2022).

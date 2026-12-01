@@ -50,6 +50,14 @@ describe('isCloudUnavailableError', () => {
     expect(isCloudUnavailableError({ message: 'No kitchen found with that code.' })).toBe(false);
   });
 
+  it('treats network-layer failures (resolved, not thrown, by postgrest-js) as offline — M13 gate finding', () => {
+    // Chrome: { message: 'TypeError: Failed to fetch', code: '' } (resolved error, no throw)
+    expect(isCloudUnavailableError({ code: '', message: 'TypeError: Failed to fetch' })).toBe(true);
+    // Firefox: 'NetworkError when attempting to fetch resource.'
+    expect(isCloudUnavailableError({ message: 'NetworkError when attempting to fetch resource.' })).toBe(true);
+    expect(isCloudUnavailableError({ message: 'Load failed' })).toBe(true);
+  });
+
   it('handles null/undefined/empty', () => {
     expect(isCloudUnavailableError(null)).toBe(false);
     expect(isCloudUnavailableError(undefined)).toBe(false);
