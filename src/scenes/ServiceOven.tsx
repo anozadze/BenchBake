@@ -7,7 +7,7 @@ import { ChunkyButton } from '../components/ChunkyButton';
 import { TastingMap } from '../components/TastingMap';
 import { CommentCard } from '../components/CommentCard';
 import { PixelIcon } from '../components/pixel';
-import type { Tray } from '../game/simulation';
+import { OVEN_KNOBS, type Tray } from '../game/simulation';
 
 import { playCue } from '../game/audio';
 
@@ -39,37 +39,37 @@ function traySummaryLine(meanScore: number | null): string {
   return 'A rough tray — read the notes and tune again.';
 }
 
-const SERVICE_SLIDERS: Array<{
-  key: 'heat' | 'humidity' | 'fan';
-  label: string;
-  hint: string;
-  icon: string;
-}> = [
-  {
-    key: 'heat',
+/**
+ * The Service Oven's dial rows, derived from OVEN_KNOBS.service (heat + fan —
+ * no humidity: since the rebalance the steam knob exists only on the big
+ * Competition Kitchen). Labels/hints/icons per knob.
+ */
+const DIAL_COPY: Record<string, { label: string; hint: string; icon: string }> = {
+  heat: {
     label: 'Heat',
     hint: 'More heat bakes faster — and burns faster.',
     icon: '🔥',
   },
-  {
-    key: 'humidity',
+  humidity: {
     label: 'Humidity',
     hint: 'Moist air slows the bake — sogginess creeps in.',
     icon: '💧',
   },
-  {
-    key: 'fan',
+  fan: {
     label: 'Fan',
     hint: 'The fan pushes hot air around — it evens things out.',
     icon: '🌀',
   },
-];
+};
+
+const SERVICE_SLIDERS = OVEN_KNOBS.service.map((key) => ({ key, ...DIAL_COPY[key] }));
 
 /**
- * ServiceOven — the centerpiece oven (M04). Adjustable heat/humidity/fan on
- * the left, the shared OvenWindow stage in the middle (this oven HAS a peek
- * window), tray + peek comments on the right. Countdown ticks from App's
- * GameShell — this scene never sets up intervals.
+ * ServiceOven — the centerpiece oven (M04). Adjustable heat/fan dials on
+ * the left (no steam knob since the humidity rebalance — that belongs to the
+ * big oven), the shared OvenWindow stage in the middle (this oven HAS a peek
+ * window), tray + peek comments on the right. Its tray is the 3×3 Service
+ * tray. Countdown ticks from App's GameShell — this scene never sets up intervals.
  */
 export function ServiceOven({ onNavigate }: { onNavigate: (scene: string) => void }) {
   const { state, dispatch } = useGame();

@@ -45,10 +45,17 @@
  * See certification.test.ts: the guard IS the search, plus a regression
  * test pinning the no-re-roll property itself.
  *
+ * "Service oven 3×3 + humidity rebalance" session: the franchise kitchens now
+ * bake 3×3 Service-era trays while the player's official tray stays the 5×5
+ * Competition tray — comparisons align both on the 3×3 grid (see below), so
+ * the M17-era measurements were INVALID for this configuration and have been
+ * RE-ESTABLISHED by a fresh converged search (certification.test.ts guard +
+ * DECISIONS.md rows of this session: old → new values with measurements).
+ *
  * Pure module: no React/DOM, no Math.random, no Date.now.
  */
 
-import type { Tray } from './simulation';
+import { gridSizeOfTray, trayScoresOnGrid, type Tray } from './simulation';
 
 /**
  * Score points lost per ONE point of mean per-piece map difference.
@@ -80,13 +87,25 @@ export interface CertificationScores {
   certified: boolean;
 }
 
-/** Mean absolute difference between two per-cell score lists (nulls skipped). */
-function meanAbsDiff(a: Tray, b: Tray): number {
+/**
+ * Align maps of different sizes onto ONE shared comparison grid before
+ * scoring. Since the Service-oven rebalance the franchise kitchens bake 3×3
+ * Service-era trays while the player's official tray is the 5×5 Competition
+ * tray: all maps are reduced to the SMALLEST grid present (block average via
+ * simulation.trayScoresOnGrid), so "piece by piece" always means the same
+ * piece on the shared grid — the Phase 2 comparison language stays one grid.
+ */
+function alignedScores(trays: Tray[], size: number): (number | null)[][] {
+  return trays.map((t) => trayScoresOnGrid(t, size));
+}
+
+/** Mean absolute difference between two aligned per-cell score lists (nulls skipped). */
+function meanAbsDiff(a: (number | null)[], b: (number | null)[]): number {
   let sum = 0;
   let count = 0;
-  for (let i = 0; i < a.cells.length; i++) {
-    const x = a.cells[i].score;
-    const y = b.cells[i].score;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
     if (x !== null && y !== null) {
       sum += Math.abs(x - y);
       count++;
@@ -108,14 +127,23 @@ function deviationToScore(deviation: number): number {
 export function evaluateCertification(playerTray: Tray, kitchenTrays: Tray[]): CertificationScores {
   const baked = kitchenTrays.filter((t) => t.diagnostics.bakedCells > 0);
 
+  // Shared comparison grid: the smallest map size among all trays (Service-era
+  // franchise trays are 3×3, the official Competition tray is 5×5 → 3×3).
+  const size = Math.min(
+    gridSizeOfTray(playerTray),
+    ...kitchenTrays.map((t) => gridSizeOfTray(t)),
+  );
+  const bakedGrids = alignedScores(baked, size);
+  const playerGrid = trayScoresOnGrid(playerTray, size);
+
   // Reproducibility: mean pairwise per-piece difference across the kitchens.
   let reproducibility = 0;
   if (baked.length >= 2) {
     let sum = 0;
     let count = 0;
-    for (let i = 0; i < baked.length; i++) {
-      for (let j = i + 1; j < baked.length; j++) {
-        sum += meanAbsDiff(baked[i], baked[j]);
+    for (let i = 0; i < bakedGrids.length; i++) {
+      for (let j = i + 1; j < bakedGrids.length; j++) {
+        sum += meanAbsDiff(bakedGrids[i], bakedGrids[j]);
         count++;
       }
     }
@@ -127,11 +155,11 @@ export function evaluateCertification(playerTray: Tray, kitchenTrays: Tray[]): C
   if (baked.length > 0 && playerTray.diagnostics.bakedCells > 0) {
     let sum = 0;
     let count = 0;
-    for (let c = 0; c < playerTray.cells.length; c++) {
-      const player = playerTray.cells[c].score;
+    for (let c = 0; c < playerGrid.length; c++) {
+      const player = playerGrid[c];
       if (player === null) continue;
-      const kitchenScores = baked
-        .map((t) => t.cells[c]?.score)
+      const kitchenScores = bakedGrids
+        .map((g) => g[c])
         .filter((s): s is number => s !== null && s !== undefined);
       if (kitchenScores.length === 0) continue;
       const avg = kitchenScores.reduce((s, v) => s + v, 0) / kitchenScores.length;

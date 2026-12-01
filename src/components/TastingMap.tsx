@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import type { Tray, TrayCell } from '../game/simulation';
+import { gridSizeOfTray, type Tray, type TrayCell } from '../game/simulation';
 import { scoreToColor } from './mapColors';
 import { CommentCard } from './CommentCard';
 import './TastingMap.css';
 
 /**
- * TastingMap — THE shared 5×5 tasting-map rendering (STYLE.md §5), used
- * identically on every screen forever. SVG, cell 60 + gap 5 in a 320×320
- * viewBox so it scales down to a 375px phone; continuous heat-map colors via
+ * TastingMap — THE shared tasting-map rendering (STYLE.md §5), used
+ * identically on every screen forever. SVG, cell 60 + gap 5, viewBox sized to
+ * the tray's own grid (5×5 Competition/Test, 3×3 Service since the rebalance)
+ * so it scales down to a 375px phone; continuous heat-map colors via
  * mapColors.scoreToColor only. Scored cells show a big white score number;
  * comment-revealed cells are keyboard-focusable and reveal their comment on
  * hover/tap/focus, also in a CommentCard below the grid.
@@ -17,7 +18,8 @@ export function TastingMap({ tray }: { tray: Tray }) {
 
   const CELL = 60;
   const GAP = 5;
-  const SIZE = 5 * CELL + 4 * GAP; // 320
+  const GRID = gridSizeOfTray(tray); // per-oven tray size (3×3 Service / 5×5 others)
+  const SIZE = GRID * CELL + (GRID - 1) * GAP;
 
   const selectedComment =
     selected && selected.comment && selected.commentRevealed ? selected.comment : null;
@@ -35,7 +37,7 @@ export function TastingMap({ tray }: { tray: Tray }) {
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         width="100%"
         role="group"
-        aria-label="Tasting map, 5 by 5 tray"
+        aria-label={`Tasting map, ${GRID} by ${GRID} tray`}
         style={{ display: 'block', maxWidth: 360 }}
       >
         {tray.cells.map((cell) => {

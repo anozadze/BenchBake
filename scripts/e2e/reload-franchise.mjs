@@ -170,8 +170,7 @@ async function playTunedRound(page) {
   await waitBakeDone(page);
   await gotoScene(page, 'Service Oven');
   await setSlider(page, 'Heat', 50);
-  await setSlider(page, 'Humidity', 0);
-  await setSlider(page, 'Fan', 100);
+  await setSlider(page, 'Fan', 100); // no Humidity dial on the Service Oven anymore
   await clickButtonByText(page, 'Bake a tray');
   await waitBakeDone(page);
   await gotoScene(page, 'Competition Kitchen');

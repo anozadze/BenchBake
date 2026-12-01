@@ -6,7 +6,7 @@ import {
   kitchenBakeUnits,
   type KitchenProfile,
 } from '../game/franchise';
-import type { OvenSettings } from '../game/simulation';
+import { OVEN_KNOBS } from '../game/simulation';
 import { Slider } from '../components/Slider';
 import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
@@ -48,11 +48,20 @@ function FreedomChoice({
   );
 }
 
-const OVEN_KNOBS: Array<{ key: keyof OvenSettings; label: string; hint: string }> = [
-  { key: 'heat', label: 'Oven heat', hint: 'Transferable: works in any oven' },
-  { key: 'humidity', label: 'Steam', hint: 'Less steam = drier air in the oven' },
-  { key: 'fan', label: 'Fan', hint: '“Fan on high” travels between kitchens' },
-];
+const CARD_KNOB_COPY: Record<string, { label: string; hint: string }> = {
+  heat: { label: 'Oven heat', hint: 'Transferable: works in any oven' },
+  fan: { label: 'Fan', hint: '“Fan on high” travels between kitchens' },
+};
+
+/**
+ * The card's oven knobs, derived from OVEN_KNOBS.service: the franchise
+ * kitchens bake mid-size service-era ovens, which have heat + fan only — no
+ * steam knob since the humidity rebalance (steam is Competition-only).
+ */
+const CARD_KNOBS = OVEN_KNOBS.service.map((key) => ({
+  key,
+  ...CARD_KNOB_COPY[key],
+}));
 
 /** One kitchen's card panel: choices + (when pinned) the settings sliders. */
 function KitchenCard({
@@ -94,7 +103,7 @@ function KitchenCard({
 
           {card.ovenSettings !== null && (
             <div style={{ display: 'grid', gap: 10, paddingLeft: 8 }}>
-              {OVEN_KNOBS.map((knob) => (
+              {CARD_KNOBS.map((knob) => (
                 <Slider
                   key={knob.key}
                   label={knob.label}

@@ -56,6 +56,8 @@ function winningTray(batter: BatterParams): Tray {
 const COMPENSATED: Record<KitchenId, OvenSettings> = {
   corner: { heat: 50, humidity: 0, fan: 100 },
   butter: { heat: 40, humidity: 0, fan: 100 },
+  // the Mill's damp-air identity moved to a weak-draft fan bias (−10) in the
+  // rebalance → compensate to the dial max (effective fan 90)
   mill: { heat: 50, humidity: 0, fan: 100 },
   sunny: { heat: 55, humidity: 0, fan: 85 },
 };
@@ -137,7 +139,7 @@ function bestCertificationAttempt(
     pinnedAtDials[profile.id] = exactCard(playerDials);
     compensatedAtDials[profile.id] = exactCard({
       heat: Math.max(0, Math.min(100, playerDials.heat - b.heat)),
-      humidity: Math.max(0, Math.min(100, playerDials.humidity - b.humidity)),
+      humidity: 0, // no steam knob on the kitchens' ovens
       fan: Math.max(0, Math.min(100, playerDials.fan - b.fan)),
     });
   }
@@ -179,7 +181,7 @@ function bestCertificationAttempt(
         }
       }
       if (best.cards[id].ovenSettings !== null) {
-        for (const dial of ['heat', 'humidity', 'fan'] as const) {
+        for (const dial of ['heat', 'fan'] as const) { // humidity is a no-op on service-era kitchens
           for (const d of DELTAS) {
             const trial = clone(best.cards);
             const settings = { ...(trial[id].ovenSettings as OvenSettings) };
@@ -312,30 +314,33 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
     // tray's MEAN, and the leftover noise mismatch is a FLOOR no card play
     // can beat (a hill-climb on that smooth landscape finds the true optimum,
     // so "never certifies" below is sound, not a search artifact).
-    // The measured fragile boundary is M09's original line: winners with
-    // evenness ≤ 70 NEVER certify under any card play — the review's
-    // converged deep searches (~5.6M bakes) put every probed ≤ 70 floor at
-    // ≤ 68, incl. off-ideal mixes. At evenness 75 the floor is a PER-RECIPE
-    // lottery (each recipe rolls its own noise alignment): off-ideal ev-75
-    // recipes CAN certify — pinned by the next tests — so the claim stops
-    // at ≤ 70 (round-4 review: the ≤ 75 line leaked there, three-way
-    // verified). Fragility lives in SPREADING (evenness), not in the mix: a
-    // slightly off-ideal recipe spread carefully is reproducible and may
-    // certify — honest, not a hole (M09's "mix ≥ 5 off" clause was
-    // single-binder-era language; retired in DECISIONS).
+    // RE-MEASURED under the "Service oven 3×3 + humidity rebalance"
+    // configuration (franchise kitchens bake 3×3 service trays; the player's
+    // 5×5 official tray aligns by center-out sampling; the edge→center doneness
+    // gap is size-invariant, EDGE_HEAT_BONUS_MAX). Converged multi-start
+    // searches (this guard's climb × 3 player-dial sets × iterations 1–3 ×
+    // 12–30 random restarts, cross-checked against a separate 30-restart
+    // measurement pass) put every legal winner at evenness ≤ 75 at a floor of
+    // ≤ 68 — NEVER certifying under any card play (closest legal-win floor 67
+    // vs the 70 gate: ideal split @ ev 70 at dials {55,10,85}). At evenness
+    // 80–85 the floor is a PER-RECIPE lottery (off-ideal mixes CAN certify —
+    // pinned by the next tests); evenness ≥ 90 certifies. The line moved UP
+    // from M09's ≤ 70 to ≤ 75: 9 pieces make the noise floor coarser, and the
+    // center-out alignment keeps the player tray's full noise (no smoothing),
+    // so the floor is structural and the claim is stronger than before.
     const fragileProbes: BatterParams[] = [
+      { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 75 },
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 70 }, // the e2e's fragile recipe
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 65 },
       { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 60 },
-      { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 70 },
-      { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 },
-      { chocolate: 40, flour: 35, eggs: 12, butter: 16, evenness: 60 },
-      // The review's strongest probed ≤ 70 recipes (deep-search floors 67–68)
-      // — the claim's edge, pinned where the margin is thinnest:
+      { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 75 },
+      { chocolate: 40, flour: 40, eggs: 12, butter: 13, evenness: 75 },
+      { chocolate: 40, flour: 35, eggs: 12, butter: 18, evenness: 75 },
       { chocolate: 45, flour: 35, eggs: 12, butter: 13, evenness: 70 },
       { chocolate: 40, flour: 40, eggs: 12, butter: 13, evenness: 70 },
       { chocolate: 40, flour: 35, eggs: 12, butter: 18, evenness: 70 },
       { chocolate: 40, flour: 35, eggs: 17, butter: 13, evenness: 70 },
+      { chocolate: 35, flour: 35, eggs: 12, butter: 13, evenness: 50 },
     ];
     // Player dial sets: the harness/TUNED set, the review's set, and a
     // cooler, humidity-free set a careful newcomer might dial.
@@ -361,44 +366,40 @@ describe('certification: the gate and the fragile-recipe payoff (emergent, not f
     }
   });
 
-  it('the measured boundary, pinned BOTH ways (round-4 review data points)', () => {
-    // All three certifying plays below were found by the review's deep
-    // searches and are reproduced here by the shipped climb; the must-not is
-    // the strongest probed ≤ 70 family (deep-search floor 68 — under the
-    // gate even there).
-    // Evenness 80: careful spreading JUST gets you there (iteration 3).
-    const atTheLine: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 80 };
-    expect(bestCertificationAttempt(atTheLine, 3).certified).toBe(true);
-    // The ev-75 per-recipe lottery winners (off-ideal mixes whose noise
-    // draw aligned) — they MUST certify, or the boundary story is wrong.
-    const choc38ev75: BatterParams = { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 75 };
-    expect(bestCertificationAttempt(choc38ev75, 1, { heat: 40, humidity: 20, fan: 85 }).certified).toBe(true);
-    const flour40ev75: BatterParams = { chocolate: 40, flour: 40, eggs: 12, butter: 13, evenness: 75 };
-    expect(bestCertificationAttempt(flour40ev75, 3, { heat: 55, humidity: 5, fan: 70 }).certified).toBe(true);
-    // The strongest probed ≤ 70 recipe must NOT certify.
-    const choc45ev70: BatterParams = { chocolate: 45, flour: 35, eggs: 12, butter: 13, evenness: 70 };
-    expect(bestCertificationAttempt(choc45ev70, 1).certified).toBe(false);
+  it('the measured boundary under the 3×3 rebalance, pinned BOTH ways', () => {
+    // Re-measured data points (converged multi-start search, this session):
+    // evenness ≥ 90 certifies comfortably; evenness ≤ 75 never does; at
+    // 80–85 off-ideal mixes CAN certify (per-recipe noise lottery) while the
+    // ideal split cannot — the certifying side is pinned so the boundary
+    // story cannot be silently lost.
+    const ev90: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 90 };
+    expect(bestCertificationAttempt(ev90, 1).certified).toBe(true); // 80/80 at TUNED
+    const ev75: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 75 };
+    expect(bestCertificationAttempt(ev75, 1).certified).toBe(false); // floor 64/64
+    expect(bestCertificationAttempt(ev75, 1, { heat: 55, humidity: 10, fan: 85 }).certified).toBe(false);
+    // The lottery side at ev 80 (off-ideal mix, noise draw aligned):
+    const choc38ev80: BatterParams = { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 80 };
+    const attempt = bestCertificationAttempt(choc38ev80, 1);
+    expect(attempt.certified).toBe(true); // 71/84 at TUNED in the measurement pass
+    expect(attempt.reproducibility).toBeGreaterThanOrEqual(70);
+    expect(attempt.fidelity).toBeGreaterThanOrEqual(70);
+    // …while the ideal split at the same evenness cannot (57/57 measured):
+    const idealEv80: BatterParams = { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 80 };
+    expect(bestCertificationAttempt(idealEv80, 1).certified).toBe(false);
   });
 
-  it('the review round-4 counter-play is pinned verbatim: choc 38 @ ev 75 certifies at iteration 1', () => {
-    // The reviewer's documented play (verified through the real gameReducer
-    // and the real UI at 70/70) — kept verbatim so the certifying side of
-    // the boundary story can never be silently lost.
-    const batter: BatterParams = { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 75 };
-    const dials: OvenSettings = { heat: 40, humidity: 20, fan: 85 };
-    const playerTray = runSimulation({ batter, settings: dials, oven: 'competition' });
-    const cards: Record<KitchenId, InstructionCard> = {
-      corner: { ovenSettings: { heat: 39, humidity: 0, fan: 70 }, mixExact: false, spreadExact: false },
-      butter: { ovenSettings: { heat: 28, humidity: 6, fan: 84 }, mixExact: true, spreadExact: false },
-      mill: { ovenSettings: { heat: 40, humidity: 0, fan: 71 }, mixExact: true, spreadExact: true },
-      sunny: { ovenSettings: { heat: 42, humidity: 0, fan: 62 }, mixExact: true, spreadExact: false },
-    };
-    const trays = KITCHENS.map((p) => runFranchiseKitchen(p, cards[p.id], 1, batter));
-    const s = evaluateCertification(playerTray, trays);
+  it('the rebalance lottery side is pinned: choc 38 @ ev 80 certifies at iteration 1 (TUNED)', () => {
+    // Under the 3×3 configuration the old round-4 counter-play (choc 38 @
+    // ev 75) no longer certifies (floor 59/45 measured); the certifying side
+    // of the boundary moved to ev 80 for off-ideal mixes. Pinned via the
+    // guard climb so it can never be silently lost.
+    const batter: BatterParams = { chocolate: 38, flour: 35, eggs: 12, butter: 13, evenness: 80 };
+    const playerTray = runSimulation({ batter, settings: TUNED, oven: 'competition' });
     expect(playerTray.diagnostics.meanScore!).toBeGreaterThanOrEqual(WIN_BAR);
-    expect(s.certified).toBe(true);
-    expect(s.reproducibility).toBe(70);
-    expect(s.fidelity).toBe(70);
+    const attempt = bestCertificationAttempt(batter, 1, TUNED);
+    expect(attempt.certified).toBe(true);
+    expect(attempt.reproducibility).toBeGreaterThanOrEqual(CERTIFICATION_THRESHOLDS.reproducibility);
+    expect(attempt.fidelity).toBeGreaterThanOrEqual(CERTIFICATION_THRESHOLDS.fidelity);
   });
 
   it('dial nudges cannot re-roll a kitchen\'s noise (the structural floor, regression-pinned)', () => {

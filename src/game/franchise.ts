@@ -234,8 +234,11 @@ export const KITCHENS: KitchenProfile[] = [
     id: 'corner',
     name: 'The Corner Crumb',
     emoji: '🧼',
-    equipmentBias: { heat: 0, humidity: 0, fan: 0 }, // the tidy reference kitchen
-    habitSettings: { heat: 50, humidity: 10, fan: 60 },
+    // the tidy reference kitchen (humidity fields are 0: steam is a
+    // Competition-only knob since the Service-oven rebalance, and these
+    // kitchens bake mid-size service ovens)
+    equipmentBias: { heat: 0, humidity: 0, fan: 0 },
+    habitSettings: { heat: 50, humidity: 0, fan: 60 },
     habitBatterDrift: {},
     habitEvenness: 88,
     houseLine: 'We measured everything twice, like always.',
@@ -257,7 +260,7 @@ export const KITCHENS: KitchenProfile[] = [
     // The old steady oven runs hot; combined with their "few extra minutes"
     // house rule, free hands will over-bake.
     equipmentBias: { heat: 10, humidity: 0, fan: 0 },
-    habitSettings: { heat: 55, humidity: 10, fan: 30 },
+    habitSettings: { heat: 55, humidity: 0, fan: 30 },
     habitBatterDrift: { butter: 16 }, // "we always add the extra knob of butter"
     habitEvenness: 80,
     houseLine: 'We always give it a few extra minutes — house rule.',
@@ -276,9 +279,13 @@ export const KITCHENS: KitchenProfile[] = [
     id: 'mill',
     name: 'The Old Mill Oven',
     emoji: '🌾',
-    // Damp old building + a big wobbly mixer: humidity bias, uneven spreading.
-    equipmentBias: { heat: 0, humidity: 12, fan: 0 },
-    habitSettings: { heat: 45, humidity: 30, fan: 40 },
+    // Damp old building + a big wobbly mixer. Since the Service-oven
+    // rebalance humidity is a Competition-only knob, so the Mill's damp-air
+    // identity is remapped to a WEAK DRAFT (fan −10 bias: less air movement →
+    // the dense-batter interior lag stays high → trays run shy/raw in the
+    // middle, same signature as before); uneven spreading stays via the mixer.
+    equipmentBias: { heat: 0, humidity: 0, fan: -10 },
+    habitSettings: { heat: 45, humidity: 0, fan: 35 },
     habitBatterDrift: { flour: 10 }, // "a little extra flour, for the altitude"
     habitEvenness: 58,
     houseLine: 'Our mixer does what it wants, but it has never let us down.',
@@ -299,7 +306,7 @@ export const KITCHENS: KitchenProfile[] = [
     emoji: '🌅',
     // Modern airy fan oven: strong fan, gentler heat.
     equipmentBias: { heat: -5, humidity: 0, fan: 15 },
-    habitSettings: { heat: 40, humidity: 15, fan: 85 },
+    habitSettings: { heat: 40, humidity: 0, fan: 85 },
     habitBatterDrift: { chocolate: -8, butter: -8 }, // "we whip it light on high"
     habitEvenness: 84,
     houseLine: 'We crank the fan — bakes twice as fast, we swear by it.',
@@ -506,7 +513,9 @@ export function runFranchiseKitchen(
   const request: RunRequest = {
     batter,
     settings,
-    oven: 'service', // a realistic mid-size oven; stress is a Phase 1 concept
+    // a realistic mid-size oven — the Service Oven, whose tray is 3×3 since
+    // the owner's rebalance (humidity is inert here: competition-only knob)
+    oven: 'service',
     seed: kitchenSeed(profile, iteration, playerBatter),
   };
   const tray = runSimulation(request);

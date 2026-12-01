@@ -11,7 +11,7 @@ import { OvenIllustration, phaseFromCountdown } from '../components/OvenIllustra
 import { TastingMap } from '../components/TastingMap';
 import { Slider } from '../components/Slider';
 import { PixelIcon } from '../components/pixel';
-import { ROUND_TIME_RATIO, type OvenSettings } from '../game/simulation';
+import { OVEN_KNOBS, ROUND_TIME_RATIO } from '../game/simulation';
 import { MEA_TEXT_MAX, buildProtocolSheet, protocolSheetLines } from '../game/mea';
 
 import { playCue } from '../game/audio';
@@ -22,32 +22,30 @@ function mmss(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-/** Same three dials as the Service Oven — but here they are set BLIND. */
-const COMPETITION_SLIDERS: Array<{
-  key: keyof OvenSettings;
-  label: string;
-  hint: string;
-  icon: string;
-}> = [
-  {
-    key: 'heat',
+/**
+ * The Competition Kitchen's dial rows, derived from OVEN_KNOBS.competition —
+ * heat + humidity + fan, set BLIND. This is the ONLY oven with a steam knob
+ * since the humidity rebalance (the Service Oven's dial set has heat + fan).
+ */
+const DIAL_COPY: Record<string, { label: string; hint: string; icon: string }> = {
+  heat: {
     label: 'Heat',
     hint: 'More heat bakes faster — and burns faster.',
     icon: '🔥',
   },
-  {
-    key: 'humidity',
+  humidity: {
     label: 'Humidity',
     hint: 'Moist air slows the bake — sogginess creeps in.',
     icon: '💧',
   },
-  {
-    key: 'fan',
+  fan: {
     label: 'Fan',
     hint: 'The fan pushes hot air around — it evens things out.',
     icon: '🌀',
   },
-];
+};
+
+const COMPETITION_SLIDERS = OVEN_KNOBS.competition.map((key) => ({ key, ...DIAL_COPY[key] }));
 
 /**
  * CompetitionKitchen — the sanctioned DARK scene (STYLE.md §3: --oven-dark /

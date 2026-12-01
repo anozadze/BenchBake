@@ -14,7 +14,12 @@ import {
   RECIPE_TOLERANCE,
   ROUND_BUDGET,
   ROUND_TIME_RATIO,
-  TRAY_SIZE,
+  OVEN_KNOBS,
+  TRAY_SIZE_BY_OVEN,
+  gridSizeOfTray,
+  trayScoresOnGrid,
+  traySize,
+  effectiveOvenSettings,
   canAfford,
   crumblePenalty,
   detectCompetitionGambler,
@@ -96,7 +101,8 @@ describe('determinism', () => {
     };
     const a = runSimulation(req);
     const b = runSimulation(req);
-    expect(a.seed).toBe(deriveSeed(req.batter, req.settings, req.oven, 0));
+    // the derived seed sees the EFFECTIVE settings (Service humidity is zeroed)
+    expect(a.seed).toBe(deriveSeed(req.batter, effectiveOvenSettings(req.oven, req.settings), req.oven, 0));
     expect(JSON.stringify(a)).toBe(JSON.stringify(b));
   });
 
@@ -117,19 +123,26 @@ describe('determinism', () => {
 /* ------------------------------------------------------------- tray shape */
 
 describe('tray shape and ranges', () => {
-  it('returns a 5×5 row-major tray with 0–100 scores', () => {
+  it('returns an oven-sized row-major tray with 0–100 scores (Service 3×3, Competition 5×5)', () => {
+    // Owner rebalance: the Service Oven bakes a 3×3 tray (9 positions).
     const tray = runSimulation(serviceRun());
-    expect(tray.cells).toHaveLength(TRAY_SIZE * TRAY_SIZE);
+    expect(TRAY_SIZE_BY_OVEN.service).toBe(3);
+    expect(tray.cells).toHaveLength(9);
+    expect(gridSizeOfTray(tray)).toBe(3);
     tray.cells.forEach((cell, i) => {
-      expect(cell.row).toBe(Math.floor(i / TRAY_SIZE));
-      expect(cell.col).toBe(i % TRAY_SIZE);
+      expect(cell.row).toBe(Math.floor(i / 3));
+      expect(cell.col).toBe(i % 3);
       if (cell.score !== null) {
         expect(cell.score).toBeGreaterThanOrEqual(0);
         expect(cell.score).toBeLessThanOrEqual(100);
         expect(Number.isFinite(cell.score)).toBe(true);
       }
     });
-    expect(tray.diagnostics.bakedCells).toBe(25);
+    expect(tray.diagnostics.bakedCells).toBe(9);
+    // The Competition Kitchen keeps the large 5×5 tray.
+    const big = runSimulation({ ...serviceRun(), oven: 'competition' });
+    expect(big.cells).toHaveLength(25);
+    expect(big.diagnostics.bakedCells).toBe(25);
   });
 
   it('comments always come from the fixed vocabulary', () => {
@@ -175,7 +188,7 @@ describe('oven models', () => {
       expect(cell.comment).toBeNull();
     }
 
-    const center = tray.cells[2 * TRAY_SIZE + 2];
+    const center = tray.cells[2 * traySize('test') + 2];
     expect(center.score).toBeCloseTo(recipeScore(batter), 10); // idealized: pure recipe quality
     expect(center.commentRevealed).toBe(true); // glass door: full insight
 
@@ -186,7 +199,7 @@ describe('oven models', () => {
       oven: 'test',
       seed: 42,
     });
-    expect(other.cells[2 * TRAY_SIZE + 2].score).toBe(center.score);
+    expect(other.cells[2 * traySize('test') + 2].score).toBe(center.score);
   });
 
   it('Competition Kitchen: realistic tray but NO gauges — zero comments revealed', () => {
@@ -210,15 +223,16 @@ describe('oven models', () => {
     const even = runSimulation(serviceRun({ batter: { ...GOOD_BATTER, evenness: 100 } }));
     // Noise amplitude is exactly 0, so cells only differ by edge distance:
     // cells in the same ring must have byte-identical scores.
+    const size = traySize('service'); // 3×3 Service tray → rings 0 (edge) and 1 (center)
     const byRing = new Map<number, number[]>();
     for (const cell of even.cells) {
-      const ring = Math.min(cell.row, cell.col, 4 - cell.row, 4 - cell.col);
+      const ring = Math.min(cell.row, cell.col, size - 1 - cell.row, size - 1 - cell.col);
       byRing.set(ring, [...(byRing.get(ring) ?? []), cell.score as number]);
     }
     for (const scores of byRing.values()) {
       expect(new Set(scores).size).toBe(1);
     }
-    expect(byRing.size).toBe(3); // edge ring, middle ring, center
+    expect(byRing.size).toBe(2); // edge ring + center on a 3×3 tray
   });
 });
 
@@ -270,7 +284,9 @@ describe('failure states are reachable and detectable', () => {
   it('"Crowded Tray": rushed, untuned Service Oven run → raw, uneven tray', () => {
     const req = serviceRun({
       batter: { chocolate: 80, flour: 80, eggs: 10, butter: 10, evenness: 30 }, // dense, untuned
-      settings: { heat: 54, humidity: 50, fan: 0 },
+      // humidity is inert on the Service Oven since the rebalance (competition-only
+      // knob) — the cold oven + rush alone must produce the raw tray:
+      settings: { heat: 0, humidity: 100, fan: 0 },
       serviceStress: 85, // the dinner rush
     });
     const tray = runSimulation(req);
@@ -355,15 +371,17 @@ describe('M17 butter/eggs split — per-knob effects', () => {
   });
 
   it('butter rich + wet air + under-baked → soggy-base pressure (wet share uses butter only)', () => {
-    // Short-but-not-raw interior (14.7 < RAW_CENTER_COMMENT_MIN 15), humid
-    // air; only the butter-heavy batter crosses SOGGY_COMMENT_MIN.
+    // Short-but-not-raw interior (13.2 < RAW_CENTER_COMMENT_MIN 15), humid
+    // air; only the butter-heavy batter crosses SOGGY_COMMENT_MIN. Humidity
+    // is a Competition-only knob since the rebalance, so this runs in the
+    // big oven (5×5, where the steam dial still lives).
     const dense: BatterParams = { chocolate: 40, flour: 60, eggs: 12, butter: 0, evenness: 100 };
     const wetAir: OvenSettings = { heat: 72, humidity: 100, fan: 50 };
-    const lean = runSimulation({ batter: dense, settings: wetAir, oven: 'service', seed: 5 });
+    const lean = runSimulation({ batter: dense, settings: wetAir, oven: 'competition', seed: 5 });
     const rich = runSimulation({
       batter: { ...dense, butter: 40 },
       settings: wetAir,
-      oven: 'service',
+      oven: 'competition',
       seed: 5,
     });
     const soggy = (t: Tray) => t.cells.filter((c) => c.comment === CELL_COMMENTS.soggyBase).length;
@@ -395,5 +413,47 @@ describe('M17 butter/eggs split — per-knob effects', () => {
     const t3 = runSimulation({ batter: b, settings: TUNED, oven: 'service', seed: 3 });
     expect(JSON.stringify(t1)).toBe(JSON.stringify(t2));
     expect(JSON.stringify(t1)).not.toBe(JSON.stringify(t3));
+  });
+});
+
+/* ------------------------------------- "Service oven 3×3 + humidity rebalance" */
+
+describe('rebalance: per-oven tray sizes and knob sets', () => {
+  it('OVEN_KNOBS: Service has heat + fan only; Competition keeps humidity; Test none', () => {
+    expect([...OVEN_KNOBS.service]).toEqual(['heat', 'fan']);
+    expect([...OVEN_KNOBS.competition]).toEqual(['heat', 'humidity', 'fan']);
+    expect(OVEN_KNOBS.test).toHaveLength(0);
+  });
+
+  it('humidity is inert outside the Competition Kitchen: identical Service trays and seeds', () => {
+    const dry = serviceRun({ settings: { heat: 55, humidity: 0, fan: 50 }, seed: 777 });
+    const wet = serviceRun({ settings: { heat: 55, humidity: 100, fan: 50 }, seed: 777 });
+    expect(JSON.stringify(runSimulation(wet))).toBe(JSON.stringify(runSimulation(dry)));
+    // …also without an explicit seed: the derived seed must not see the value.
+    const a = serviceRun({ settings: { heat: 55, humidity: 0, fan: 50 } });
+    const b = serviceRun({ settings: { heat: 55, humidity: 100, fan: 50 } });
+    delete a.seed;
+    delete b.seed;
+    expect(runSimulation(a).seed).toBe(runSimulation(b).seed);
+    expect(JSON.stringify(runSimulation(a))).toBe(JSON.stringify(runSimulation(b)));
+  });
+
+  it('humidity still matters in the Competition Kitchen', () => {
+    const batter: BatterParams = { ...GOOD_BATTER, evenness: 80 };
+    const dry = runSimulation({ batter, settings: { heat: 60, humidity: 0, fan: 50 }, oven: 'competition', seed: 42 });
+    const wet = runSimulation({ batter, settings: { heat: 60, humidity: 100, fan: 50 }, oven: 'competition', seed: 42 });
+    expect(JSON.stringify(dry)).not.toBe(JSON.stringify(wet));
+  });
+
+  it('trayScoresOnGrid: identity at the same size; center-out sampling when reducing 5×5 → 3×3', () => {
+    const tray = runSimulation({ batter: GOOD_BATTER, settings: CALM_SETTINGS, oven: 'competition', seed: 99 });
+    expect(trayScoresOnGrid(tray, 5)).toEqual(tray.cells.map((c) => c.score));
+    const reduced = trayScoresOnGrid(tray, 3);
+    expect(reduced).toHaveLength(9);
+    // 5→3 samples source rows/cols {0, 2, 4}: corner↔corner, center↔center.
+    const src = (r: number, c: number) => tray.cells[r * 5 + c].score as number;
+    expect(reduced[1 * 3 + 1]).toBe(src(2, 2)); // center ↔ center
+    expect(reduced[0]).toBe(src(0, 0)); // corner ↔ corner
+    expect(reduced[2]).toBe(src(0, 4)); // edge-mid ↔ edge-mid
   });
 });

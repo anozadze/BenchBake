@@ -88,7 +88,7 @@ function run(base: GameState, ...actions: GameAction[]): GameState {
   return actions.reduce(gameReducer, base);
 }
 
-/** Mean score of a tray's baked cells (trays from kitchens always bake 25). */
+/** Mean score of a tray's baked cells (kitchen ovens are Service-era: 3×3 = 9 baked cells). */
 function meanOf(tray: Tray): number {
   return tray.diagnostics.meanScore ?? 0;
 }
@@ -153,7 +153,7 @@ describe('franchise: profile × card × recipe card → tray', () => {
   it('kitchens report every comment they saw (visibility is the kitchen\'s data, not the oven\'s)', () => {
     const tray = runFranchiseKitchen(kitchenProfile('mill'), freeCard(), 1, WINNING_BATTER);
     const baked = tray.cells.filter((c) => c.score !== null);
-    expect(baked.length).toBe(25);
+    expect(baked.length).toBe(9); // service-era kitchen oven → 3×3 tray
     expect(baked.every((c) => c.commentRevealed)).toBe(true);
   });
 });
@@ -168,9 +168,14 @@ describe('franchise: the card tension (freedom vs. exactness)', () => {
       expect(settings.heat).toBe(
         Math.min(100, Math.max(0, WINNING_SETTINGS.heat + profile.equipmentBias.heat)),
       );
+      // Humidity passes through the transform but is inert in the sim for
+      // service-era ovens (competition-only knob since the rebalance); all
+      // kitchen biases now carry humidity 0, and the Mill's damp-air identity
+      // moved to a weak-draft fan bias (−10).
       expect(settings.humidity).toBe(
         Math.min(100, Math.max(0, WINNING_SETTINGS.humidity + profile.equipmentBias.humidity)),
       );
+      expect(profile.equipmentBias.humidity).toBe(0);
       expect(settings.fan).toBe(
         Math.min(100, Math.max(0, WINNING_SETTINGS.fan + profile.equipmentBias.fan)),
       );
@@ -338,7 +343,7 @@ describe('store: Phase 2 actions', () => {
     for (const id of kitchenIds()) {
       const r = filed.runs[id];
       expect(r.tray).not.toBeNull();
-      expect(r.tray!.diagnostics.bakedCells).toBe(25);
+      expect(r.tray!.diagnostics.bakedCells).toBe(9);
       expect(r.comments.length).toBeGreaterThanOrEqual(1);
       expect(r.comments[0]).toBe(kitchenProfile(id).houseLine);
     }

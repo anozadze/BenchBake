@@ -21,11 +21,11 @@ Build an iterative, playable prototype as a **React Canvas** (load the project-l
 ## Simulation model (first version)
 
 Batter parameters (0–100 each): chocolate (active), flour (structure), butter/eggs (binder/moisture), plus spreading evenness (0–100).
-Tray = 5×5 grid. Each cell's score depends on:
+Tray = grid per oven: 5×5 (25 cells) for the Competition Kitchen, 3×3 (9 cells) for the Service Oven, 5×5 display grid with one baked piece for the Test Oven (owner rebalance, 2026-11-30 "Service oven 3×3 + humidity rebalance"). Each cell's score depends on:
 - distance to tray edge (edge cells bake faster),
 - batter density vs. oven heat (dense batter + high heat → raw center / burnt surface; open batter → even doneness),
 - spreading evenness (local deviations scale cell-level noise),
-- oven type multipliers: Test Oven = single idealized center cell only; Service Oven = realistic with adjustable heat/humidity/fan and partial visibility of comments; Competition Kitchen = realistic, no gauges, high time cost.
+- oven type multipliers: Test Oven = single idealized center cell only; Service Oven = realistic 3×3 tray with adjustable heat/fan (no humidity — that knob belongs to the big oven) and partial visibility of comments; Competition Kitchen = realistic 5×5 tray, no gauges, high time cost, adjustable heat/humidity/fan blind.
 
 Keep the formulas simple, transparent, and tweakable in ONE well-commented module (`simulation.ts`).
 

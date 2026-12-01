@@ -190,6 +190,18 @@ export const STARTING_OVEN_SETTINGS: OvenSettings = {
   fan: 50,
 };
 
+/**
+ * Starting dials for the Service Oven after the humidity rebalance (owner
+ * order): the Service dial set has NO steam knob, so its humidity is 0 —
+ * inert by construction (the sim only applies humidity to the Competition
+ * Kitchen). The Competition Kitchen keeps STARTING_OVEN_SETTINGS above.
+ */
+export const STARTING_SERVICE_SETTINGS: OvenSettings = {
+  heat: STARTING_OVEN_SETTINGS.heat,
+  humidity: 0,
+  fan: STARTING_OVEN_SETTINGS.fan,
+};
+
 /** Evenness below which the insight text warns about patchy spreading. */
 const EVENNESS_WARN_BELOW = 50;
 
@@ -301,7 +313,11 @@ export interface GameState {
   phase: GamePhase;
   /** Batter the player is currently tuning (0–100 per knob). */
   batter: BatterParams;
-  /** Heat/humidity/fan for the Service and Competition ovens. */
+  /**
+   * Oven dials: the Service Oven has heat + fan (no humidity — Competition-
+   * only knob since the rebalance; its stored humidity is always 0), the
+   * Competition Kitchen has heat + humidity + fan.
+   */
   ovenSettings: Record<AdjustableOven, OvenSettings>;
   /** Latest tray per oven (a new run replaces the oven's previous tray). */
   trays: Partial<Record<OvenKind, Tray>>;
@@ -391,7 +407,10 @@ export interface GameState {
 export type GameAction =
   /** Set one batter knob; the value is clamped to 0–100. */
   | { type: 'setBatter'; key: keyof BatterParams; value: number }
-  /** Set one heat/humidity/fan knob of the Service or Competition oven. */
+  /**
+   * Set one dial of the Service (heat/fan) or Competition (heat/humidity/fan)
+   * oven. A humidity set on the Service oven is a no-op (no steam knob).
+   */
   | { type: 'setOvenSetting'; oven: AdjustableOven; key: keyof OvenSettings; value: number }
   /**
    * Begin a run in the given oven: deducts the oven's full time cost from the
@@ -449,7 +468,10 @@ export type GameAction =
   | { type: 'openCardEditor' }
   /** Pin or free one kitchen's oven settings ("my settings" vs "their habits"). */
   | { type: 'setCardOvenPinned'; kitchen: KitchenId; pinned: boolean }
-  /** Set one heat/humidity/fan knob on one kitchen's instruction card. */
+  /**
+   * Set one dial (heat/fan — the kitchens' service-era ovens have no steam
+   * knob) on one kitchen's instruction card. Humidity sets are a no-op.
+   */
   | { type: 'setCardOvenSetting'; kitchen: KitchenId; key: keyof OvenSettings; value: number }
   /** Pin or free one kitchen's mix ("follow my recipe card" vs their habit). */
   | { type: 'setCardMixExact'; kitchen: KitchenId; exact: boolean }
@@ -557,7 +579,7 @@ export function createInitialState(): GameState {
     nameDecided: false,
     batter: { ...STARTING_BATTER },
     ovenSettings: {
-      service: { ...STARTING_OVEN_SETTINGS },
+      service: { ...STARTING_SERVICE_SETTINGS }, // no steam knob (humidity rebalance)
       competition: { ...STARTING_OVEN_SETTINGS },
     },
     trays: {},
@@ -712,6 +734,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'setOvenSetting': {
+      // Humidity rebalance guard: the Service Oven has no steam knob, so a
+      // humidity set on it is a no-op (the stored value stays 0 — the sim
+      // ignores humidity outside the Competition Kitchen anyway).
+      if (action.oven === 'service' && action.key === 'humidity') return state;
       return {
         ...state,
         ovenSettings: {
@@ -976,8 +1002,14 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return withCard(franchise, state, action.kitchen, {
         ...card,
         // Pinning carries the recipe card's settings in as the starting point.
+        // Humidity rebalance: cards pin a mid-size (service-era) kitchen oven,
+        // which has no steam knob — the steam value is dropped (0) here too.
         ovenSettings: action.pinned
-          ? (card.ovenSettings ?? { ...franchise.playerSettings })
+          ? (card.ovenSettings ?? {
+              heat: franchise.playerSettings.heat,
+              humidity: 0,
+              fan: franchise.playerSettings.fan,
+            })
           : null,
       });
     }
@@ -987,6 +1019,9 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       if (!franchise || franchise.stage !== 'cardEditor') return state;
       const card = franchise.cards[action.kitchen];
       if (!card.ovenSettings) return state; // freedom allowed: nothing to set
+      // No steam knob on the kitchens' service-era ovens: humidity sets on a
+      // card are a no-op (stored value stays 0), same rule as the Service oven.
+      if (action.key === 'humidity') return state;
       return withCard(franchise, state, action.kitchen, {
         ...card,
         ovenSettings: {
@@ -1270,11 +1305,18 @@ function asClampedNumber(value: unknown, fallback: number): number {
     : fallback;
 }
 
-function asOvenSettings(value: unknown): OvenSettings {
+/**
+ * Validate one oven's stored settings. Humidity rebalance migration rule
+ * (documented in DECISIONS.md): humidity is a Competition-Kitchen-only knob
+ * now, so a Service oven's stored humidity is DROPPED (coerced to 0) — the
+ * value is inert in the sim but keeping it would be a lie in the save; the
+ * Competition Kitchen's humidity passes through unchanged.
+ */
+function asOvenSettings(value: unknown, oven: AdjustableOven): OvenSettings {
   const o = (typeof value === 'object' && value !== null ? value : {}) as Record<string, unknown>;
   return {
     heat: asClampedNumber(o.heat, 0),
-    humidity: asClampedNumber(o.humidity, 0),
+    humidity: oven === 'competition' ? asClampedNumber(o.humidity, 0) : 0,
     fan: asClampedNumber(o.fan, 0),
   };
 }
@@ -1347,8 +1389,8 @@ export function coerceGameState(raw: unknown): GameState | null {
   const settingsRaw = asPlainObject(r.ovenSettings);
   if (!settingsRaw.service || !settingsRaw.competition) return null;
   const ovenSettings: Record<AdjustableOven, OvenSettings> = {
-    service: asOvenSettings(settingsRaw.service),
-    competition: asOvenSettings(settingsRaw.competition),
+    service: asOvenSettings(settingsRaw.service, 'service'), // humidity dropped → 0 (migration rule above)
+    competition: asOvenSettings(settingsRaw.competition, 'competition'),
   };
 
   const clockRaw = asPlainObject(r.clock);
@@ -1501,7 +1543,19 @@ export function coerceGameState(raw: unknown): GameState | null {
       ) {
         return null;
       }
-      return { ovenSettings: s as unknown as OvenSettings, mixExact: c.mixExact, spreadExact: c.spreadExact };
+      // Humidity rebalance migration: instruction cards pin a mid-size
+      // (service-era) kitchen oven, which has no steam knob — a carried-over
+      // humidity value coerces to 0 (dropped), exactly like the Service
+      // oven's own settings above.
+      return {
+        ovenSettings: {
+          heat: asClampedNumber(s.heat, 0),
+          humidity: 0,
+          fan: asClampedNumber(s.fan, 0),
+        },
+        mixExact: c.mixExact,
+        spreadExact: c.spreadExact,
+      };
     };
     const asRun = (value: unknown): FranchiseRun | null => {
       const run = asPlainObject(value);
