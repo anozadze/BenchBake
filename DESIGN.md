@@ -36,8 +36,8 @@ A tray of brownies is the game's "catalyst layer":
 ## The three setups (all usable in parallel each round)
 
 - **Test Oven (= RDE):** small precision oven, one ramekin, built-in thermometer and glass door. One idealized piece, near-instant, full insight into why it turned out as it did. Fast screening with limited meaning for the final.
-- **Service Oven (= GDE):** the game's centerpiece. Mid-size oven baking a real tray under realistic service stress: adjustable heat, humidity and fan, visible timer, a window to peek through. Moderate time cost. Failures here are diagnosable via structured notes ("center raw, surface dry").
-- **Competition Kitchen (= MEA):** big professional unit, full banquet output, no gauges, no window. Eats most of the round's time. The only equipment whose tray the jury officially counts in the final.
+- **Service Oven (= GDE):** the game's centerpiece. Mid-size oven baking a real 3×3 tray under realistic service stress: adjustable heat and fan (humidity belongs to the big oven), visible timer, a window to peek through. Moderate time cost. Failures here are diagnosable via structured notes ("center raw, surface dry").
+- **Competition Kitchen (= MEA):** big professional unit, full banquet 5×5 output, no gauges, no window. The only oven with a humidity (steam) knob. Eats most of the round's time. The only equipment whose tray the jury officially counts in the final.
 
 ## Core loop (Phase 1)
 

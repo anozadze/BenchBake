@@ -10,10 +10,12 @@ import {
   CELL_COMMENTS,
   IDEAL_RECIPE,
   ROUND_TIME_RATIO,
+  runSimulation,
   type BatterParams,
   type OvenKind,
   type Tray,
 } from './simulation';
+import { juryVerdict } from './jury';
 import { ROUND_BUDGET } from './simulation';
 import {
   OVEN_RUN_SECONDS,
@@ -101,9 +103,21 @@ describe('reducer: setBatter and setOvenSetting', () => {
     );
     expect(s.ovenSettings.service.heat).toBe(100);
     expect(s.ovenSettings.service.fan).toBe(0);
-    expect(s.ovenSettings.service.humidity).toBe(createInitialState().ovenSettings.service.humidity);
     expect(s.ovenSettings.competition.humidity).toBe(44);
     expect(s.ovenSettings.competition.heat).toBe(createInitialState().ovenSettings.competition.heat);
+  });
+
+  it('humidity rebalance: the Service Oven has no steam knob — humidity sets on it are a no-op, Competition keeps it', () => {
+    const initial = createInitialState();
+    expect(initial.ovenSettings.service.humidity).toBe(0); // dropped knob starts at 0
+    expect(initial.ovenSettings.competition.humidity).toBe(30); // big oven keeps its steam dial
+    const s = run(
+      initial,
+      { type: 'setOvenSetting', oven: 'service', key: 'humidity', value: 88 },
+      { type: 'setOvenSetting', oven: 'competition', key: 'humidity', value: 88 },
+    );
+    expect(s.ovenSettings.service.humidity).toBe(0); // no-op: the knob does not exist
+    expect(s.ovenSettings.competition.humidity).toBe(88);
   });
 });
 
@@ -172,27 +186,25 @@ describe('reducer: time economy', () => {
     const tray = s.trays.service;
     expect(tray).toBeDefined();
     expect(tray!.oven).toBe('service');
-    expect(tray!.cells).toHaveLength(25);
+    expect(tray!.cells).toHaveLength(9); // Service Oven = 3×3 tray since the rebalance
     expect(s.lastOven).toBe('service');
     expect(s.runs.service).toBeUndefined();
 
-    // A realistic tray: all 25 cells baked.
-    expect(tray!.diagnostics.bakedCells).toBe(25);
+    // A realistic tray: all 9 cells baked.
+    expect(tray!.diagnostics.bakedCells).toBe(9);
   });
 
-  it('the Service Oven run uses the player’s heat/humidity/fan settings', () => {
+  it('the Service Oven run uses the player’s heat/fan settings (no humidity knob)', () => {
     const hot = completeRun(
       createInitialState(),
       'service',
       { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 100 },
-      { type: 'setOvenSetting', oven: 'service', key: 'humidity', value: 0 },
       { type: 'setOvenSetting', oven: 'service', key: 'fan', value: 0 },
     );
     const cool = completeRun(
       createInitialState(),
       'service',
       { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 10 },
-      { type: 'setOvenSetting', oven: 'service', key: 'humidity', value: 0 },
       { type: 'setOvenSetting', oven: 'service', key: 'fan', value: 0 },
     );
     // Hot oven: over-baked surfaces dominate. Cool oven: raw centers dominate.
@@ -208,9 +220,9 @@ describe('reducer: time economy', () => {
 
     const service = completeRun(createInitialState(), 'service');
     const revealedService = service.trays.service!.cells.filter((c) => c.commentRevealed);
-    // Seeded ~60% reveal rate: strictly between "none" and "all" for a 25-cell tray.
+    // Seeded ~60% reveal rate: strictly between "none" and "all" for the 9-cell Service tray.
     expect(revealedService.length).toBeGreaterThan(0);
-    expect(revealedService.length).toBeLessThan(25);
+    expect(revealedService.length).toBeLessThan(9);
 
     const competition = completeRun(createInitialState(), 'competition');
     expect(competition.trays.competition!.cells.every((c) => !c.commentRevealed)).toBe(true);
@@ -623,7 +635,6 @@ describe('failure states (M05 round logic)', () => {
       inQ2,
       'service',
       { type: 'setOvenSetting', oven: 'service', key: 'heat', value: 0 },
-      { type: 'setOvenSetting', oven: 'service', key: 'humidity', value: 0 },
       { type: 'setOvenSetting', oven: 'service', key: 'fan', value: 0 },
     );
     expect(landed.trays.service!.diagnostics.rawCenterCount).toBeGreaterThanOrEqual(5);
@@ -703,5 +714,87 @@ describe('baker avatar (full option matrix, presentation-only flag)', () => {
     expect(coerceGameState(garbage)!.avatar).toEqual(PRESETS[4].choice);
     garbage.avatar = 42; // out-of-range legacy index → clamped → last preset
     expect(coerceGameState(garbage)!.avatar).toEqual(PRESETS[5].choice);
+  });
+});
+
+/* ------- "Service oven 3×3 + humidity rebalance": save migration (coercion) ------- */
+
+describe('humidity rebalance: save coercion', () => {
+  it('an old save carrying a Service humidity value coerces it to 0 (dropped knob); Competition humidity is preserved', () => {
+    const legacy = JSON.parse(JSON.stringify(createInitialState())) as any;
+    legacy.ovenSettings.service.humidity = 77; // pre-rebalance save: the Service oven HAD a steam dial
+    legacy.ovenSettings.competition.humidity = 91; // the big oven keeps its steam dial
+    const back = coerceGameState(legacy);
+    expect(back).not.toBeNull();
+    expect(back!.ovenSettings.service.humidity).toBe(0); // dropped, per the documented rule
+    expect(back!.ovenSettings.competition.humidity).toBe(91); // preserved
+    expect(back!.ovenSettings.service.heat).toBe(legacy.ovenSettings.service.heat);
+    expect(back!.ovenSettings.service.fan).toBe(legacy.ovenSettings.service.fan);
+  });
+
+  it('a missing/garbage Service humidity coerces to 0, never rejects the save', () => {
+    const legacy = JSON.parse(JSON.stringify(createInitialState())) as any;
+    delete legacy.ovenSettings.service.humidity;
+    expect(coerceGameState(legacy)!.ovenSettings.service.humidity).toBe(0);
+    legacy.ovenSettings.service.humidity = 'wet';
+    expect(coerceGameState(legacy)!.ovenSettings.service.humidity).toBe(0);
+  });
+
+  it('an old 5×5 Service tray in a save still hydrates (historical trays render at their own size)', () => {
+    const s = completeRun(createInitialState(), 'service');
+    // Simulate a pre-rebalance save: a 25-cell service tray.
+    const legacy = JSON.parse(JSON.stringify(s)) as any;
+    legacy.trays.service = {
+      ...legacy.trays.service,
+      cells: Array.from({ length: 25 }, (_, i) => ({
+        row: Math.floor(i / 5),
+        col: i % 5,
+        score: 50,
+        comment: 'even crumb',
+        commentRevealed: i < 15,
+      })),
+      diagnostics: { ...legacy.trays.service.diagnostics, bakedCells: 25 },
+    };
+    const back = coerceGameState(legacy);
+    expect(back).not.toBeNull();
+    expect(back!.trays.service!.cells).toHaveLength(25); // kept as-is: history is honest
+  });
+
+  it('franchise cards in an old save coerce their pinned humidity to 0 (service-era kitchens have no steam knob)', () => {
+    // Build a real franchise state, then age it: give every pinned card a humidity value.
+    const won = run(
+      {
+        ...createInitialState(),
+        batter: { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 100 },
+        ovenSettings: {
+          service: { heat: 50, humidity: 0, fan: 100 },
+          competition: { heat: 50, humidity: 0, fan: 100 },
+        },
+        campaign: {
+          roundIndex: 2,
+          stage: 'campaignEnd',
+          outcome: { kind: 'won' },
+          history: [
+            {
+              roundIndex: 2,
+              roundLabel: 'The Final',
+              tray: runSimulation({ batter: { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 100 }, settings: { heat: 50, humidity: 0, fan: 100 }, oven: 'competition' }),
+              verdict: juryVerdict(runSimulation({ batter: { chocolate: 40, flour: 35, eggs: 12, butter: 13, evenness: 100 }, settings: { heat: 50, humidity: 0, fan: 100 }, oven: 'competition' })),
+              secondsSpent: 0,
+            },
+          ],
+        },
+      },
+      { type: 'enterFranchise' },
+      { type: 'openCardEditor' },
+      { type: 'setCardOvenPinned', kitchen: 'corner', pinned: true },
+    );
+    const legacy = JSON.parse(JSON.stringify(won)) as any;
+    legacy.franchise.cards.corner.ovenSettings.humidity = 66; // pre-rebalance card carried steam
+    legacy.franchise.playerSettings.humidity = 25; // competition-derived recipe card keeps it
+    const back = coerceGameState(legacy);
+    expect(back).not.toBeNull();
+    expect(back!.franchise!.cards.corner.ovenSettings!.humidity).toBe(0); // dropped on the card
+    expect(back!.franchise!.playerSettings.humidity).toBe(25); // the recipe card (big oven) keeps steam
   });
 });

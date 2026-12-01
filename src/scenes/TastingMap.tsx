@@ -5,7 +5,7 @@ import { Panel } from '../components/Panel';
 import { ChunkyButton } from '../components/ChunkyButton';
 import { CommentCard } from '../components/CommentCard';
 import { PixelIcon } from '../components/pixel';
-import type { OvenKind, Tray } from '../game/simulation';
+import { gridSizeOfTray, type OvenKind, type Tray } from '../game/simulation';
 
 /** Unique revealed comments with counts, in tray order. */
 function revealedComments(tray: Tray): Array<{ comment: string; count: number }> {
@@ -73,7 +73,8 @@ export function TastingMapScene({ onNavigate }: { onNavigate: (scene: string) =>
         <PixelIcon name="map" size={20} /> Tasting Map
       </h1>
       <p style={{ margin: '0 0 16px', color: 'var(--cocoa)', fontSize: 13 }}>
-        Your tray{available.length > 1 ? 's' : ''}, cut into 5×5 tasting pieces.
+        Your tray{available.length > 1 ? 's' : ''}, cut into {gridSizeOfTray(shown)}×{gridSizeOfTray(shown)}{' '}
+        tasting pieces.
       </p>
 
       {available.length > 1 && (

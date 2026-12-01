@@ -25,8 +25,9 @@
  *   - Dense batter + high heat → raw center / burnt surface; open batter → even doneness.
  *   - Low heat + wet batter + humid oven → soggy base (flooding analogy).
  *   - Spreading evenness scales cell-level noise (inhomogeneous spreading = noisy tray).
- *   - Test Oven: one idealized piece, full insight. Service Oven: realistic, peek
- *     (partial comments). Competition Kitchen: realistic, no gauges (no comments).
+ *   - Test Oven: one idealized piece, full insight. Service Oven: realistic 3×3
+ *     tray, peek (partial comments). Competition Kitchen: realistic 5×5 tray,
+ *     no gauges (no comments). Humidity is a Competition-only knob.
  *
  * Everything tunable is a named, commented constant in the TUNABLES section.
  * Scores are 0–100 everywhere (OWNER DECISION, no 1–5 scale in the sim).
@@ -84,7 +85,7 @@ export interface RunRequest {
   seed?: number;
 }
 
-/** One tray cell (5×5 grid, row-major). */
+/** One tray cell (grid size depends on the oven, row-major — see TRAY_SIZE_BY_OVEN). */
 export interface TrayCell {
   row: number;
   col: number;
@@ -118,12 +119,12 @@ export interface TrayDiagnostics {
   soggyBaseCount: number;
 }
 
-/** The result of one oven run: a 5×5 tray plus summary data. Pure data. */
+/** The result of one oven run: a tray plus summary data. Pure data. */
 export interface Tray {
   oven: OvenKind;
   /** The seed actually used (derived or caller-supplied) — reproducibility handle. */
   seed: number;
-  /** 25 cells, row-major (row 0 col 0 first). */
+  /** size² cells, row-major (row 0 col 0 first); size = TRAY_SIZE_BY_OVEN[oven]. */
   cells: TrayCell[];
   diagnostics: TrayDiagnostics;
 }
@@ -132,10 +133,71 @@ export interface Tray {
  * TUNABLES — every magic number lives here, commented. Tune in one place.
  * ========================================================================== */
 
-/** Tray size: 5×5 = 25 tasting cells (AGENT.md). */
-export const TRAY_SIZE = 5;
-/** Index of the middle ring for a 5×5 tray (center cell has ring distance 2). */
-export const CENTER_RING = 2;
+/**
+ * Tray edge length PER OVEN (owner order, "Service oven 3×3 + humidity
+ * rebalance" session): the Service Kitchen bakes a 3×3 tray (9 tasting
+ * positions), the Competition Kitchen keeps the large 5×5 tray (25), and the
+ * Test Oven keeps its 5×5 display grid with the single idealized center piece
+ * baked. With 9 positions each piece carries ~25/9 ≈ 2.8× the per-position
+ * weight of a 25-position map — the Service-oven scoring was re-measured and
+ * re-derived under this configuration (DECISIONS.md, same session).
+ */
+export const TRAY_SIZE_BY_OVEN: Record<OvenKind, number> = {
+  test: 5,
+  service: 3,
+  competition: 5,
+};
+
+/** Tray edge length for one oven. */
+export function traySize(oven: OvenKind): number {
+  return TRAY_SIZE_BY_OVEN[oven];
+}
+
+/** Index of the middle ring for an oven's tray (center cell ring distance). */
+export function centerRingOf(oven: OvenKind): number {
+  return Math.floor(traySize(oven) / 2);
+}
+
+/** Edge length of a tray's grid, derived from its cell count (rendering/alignment). */
+export function gridSizeOfTray(tray: Tray): number {
+  return Math.round(Math.sqrt(tray.cells.length));
+}
+
+/**
+ * The knobs each oven actually has (owner order: humidity is a feature of the
+ * LARGE oven only). The Test Oven self-regulates (no dials), the Service Oven
+ * has heat + fan, the Competition Kitchen keeps heat + humidity + fan.
+ */
+export const OVEN_KNOBS: Record<OvenKind, readonly (keyof OvenSettings)[]> = {
+  test: [],
+  service: ['heat', 'fan'],
+  competition: ['heat', 'humidity', 'fan'],
+} as const;
+
+/**
+ * Re-grid a tray onto a smaller square grid by CENTER-OUT SAMPLING: target
+ * cell (r, c) reads the source cell at (floor((r+0.5)·n/m), floor((c+0.5)·n/m)).
+ * For 5×5 → 3×3 that samples source rows/cols {0, 2, 4} — corner↔corner,
+ * edge↔edge, center↔center — so a big-oven tray and a Service-era 3×3 tray
+ * compare PIECE BY POSITION on the shared grid (Phase 2 compares the 5×5
+ * official tray with the 3×3 kitchen trays this way). Sampling (not
+ * averaging) keeps the source tray's full noise — the fragile-recipe floor
+ * must not be smoothed away by the alignment. Returns row-major scores
+ * (null when the sampled cell was not baked).
+ */
+export function trayScoresOnGrid(tray: Tray, size: number): (number | null)[] {
+  const n = gridSizeOfTray(tray);
+  if (n === size || size > n || size <= 0) return tray.cells.map((c) => c.score); // never upsample
+  const out: (number | null)[] = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const sr = Math.floor(((r + 0.5) * n) / size);
+      const sc = Math.floor(((c + 0.5) * n) / size);
+      out.push(tray.cells[sr * n + sc]?.score ?? null);
+    }
+  }
+  return out;
+}
 
 /**
  * The ideal brownie recipe on the 0–100 scales: a balanced fudgy-cakey mix
@@ -171,10 +233,15 @@ export const FAN_TO_DONENESS = 0.15;
 export const HUMIDITY_TO_DONENESS = 0.25;
 
 /**
- * Edge cells bake faster (DESIGN.md: crisp edges, gooey centers). Each ring
- * closer to the tray edge adds this much doneness; the center ring adds none.
+ * Edge cells bake faster (DESIGN.md: crisp edges, gooey centers). The edge →
+ * center doneness GAP is a fixed maximum (18 points) on EVERY tray size, so
+ * the position effect is identical per ring depth: a 5×5 tray steps 9 per
+ * ring (18 / 2 rings), the 3×3 Service tray puts the whole 18 on its single
+ * edge ring. Size-invariant by construction — that is what lets a 5×5 tray
+ * and a 3×3 tray speak the same per-piece language in Phase 2 comparisons
+ * ("Service oven 3×3" rebalance). 5×5/Competition behavior is unchanged.
  */
-export const EDGE_HEAT_BONUS_PER_RING = 9;
+export const EDGE_HEAT_BONUS_MAX = 18;
 
 /**
  * Dense batter (lots of chocolate + flour) blocks heat: the interior lags the
@@ -197,7 +264,9 @@ export const SOGGY_PENALTY_SCALE = 0.8; // wet + humid + under-baked (flooding)
 /** Wet-butter share and humidity that feed the soggy-base defect (M17: the
  *  wet share is BUTTER alone — eggs glue, they do not wet; the old combined
  *  binder knob split its soggy pressure onto butter, so the ideal mix's wet
- *  share drops from 0.25 to 0.13 and only butter-heavy mixes flood). */
+ *  share drops from 0.25 to 0.13 and only butter-heavy mixes flood). The
+ *  humidity term only ever sees the Competition Kitchen's steam knob — for
+ *  every other oven the effective humidity is 0 (see runSimulation). */
 export const SOGGY_HUMIDITY_FLOOR = 0.4;
 export const SOGGY_SHORT_CAP = 25; // soggy risk stops growing once clearly raw
 
@@ -234,6 +303,13 @@ export const NOISE_MULTIPLIER: Record<OvenKind, number> = {
   service: 1.0,
   competition: 1.3,
 };
+
+/**
+ * Humidity is a LARGE-oven-only feature (owner order, "Service oven 3×3 +
+ * humidity rebalance" session): only the Competition Kitchen has a steam
+ * knob (OVEN_KNOBS), and runSimulation zeroes the effective humidity for every
+ * other oven, so Service/Test trays — and their seeds — never depend on it.
+ */
 
 /** Service-stress ("Crowded Tray") effects: a rush cranks heat and unevenness. */
 export const STRESS_HEAT_BOOST = 12; // rushed bakers run the oven hotter
@@ -381,13 +457,13 @@ function normalize0to100(value: number, name: string): number {
   return clamp(value, 0, 100);
 }
 
-/** Ring distance from the tray edge: 0 = outer edge ring, 2 = center (5×5). */
-function ringDistance(row: number, col: number): number {
-  return Math.min(row, col, TRAY_SIZE - 1 - row, TRAY_SIZE - 1 - col);
+/** Ring distance from the tray edge: 0 = outer edge ring, max = center. */
+function ringDistance(row: number, col: number, size: number): number {
+  return Math.min(row, col, size - 1 - row, size - 1 - col);
 }
 
-function isEdgeCell(row: number, col: number): boolean {
-  return ringDistance(row, col) === 0;
+function isEdgeCell(row: number, col: number, size: number): boolean {
+  return ringDistance(row, col, size) === 0;
 }
 
 /** Population standard deviation of an array of numbers. */
@@ -445,9 +521,22 @@ function batterDensity(batter: BatterParams): number {
 /**
  * Surface doneness at one cell before density effects: oven heat/fan/humidity,
  * the edge bonus (edges bake faster) and service-stress heat.
+ * `settings.humidity` is the EFFECTIVE humidity: the humidity knob exists only
+ * on the Competition Kitchen (owner order) — every other oven bakes with dry
+ * air (humidity 0), so a stray humidity value can never change a Service tray.
  */
-function baseDoneness(settings: OvenSettings, row: number, col: number, stress: number): number {
-  const edgeBonus = (CENTER_RING - ringDistance(row, col)) * EDGE_HEAT_BONUS_PER_RING;
+function baseDoneness(
+  settings: OvenSettings,
+  row: number,
+  col: number,
+  stress: number,
+  size: number,
+  centerRing: number,
+): number {
+  const edgeBonus =
+    centerRing > 0
+      ? ((centerRing - ringDistance(row, col, size)) / centerRing) * EDGE_HEAT_BONUS_MAX
+      : 0;
   const stressHeat = (stress / 100) * STRESS_HEAT_BOOST;
   return (
     settings.heat * HEAT_TO_DONENESS +
@@ -468,12 +557,35 @@ function noiseSample(next: () => number): number {
  * ========================================================================== */
 
 /**
+ * The settings an oven actually bakes with: humidity applies to the
+ * Competition Kitchen only (owner order — the steam knob exists nowhere else),
+ * so every other oven's effective humidity is 0. Used for the doneness model
+ * AND the derived seed, so an inert humidity value can never move a Service
+ * tray or its seed.
+ */
+export function effectiveOvenSettings(oven: OvenKind, settings: OvenSettings): OvenSettings {
+  return {
+    heat: settings.heat,
+    humidity: oven === 'competition' ? settings.humidity : 0,
+    fan: settings.fan,
+  };
+}
+
+/**
  * Run one oven. Pure: same request (+seed) → byte-identical tray, always.
- * Returns the full 5×5 tray with scores, comments and comment visibility,
- * plus diagnostics for the failure-state detectors.
+ * Returns the oven-sized tray (TRAY_SIZE_BY_OVEN) with scores, comments and
+ * comment visibility, plus diagnostics for the failure-state detectors.
+ *
+ * Owner order ("Service oven 3×3 + humidity rebalance"):
+ *   - the Service Oven's tray is 3×3 (9 positions); Competition stays 5×5;
+ *   - humidity is a Competition-Kitchen-only feature: for every other oven
+ *     the effective humidity is 0 (the Service dial set has no steam knob),
+ *     so no stray humidity value can move a Service/Test tray or its seed.
  */
 export function runSimulation(request: RunRequest): Tray {
   const oven = request.oven;
+  const size = traySize(oven);
+  const centerRing = centerRingOf(oven);
   const batter: BatterParams = {
     chocolate: normalize0to100(request.batter.chocolate, 'batter.chocolate'),
     flour: normalize0to100(request.batter.flour, 'batter.flour'),
@@ -481,11 +593,12 @@ export function runSimulation(request: RunRequest): Tray {
     butter: normalize0to100(request.batter.butter, 'batter.butter'),
     evenness: normalize0to100(request.batter.evenness, 'batter.evenness'),
   };
-  const settings: OvenSettings = {
+  // Effective settings: humidity applies to the Competition Kitchen only.
+  const settings: OvenSettings = effectiveOvenSettings(oven, {
     heat: normalize0to100(request.settings.heat, 'settings.heat'),
     humidity: normalize0to100(request.settings.humidity, 'settings.humidity'),
     fan: normalize0to100(request.settings.fan, 'settings.fan'),
-  };
+  });
   const stress =
     oven === 'service'
       ? normalize0to100(request.serviceStress ?? 0, 'serviceStress')
@@ -516,13 +629,13 @@ export function runSimulation(request: RunRequest): Tray {
   let burntEdgeCount = 0;
   let soggyBaseCount = 0;
 
-  for (let row = 0; row < TRAY_SIZE; row++) {
-    for (let col = 0; col < TRAY_SIZE; col++) {
+  for (let row = 0; row < size; row++) {
+    for (let col = 0; col < size; col++) {
       // --- Test Oven idealization: ONE piece, the center cell, baked ideally.
       // (DESIGN.md: "One idealized piece, near-instant, full insight". The
       // precision oven self-regulates — settings are ignored, no edge effects,
       // no noise. Other ramekin slots stay empty: score/comment = null.)
-      if (oven === 'test' && !(row === CENTER_RING && col === CENTER_RING)) {
+      if (oven === 'test' && !(row === centerRing && col === centerRing)) {
         cells.push({ row, col, score: null, comment: null, commentRevealed: false });
         continue;
       }
@@ -538,8 +651,8 @@ export function runSimulation(request: RunRequest): Tray {
             ? CELL_COMMENTS.offBalance
             : goodComment(batter, row, col);
       } else {
-        // --- Realistic ovens (Service, Competition) -------------------------
-        const doneness = baseDoneness(settings, row, col, stress);
+        // --- Realistic ovens (Service 3×3, Competition 5×5) ----------------
+        const doneness = baseDoneness(settings, row, col, stress, size, centerRing);
         const interiorShort = Math.max(0, DONENESS_IDEAL - (doneness - lag)); // under-baked interior
         const surfaceOver = Math.max(0, doneness + surfaceLead - DONENESS_IDEAL); // over-baked surface
         // Soggy base: BUTTER (the ionomer/moisture) + humid oven + under-baked
@@ -570,6 +683,7 @@ export function runSimulation(request: RunRequest): Tray {
           batter,
           row,
           col,
+          size,
           interiorShort,
           surfaceOver,
           soggy,
@@ -635,6 +749,7 @@ function realisticComment(
   batter: BatterParams,
   row: number,
   col: number,
+  size: number,
   interiorShort: number,
   surfaceOver: number,
   soggy: number,
@@ -642,7 +757,7 @@ function realisticComment(
 ): string {
   if (interiorShort >= RAW_CENTER_COMMENT_MIN) return CELL_COMMENTS.rawCenter;
   if (surfaceOver >= BURNT_COMMENT_MIN) {
-    return isEdgeCell(row, col) ? CELL_COMMENTS.burntEdge : CELL_COMMENTS.dryCrumb;
+    return isEdgeCell(row, col, size) ? CELL_COMMENTS.burntEdge : CELL_COMMENTS.dryCrumb;
   }
   if (soggy >= SOGGY_COMMENT_MIN) return CELL_COMMENTS.soggyBase;
   if (crumble >= FALLS_APART_COMMENT_MIN) return CELL_COMMENTS.fallsApart;

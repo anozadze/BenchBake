@@ -63,9 +63,9 @@ export function FranchiseHandover() {
             <li>🧈 {Math.round(b.butter)} parts butter</li>
             <li>🥄 spreading evenness {Math.round(b.evenness)}/100</li>
             <li>
-              🔥 oven heat {Math.round(franchise.playerSettings.heat)} · steam{' '}
-              {Math.round(franchise.playerSettings.humidity)} · fan{' '}
-              {Math.round(franchise.playerSettings.fan)}
+              🔥 oven heat {Math.round(franchise.playerSettings.heat)} · fan{' '}
+              {Math.round(franchise.playerSettings.fan)} — steam is the big
+              oven's knob; the kitchens' ovens run dry
             </li>
           </ul>
         </Panel>

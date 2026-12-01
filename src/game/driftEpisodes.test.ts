@@ -49,7 +49,7 @@ const ROBUST_TRAY = winningTray(ROBUST);
 const COMPENSATED: Record<KitchenId, OvenSettings> = {
   corner: { heat: 50, humidity: 0, fan: 100 },
   butter: { heat: 40, humidity: 0, fan: 100 },
-  mill: { heat: 50, humidity: 0, fan: 100 },
+  mill: { heat: 50, humidity: 0, fan: 100 }, // weak-draft bias (fan −10) → compensate to the dial max (effective 90)
   sunny: { heat: 55, humidity: 0, fan: 85 },
 };
 
@@ -61,7 +61,7 @@ function compensate(kitchen: KitchenId, settings: OvenSettings): GameAction[] {
   return [
     { type: 'setCardOvenPinned', kitchen, pinned: true },
     { type: 'setCardOvenSetting', kitchen, key: 'heat', value: settings.heat },
-    { type: 'setCardOvenSetting', kitchen, key: 'humidity', value: settings.humidity },
+    // no 'humidity' set: cards pin service-era ovens, which have no steam knob
     { type: 'setCardOvenSetting', kitchen, key: 'fan', value: settings.fan },
     { type: 'setCardMixExact', kitchen, exact: true },
     { type: 'setCardSpreadExact', kitchen, exact: true },

@@ -62,7 +62,7 @@ export const PHASE1_TOUR: TourStep[] = [
     scene: 'Service Oven',
     target: 'service-window',
     title: 'The Service Oven: the real tray',
-    body: 'This oven bakes a full tray under real kitchen stress. Set heat, humidity and fan, then peek through the window while it bakes. It costs more time than the Test Oven.',
+    body: 'This oven bakes a full tray — 3×3, nine pieces — under real kitchen stress. Set heat and fan, then peek through the window while it bakes. (Steam is the big oven’s knob.) It costs more time than the Test Oven.',
   },
   {
     scene: 'Competition Kitchen',
@@ -74,7 +74,7 @@ export const PHASE1_TOUR: TourStep[] = [
     scene: 'Tasting Map',
     target: 'tasting-map',
     title: 'The Tasting Map: your report card',
-    body: 'Every tray is cut into 25 pieces, and each piece gets a score. Warm colors struggled, green pieces shone. Tap a piece to read why it baked that way.',
+    body: 'Every tray is cut into pieces — 25 in the big oven, 9 in the Service Oven — and each piece gets a score. Warm colors struggled, green pieces shone. Tap a piece to read why it baked that way.',
   },
   {
     scene: null,

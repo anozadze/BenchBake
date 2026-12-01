@@ -65,7 +65,8 @@ describe('tour step definitions', () => {
     expect(bodies).toMatch(/one small piece/); // Test Oven
     expect(bodies).toMatch(/full tray/); // Service Oven
     expect(bodies).toMatch(/Only this tray counts/); // Competition Kitchen
-    expect(bodies).toMatch(/25 pieces/); // Tasting Map
+    expect(bodies).toMatch(/25 in the big oven/); // Tasting Map (5×5 big oven, 3×3 Service)
+    expect(bodies).not.toMatch(/humidity/); // humidity is the big oven's knob only — the Service step must not name it
   });
 
   it('the delta tour is short (2–3 steps) and needs no navigation', () => {

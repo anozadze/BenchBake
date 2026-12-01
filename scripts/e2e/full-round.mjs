@@ -361,8 +361,7 @@ async function playTunedRound(page, roundIdx, sliders = IDEAL_SLIDERS, opts = {}
   // Service Oven: tuned dials for a controlled bake, wait, read the peek.
   await gotoScene(page, 'Service Oven');
   await setSlider(page, 'Heat', 50);
-  await setSlider(page, 'Humidity', 0);
-  await setSlider(page, 'Fan', 100);
+  await setSlider(page, 'Fan', 100); // no Humidity dial on the Service Oven anymore (humidity rebalance)
   await clickButtonByText(page, 'Bake a tray');
   await waitBakeDone(page);
   await dwell(DWELL_MODEL.readTray);
@@ -544,7 +543,6 @@ async function runCrowded(page) {
   // Qualifier 2: the rush. Bake a cold, dense, untuned Service tray.
   await gotoScene(page, 'Service Oven');
   await setSlider(page, 'Heat', 0);
-  await setSlider(page, 'Humidity', 0);
   await setSlider(page, 'Fan', 0);
   await clickButtonByText(page, 'Bake a tray');
   await page.waitForSelector('[data-testid="insight-screen"]', { timeout: 60000 });
@@ -616,17 +614,16 @@ async function setSliderIn(page, kitchen, label, value) {
  * and the spread. The compensation values mirror certification.test.ts.
  */
 const COMPENSATED = {
-  corner: { heat: 50, steam: 0, fan: 100 },
-  butter: { heat: 40, steam: 0, fan: 100 },
-  mill: { heat: 50, steam: 0, fan: 100 },
-  sunny: { heat: 55, steam: 0, fan: 85 },
+  corner: { heat: 50, fan: 100 },
+  butter: { heat: 40, fan: 100 },
+  mill: { heat: 50, fan: 100 }, // the Mill's weak-draft bias is now fan −10: compensate to the dial max (effective 90)
+  sunny: { heat: 55, fan: 85 },
 };
 
 async function pinAndCompensate(page, kitchen) {
   const c = COMPENSATED[kitchen];
   await clickInKitchen(page, kitchen, 'My oven settings');
   await setSliderIn(page, kitchen, 'Oven heat', c.heat);
-  await setSliderIn(page, kitchen, 'Steam', c.steam);
   await setSliderIn(page, kitchen, 'Fan', c.fan);
   await clickInKitchen(page, kitchen, 'Follow my recipe card');
   await clickInKitchen(page, kitchen, 'Spread like my card');
@@ -742,7 +739,6 @@ async function playFranchiseIteration(page, iteration, { compensate = false, pin
     // Exercise the card mechanics on one kitchen only (the M08 teaching beat).
     await clickInKitchen(page, 'butter', 'My oven settings');
     await setSliderIn(page, 'butter', 'Oven heat', 45);
-    await setSliderIn(page, 'butter', 'Steam', 10);
     await setSliderIn(page, 'butter', 'Fan', 60);
     await clickInKitchen(page, 'butter', 'Follow my recipe card');
   }
