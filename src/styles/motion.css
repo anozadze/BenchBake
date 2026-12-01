@@ -68,16 +68,27 @@
   to { transform: translateX(var(--tray-dx, 70px)); }
 }
 
-/* Done-phase tray-out (owner pick "oven ledge"): the finished tray slides
-   partially OUT of the mouth and rests exactly on the oven's own ledge —
-   never on the ground. Cosmetic 0.9s; the 2s loading window and the 1.9s
-   insert above are unchanged, so pacing is untouched. */
+/* Done-phase tray-out (owner pick T4 — SUPERSEDES the oven-ledge T2): in the
+   close-up, gloved hands pull the finished tray straight OUT of the mouth and
+   set it on the flour-dusted worktable beside the oven — resting exactly on
+   the tabletop (bottom == tableTopY, asserted by the tray-contact tests),
+   never on the ground. Cosmetic 0.9s, 2-axis translate; the 2s loading window
+   and the 1.9s insert above are unchanged, so pacing is untouched. */
 .bb-tray-out {
   animation: bb-tray-out 0.9s ease both;
 }
 @keyframes bb-tray-out {
-  from { transform: translateX(0); }
-  to { transform: translateX(var(--tray-out-dx, -40px)); }
+  from { transform: translate(0, 0); }
+  to { transform: translate(var(--tray-out-dx, 0px), var(--tray-out-dy, 0px)); }
+}
+
+/* A2/T4 scene cut: the loading/done phases zoom the oven front (close-up) —
+   the exact transform (translate+scale mapping the per-oven close-up window
+   onto the viewBox) is set inline from closeupTransform(); idle/baking ease
+   back to identity. Gentle 320ms transition. */
+.bb-closeup {
+  transform-box: view-box;
+  transition: transform 320ms ease;
 }
 
 /* Done-phase camera zoom toward the cavity (the browning tray). Gentle,
@@ -172,7 +183,6 @@
   .bb-stir,
   .bb-bake-fill,
   .bb-tray-in,
-  .bb-tray-out,
   .bb-pop-in,
   .wb-forearm--stir,
   .wb-spoon-arm,
@@ -182,6 +192,16 @@
   .wb-forearm--judge,
   .wb-torso--idle {
     animation: none;
+  }
+  /* the tray-out freezes at its END pose — the tray resting on the worktable
+     (T4), never floating mid-pull; the close-up zoom stays wide */
+  .bb-tray-out {
+    animation: none;
+    transform: translate(var(--tray-out-dx, 0px), var(--tray-out-dy, 0px));
+  }
+  .bb-closeup {
+    transform: none !important; /* inline transform would win otherwise */
+    transition: none;
   }
   .bb-zoom-done {
     transform: none;

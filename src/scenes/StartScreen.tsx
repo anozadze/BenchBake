@@ -4,7 +4,9 @@ import { Panel } from '../components/Panel';
 
 import { ChunkyButton } from '../components/ChunkyButton';
 
-import { AvatarPicker, BakerFigure } from '../components/characters';
+import { AvatarEditor } from '../components/AvatarEditor';
+
+import { BakerFigure } from '../components/characters';
 
 import { WarmBakeryBanner } from '../components/WarmStory';
 
@@ -165,6 +167,10 @@ export function StartScreen({
   const [status, setStatus] = useState<'idle' | 'loading'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // Owner pick: avatar selection from the main menu opens the FULL EDITOR
+  // overlay (AvatarEditor) — the card below only carries the live preview
+  // + the entry button.
+  const [editorOpen, setEditorOpen] = useState(false);
   // Name-at-start input (local echo of state.playerName; valid values are
   // dispatched straight through — the campaign-end flow defaults to them).
   const [nameInput, setNameInput] = useState(playerName ?? '');
@@ -230,10 +236,13 @@ export function StartScreen({
         Family-run since 1923 — the rolling pin predates the recipes.
       </p>
 
-      {/* Avatar personalization — the FULL option matrix (wiring session):
-          pick your baker on the start screen (the menu); the choice persists
-          in the save and the baker appears in the bakery/oven illustrations.
-          Rendered outside the Provider, so the shell passes value + onPick. */}
+      {/* Avatar personalization — entering avatar selection from the main menu
+          opens the full editor overlay (owner pick): left category menu, center
+          option grid, right large live preview + "Finished editing" pill. The
+          card here carries the live preview + the entry button; the choice
+          persists in the save and the baker appears in the bakery/oven
+          illustrations. Rendered outside the Provider, so the shell passes
+          value + onPick. */}
       <Panel title="Pick your baker">
         <div
           style={{
@@ -258,7 +267,9 @@ export function StartScreen({
             <p style={{ margin: '0 0 10px', color: 'var(--cocoa)', fontSize: 13 }}>
               This is you in the kitchen — your baker stirs the batter and slides the trays in.
             </p>
-            <AvatarPicker value={avatar} onPick={onPickAvatar} />
+            <ChunkyButton testId="start-edit-avatar" onClick={() => setEditorOpen(true)}>
+              ✏️ Customize your baker
+            </ChunkyButton>
             {/* Name-at-start: optional board name beside the avatar picker.
                 Valid values dispatch straight through as the campaign-end
                 default (setStartName does NOT mark the name decision, so
@@ -506,6 +517,23 @@ export function StartScreen({
         }
         .start-name-input:focus:not(:focus-visible) { outline: none; }
       `}</style>
+
+      {/* Full editor overlay (owner pick): avatar selection lives here, not
+          inline. Option buttons keep the standing avatar-* testids, so the
+          e2e contract is stable. */}
+      {editorOpen && (
+        <AvatarEditor
+          value={avatar}
+          onPick={onPickAvatar}
+          onClose={() => {
+            setEditorOpen(false);
+            // return keyboard focus to the entry button
+            requestAnimationFrame(() => {
+              document.querySelector<HTMLElement>('[data-testid="start-edit-avatar"]')?.focus();
+            });
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1030,19 +1030,32 @@ export function App() {
   const [route, setRoute] = useState<'board' | 'game'>(() =>
     typeof window !== 'undefined' && window.location.hash === '#board' ? 'board' : 'game',
   );
-  const [state, dispatch] = useReducer(gameReducer, undefined, createInitialState);
   // Read the local autosave ONCE per page load (M06 resume flow): it decides
   // whether the start screen can offer "continue where you left off".
   const [saved] = useState<LocalSave | null>(() => readLocalSave());
+  const [state, dispatch] = useReducer(gameReducer, undefined, () => {
+    // Seed ONLY the persisted sound preference from the local autosave, so
+    // the start screen (menu) already knows it on page load: with sound ON
+    // the background music starts at the menu (owner pick 2026-11-30 late)
+    // and the top-bar toggle shows the real state. Everything else starts
+    // fresh — the M06 resume flow (Continue hydrates the full save) is
+    // unchanged, and sound stays OFF by default (STYLE.md §8).
+    const initial = createInitialState();
+    if (saved?.state.soundOn === true) initial.soundOn = true;
+    return initial;
+  });
   const [phase, setPhase] = useState<'start' | 'play'>('start');
   // M14: "Show me around" (StartScreen) → replay the tour over the live
   // scenes. Flavor follows the save: a Phase 2 save gets the delta tour.
   const [tourRequest, setTourRequest] = useState<TourRequest>(null);
   // Landing pass (vibe/landing-pixel-intro, restyled to Warm Bakery): the
-  // kickoff story plays before a fresh campaign, ONCE per device (persisted
-  // flag), skippable, replayable from the start screen. Harness runs (any
-  // ?turbo=… URL) skip it deterministically. `target` remembers where to go
-  // after the story: into the fresh kitchen ('play') or back to the cards.
+  // kickoff story plays BY DEFAULT before every NEW campaign (owner pick
+  // 2026-11-30 late: "Remember to play the bakery story (3 scenes) by
+  // default when starting a new game") — the session flag only suppresses a
+  // re-show mid-session. Skippable, replayable from the start screen.
+  // Harness runs (any ?turbo=… URL) skip it deterministically. `target`
+  // remembers where to go after the story: into the fresh kitchen ('play')
+  // or back to the cards.
   const [story, setStory] = useState<null | { target: 'start' | 'play' }>(null);
 
   // M11: audio unlocks on the FIRST user interaction (pointerdown/keydown) —
@@ -1057,6 +1070,23 @@ export function App() {
       window.removeEventListener('keydown', unlock);
     };
   }, []);
+
+  // Owner pick (2026-11-30 late, music on the main menu): when sound is ON,
+  // the start screen plays the background music (the single licensed track,
+  // public/audio/music.wav) — not only mid-game. The autoplay policy is
+  // exactly the audio module's: nothing sounds before the first
+  // pointerdown/keydown; unlock() starts the recorded mood WITH the unlock
+  // when sound was already ON; toggling sound ON at the menu starts the
+  // music immediately (setMuted(false) starts the recorded mood); toggling
+  // OFF ramps the master gain to 0 everywhere, as today. Sound-OFF default
+  // unchanged (STYLE.md §8). The /#board projector view stays music-free.
+  const inMenu = route === 'game' && phase === 'start';
+  useEffect(() => {
+    setMuted(!state.soundOn);
+  }, [state.soundOn]);
+  useEffect(() => {
+    if (inMenu) setAmbient('bakery');
+  }, [inMenu]);
 
   // Cloud save is optional (env absent ⇒ offline mode); the start screen says
   // so honestly instead of offering a code box that can never load.
@@ -1144,8 +1174,9 @@ export function App() {
             setPhase('play');
           }}
           onStartNew={() => {
-            // Kickoff story first for a fresh device (shown once, persisted);
-            // harness runs (?turbo) and returning players go straight in.
+            // Kickoff story BY DEFAULT on every new campaign (owner pick); the
+            // session flag only skips a re-show mid-session, and harness runs
+            // (?turbo) always go straight in.
             if (!hasSeenStory() && !isStoryAutoSkipped(window.location.search)) {
               setStory({ target: 'play' });
             } else {

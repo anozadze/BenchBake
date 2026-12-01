@@ -1,14 +1,7 @@
-import {
-  APRONS,
-  HAIR_COLORS,
-  HAIRSTYLES,
-  PRESETS,
-  SKINS,
-  mergeAvatarChoice,
-  resolveAvatar,
-  type AvatarChoice,
-  type AvatarVariant,
-} from '../game/avatar';
+import { resolveAvatar, type AvatarVariant } from '../game/avatar';
+
+/** Re-exported so scene components can type variant props. */
+export type { AvatarVariant } from '../game/avatar';
 import { POSE_ANCHORS, trayAnchorsAt } from '../game/inGamePoses';
 import { useGame } from '../game/store';
 
@@ -277,14 +270,23 @@ function Arm({ v, spec }: { v: AvatarVariant; spec: ArmSpec }) {
   );
 }
 
-/** The tray pose's palm anchors at lift 0 (scene slide group renders the
- *  hands here; elevated ovens use trayAnchorsAt(lift).hands instead). */
-export const TRAY_HANDS: readonly Pt[] = POSE_ANCHORS.tray.hands;
-
-/** One hand for the tray-slide group (drawn inside the sliding group so the
- *  palms ride the tray's rear edge through the whole slide). */
-export function TrayPalm({ v, at }: { v: AvatarVariant; at: Pt }) {
-  return <Hand x={at[0]} y={at[1]} angDeg={-8} skin={v.skin} />;
+/**
+ * GloveMitt — the OVEN GLOVE (owner pick: "always with oven gloves over the
+ * hands"): in every CLOSE-UP hand appearance (A2 insertion + T4 tray-out) the
+ * hands are mitts, never bare. Rounded mitten: palm ellipse + thumb bump +
+ * cuff stitch, --wb-orange fill with --wb-shade outline (illustration layer
+ * only — same family as the demo's MIT/MIT_D). `bb-mitt` class marks it for
+ * DOM probes (reviewer/e2e mitt-presence checks).
+ */
+export function GloveMitt({ at, angDeg = -8 }: { at: Pt; angDeg?: number }) {
+  const [x, y] = at;
+  return (
+    <g className="bb-mitt" transform={`rotate(${angDeg} ${x} ${y})`}>
+      <ellipse cx={x} cy={y} rx={6.6} ry={5.8} fill="var(--wb-orange)" stroke="var(--wb-shade)" strokeWidth={1.8} />
+      <circle cx={x + 5.2} cy={y - 3} r={2.4} fill="var(--wb-orange)" stroke="var(--wb-shade)" strokeWidth={1.4} />
+      <path d={`M ${x - 5.4} ${y + 3.4} q 5.4 3 10.8 0`} stroke="var(--wb-shade)" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+    </g>
+  );
 }
 
 /* ---- tools (drawn inside the forearm group so they ride with the hand) ---- */
@@ -506,8 +508,9 @@ export function BakerFigure({
 /* AvatarPicker — the full option matrix (wiring session)              */
 /* ------------------------------------------------------------------ */
 
-/** A small head swatch: skin + hairstyle + hair color. */
-function HeadSwatch({ skin, hairId, hairColor }: { skin: string; hairId: string; hairColor: string }) {
+/** A small head swatch: skin + hairstyle + hair color. (Exported for the
+ *  AvatarEditor overlay's option tiles.) */
+export function HeadSwatch({ skin, hairId, hairColor }: { skin: string; hairId: string; hairColor: string }) {
   return (
     <svg width={26} height={26} viewBox="0 0 72 72" aria-hidden>
       <circle cx={36} cy={36} r={16} fill={skin} stroke={INK} strokeWidth={2.4} />
@@ -521,7 +524,7 @@ function HeadSwatch({ skin, hairId, hairColor }: { skin: string; hairId: string;
   );
 }
 
-function CircleSwatch({ hex }: { hex: string }) {
+export function CircleSwatch({ hex }: { hex: string }) {
   return (
     <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
       <circle cx={12} cy={12} r={9} fill={hex} stroke={INK} strokeWidth={2} />
@@ -529,7 +532,7 @@ function CircleSwatch({ hex }: { hex: string }) {
   );
 }
 
-function ApronSwatch({ apron, strap }: { apron: string; strap: string }) {
+export function ApronSwatch({ apron, strap }: { apron: string; strap: string }) {
   return (
     <svg width={24} height={24} viewBox="0 0 24 24" aria-hidden>
       <path d="M5,7 Q12,3 19,7 L18,19 Q12,21 6,19 Z" fill={apron} stroke={INK} strokeWidth={2} />
@@ -538,167 +541,3 @@ function ApronSwatch({ apron, strap }: { apron: string; strap: string }) {
   );
 }
 
-interface PickerButtonProps {
-  testId: string;
-  label: string;
-  pressed: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}
-
-function PickerButton({ testId, label, pressed, onClick, children }: PickerButtonProps) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      aria-pressed={pressed}
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      style={{
-        minWidth: 44,
-        minHeight: 44,
-        padding: '5px 8px',
-        borderRadius: 14,
-        cursor: 'pointer',
-        border: pressed ? '3px solid var(--wb-shade)' : '2px solid var(--wb-border)',
-        background: pressed ? 'var(--wb-tab)' : 'var(--panel-soft)',
-        color: 'var(--choc)',
-        fontFamily: 'var(--font-body)',
-        fontWeight: 600,
-        fontSize: 12,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 7,
-      }}
-    >
-      {children}
-      <span>{label}</span>
-    </button>
-  );
-}
-
-function PickerGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={label} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-      {children}
-    </div>
-  );
-}
-
-/**
- * AvatarPicker — the full matrix: 6 one-click presets + 4 skins × 6
- * hairstyles × 4 hair colors × 4 aprons, all 44px, aria-pressed carries the
- * selection. Controlled by the shell (StartScreen renders outside the
- * Provider, so App passes value + onPick down).
- */
-export function AvatarPicker({
-  value,
-  onPick,
-}: {
-  value: AvatarChoice;
-  onPick: (patch: Partial<AvatarChoice>) => void;
-}) {
-  const resolved = resolveAvatar(value);
-  return (
-    <div data-testid="avatar-picker" style={{ display: 'grid', gap: 10 }}>
-      <div>
-        <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--cocoa)', fontWeight: 700 }}>Complete bakers</p>
-        <PickerGroup label="Complete baker presets">
-          {PRESETS.map((p) => (
-            <PickerButton
-              key={p.id}
-              testId={`avatar-preset-${p.id}`}
-              label={p.label}
-              pressed={resolved.presetId === p.id}
-              onClick={() => onPick({ ...p.choice })}
-            >
-              <span style={{ display: 'inline-flex' }} aria-hidden>
-                <HeadSwatch
-                  skin={SKINS[p.choice.skin].hex}
-                  hairId={HAIRSTYLES[p.choice.hair].id}
-                  hairColor={HAIR_COLORS[p.choice.hairColor].hex}
-                />
-              </span>
-            </PickerButton>
-          ))}
-        </PickerGroup>
-      </div>
-      <div>
-        <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--cocoa)', fontWeight: 700 }}>Skin tone</p>
-        <PickerGroup label="Skin tone">
-          {SKINS.map((s, i) => (
-            <PickerButton
-              key={s.id}
-              testId={`avatar-skin-${s.id}`}
-              label={s.label}
-              pressed={value.skin === i}
-              onClick={() => onPick({ skin: i })}
-            >
-              <span style={{ display: 'inline-flex' }} aria-hidden>
-                <CircleSwatch hex={s.hex} />
-              </span>
-            </PickerButton>
-          ))}
-        </PickerGroup>
-      </div>
-      <div>
-        <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--cocoa)', fontWeight: 700 }}>Hairstyle</p>
-        <PickerGroup label="Hairstyle">
-          {HAIRSTYLES.map((h, i) => (
-            <PickerButton
-              key={h.id}
-              testId={`avatar-hair-${h.id}`}
-              label={h.label}
-              pressed={value.hair === i}
-              onClick={() => onPick({ hair: i })}
-            >
-              <span style={{ display: 'inline-flex' }} aria-hidden>
-                <HeadSwatch skin={SKINS[value.skin].hex} hairId={h.id} hairColor={HAIR_COLORS[value.hairColor].hex} />
-              </span>
-            </PickerButton>
-          ))}
-        </PickerGroup>
-      </div>
-      <div>
-        <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--cocoa)', fontWeight: 700 }}>Hair colour</p>
-        <PickerGroup label="Hair colour">
-          {HAIR_COLORS.map((h, i) => (
-            <PickerButton
-              key={h.id}
-              testId={`avatar-haircolor-${h.id}`}
-              label={h.label}
-              pressed={value.hairColor === i}
-              onClick={() => onPick({ hairColor: i })}
-            >
-              <span style={{ display: 'inline-flex' }} aria-hidden>
-                <CircleSwatch hex={h.hex} />
-              </span>
-            </PickerButton>
-          ))}
-        </PickerGroup>
-      </div>
-      <div>
-        <p style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--cocoa)', fontWeight: 700 }}>Apron</p>
-        <PickerGroup label="Apron">
-          {APRONS.map((a, i) => (
-            <PickerButton
-              key={a.id}
-              testId={`avatar-apron-${a.id}`}
-              label={a.label.replace(' apron', '')}
-              pressed={value.apron === i}
-              onClick={() => onPick({ apron: i })}
-            >
-              <span style={{ display: 'inline-flex' }} aria-hidden>
-                <ApronSwatch apron={a.apron} strap={a.strap} />
-              </span>
-            </PickerButton>
-          ))}
-        </PickerGroup>
-      </div>
-    </div>
-  );
-}
-
-/** Merge helper re-exported for the shell's dispatch wiring. */
-export { mergeAvatarChoice };

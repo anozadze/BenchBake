@@ -330,3 +330,48 @@ held — no teaching content, layout information architecture, or sim changes):
   the ground — with a gentle `bb-zoom-done` camera zoom (scale 1.06) toward the browning
   tray. Both live in `src/styles/motion.css` and freeze under `prefers-reduced-motion`.
   Timing windows are unchanged (2s loading phase, 1.9s `bb-tray-in`).
+
+---
+
+## 15. Owner picks wiring + menu polish (2026-11-30 late — append-only)
+
+The owner reviewed the live demos and picked the final options plus three menu
+changes; wired in this session (presentation + menu flow only — concept lock
+held, no teaching-content/sim changes):
+
+- **Oven insertion = A2, tray-out = T4** (owner: "My pick is A2 and T4, but
+  always with oven gloves over the hands"; targets = the A2/T4 panels of
+  `public/oven-insertion-demo.html`). The oven scenes' loading and done phases
+  are now SCENE-CUT CLOSE-UPS at the oven front (`OvenIllustration`): a
+  per-oven close-up window (`OVEN_GEOMETRY.cu` in `src/game/inGamePoses.ts`)
+  is mapped onto the viewBox by `closeupTransform()`; only two arms + the
+  tray are drawn, and **every close-up hand is an oven-glove MITT**
+  (`GloveMitt` in `characters.tsx`, `--wb-orange`/`--wb-shade`, class
+  `bb-mitt`) gripping the tray's rear edge in every frame. A2 insert: the tray
+  slides fully in (`bb-tray-in`, original 1.9s) centered in the cavity length
+  on the bake ledge, then the door closes at the phase cut. T4 tray-out
+  (supersedes the earlier oven-ledge T2): gloved hands pull the tray out and
+  set it on the flour-dusted worktable prop beside the oven (drawn in every
+  phase; `trayOutRect` = table contact, asserted by the tray-contact tests
+  incl. ground/floating negatives); the gentle done zoom (1.06) is kept, folded
+  into the close-up scale. Timing windows unchanged (2s loading / 1.9s insert
+  / cosmetic 0.9s tray-out) — pacing untouched. Reduced-motion freezes the
+  tray-out at its end pose (on the table).
+- **Avatar editor as a menu**: avatar selection from the start screen opens a
+  full overlay (`AvatarEditor`): left category menu (line icons + chevrons;
+  Presets/Skin/Hairstyle/Hair color/Apron), center grid of square rounded
+  option tiles (selected = 3px `--wb-shade` border), right large live preview
+  on a platform + "Finished editing" pill. Keyboard reachable, ≥44px targets,
+  §9 pairs, zones stack vertically ≤760px (responsive styles live in the
+  stylesheet, never inline). The `avatar-*` data-testids are unchanged (now
+  inside the overlay) — the e2e contract is stable.
+- **Music on the main menu**: with sound ON, `public/audio/music.wav` starts
+  at the start screen (module autoplay rules unchanged: unlock on first
+  pointerdown/keydown starts the recorded mood; toggle ON at the menu starts
+  it immediately; OFF stops everywhere; OFF by default; /#board stays
+  music-free).
+- **Story on every new game** (owner: "play the bakery story (3 scenes) by
+  default when starting a new game"): WarmStory plays by default on each NEW
+  campaign; the suppression flag is session-scoped
+  (`benchbake-story-seen-session`), skippable + replayable as before, still
+  auto-skipped on ?turbo harness URLs.

@@ -11,17 +11,24 @@ function memStorage(initial: Record<string, string> = {}) {
   };
 }
 
-describe('storySeen (kickoff story shown-once flag)', () => {
-  it('fresh storage → not seen; after marking → seen', () => {
+describe('storySeen (per-new-game default ON, session-scoped suppression)', () => {
+  it('fresh storage → not seen (story plays by default on a new game); after marking → seen', () => {
     const s = memStorage();
     expect(hasSeenStory(s)).toBe(false);
     markStorySeen(s);
     expect(hasSeenStory(s)).toBe(true);
-    expect(s.dump()['benchbake-story-seen']).toBe('1');
+    expect(s.dump()['benchbake-story-seen-session']).toBe('1');
   });
 
-  it('null storage (unavailable) → treated as seen (never nag)', () => {
-    expect(hasSeenStory(null)).toBe(true);
+  it('the flag is SESSION-scoped: the legacy per-device localStorage key is ignored', () => {
+    // A device that saw the story under the OLD once-per-device semantics
+    // still gets the story by default on the next NEW game (owner pick).
+    const s = memStorage({ 'benchbake-story-seen': '1' });
+    expect(hasSeenStory(s)).toBe(false);
+  });
+
+  it('null storage (unavailable) → NOT seen (default ON, skippable); marking never throws', () => {
+    expect(hasSeenStory(null)).toBe(false);
     expect(() => markStorySeen(null)).not.toThrow();
   });
 

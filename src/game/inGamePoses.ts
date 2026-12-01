@@ -135,16 +135,119 @@ export interface OvenGeometry {
   /** baking shelf (ledge) span in scene x — the tray must land inside it */
   ledgeX0: number;
   ledgeX1: number;
+  /**
+   * The flour-dusted WORKTABLE beside the oven (owner pick T4): span in
+   * scene x + its top y. The done-phase tray-out rests EXACTLY on this
+   * tabletop (bottom == tableTopY) — never on the ground.
+   */
+  tableX0: number;
+  tableX1: number;
+  tableTopY: number;
+  /**
+   * The A2/T4 scene-cut close-up WINDOW (scene rect) shown during the
+   * loading/done phases: it covers the oven mouth AND the worktable, so both
+   * the insert landing and the T4 table rest stay in frame. The renderer
+   * maps this window onto the full viewBox (uniform scale, centered);
+   * the contact tests assert both tray rects sit inside it (also at the
+   * done phase's extra 1.06 zoom).
+   */
+  cu: { x: number; y: number; w: number; h: number };
 }
 
 export const OVEN_GEOMETRY: Record<import('./simulation').OvenKind, OvenGeometry> = {
   // Elevated on a counter block (PLINTH = 28): body y 26..122, feet on the
-  // slab top y=122, cavity 46..108, rack/ledge at 83-28 = 55.
-  test: { bx: 95, lift: 28, cavX: 132, cavY: 46, cavW: 152, cavH: 62, ledgeX0: 136, ledgeX1: 280 },
+  // slab top y=122, cavity 46..108, rack/ledge at 83-28 = 55. Worktable LEFT
+  // of the counter block (x 10..94, top y=118); close-up origin between the
+  // cavity center (208,77) and the table center (52,118).
+  test: {
+    bx: 95,
+    lift: 28,
+    cavX: 132,
+    cavY: 46,
+    cavW: 152,
+    cavH: 62,
+    ledgeX0: 136,
+    ledgeX1: 280,
+    tableX0: 10,
+    tableX1: 94,
+    tableTopY: 118,
+    cu: { x: 4, y: 26, w: 296, h: 130 },
+  },
   // Floor-standing range cooker (correct for a range): ledge stays at 83.
-  service: { bx: 6, lift: 0, cavX: 228, cavY: 62, cavW: 116, cavH: 64, ledgeX0: 234, ledgeX1: 338 },
-  competition: { bx: 16, lift: 0, cavX: 140, cavY: 58, cavW: 160, cavH: 74, ledgeX0: 150, ledgeX1: 290 },
+  // Worktable RIGHT of the range (x 364..436); close-up origin between the
+  // cavity center (286,94) and the table center (400,118).
+  service: {
+    bx: 6,
+    lift: 0,
+    cavX: 228,
+    cavY: 62,
+    cavW: 116,
+    cavH: 64,
+    ledgeX0: 234,
+    ledgeX1: 338,
+    tableX0: 364,
+    tableX1: 436,
+    tableTopY: 118,
+    cu: { x: 222, y: 24, w: 218, h: 132 },
+  },
+  // Worktable LEFT of the bakehouse (x 6..64); close-up origin between the
+  // mouth center (220,95) and the table center (35,118).
+  competition: {
+    bx: 16,
+    lift: 0,
+    cavX: 140,
+    cavY: 58,
+    cavW: 160,
+    cavH: 74,
+    ledgeX0: 150,
+    ledgeX1: 290,
+    tableX0: 6,
+    tableX1: 64,
+    tableTopY: 118,
+    cu: { x: -2, y: 26, w: 310, h: 130 },
+  },
 };
+
+/** The viewBox of the oven scene (the close-up window is mapped onto this). */
+export const OVEN_VIEW_W = 440;
+export const OVEN_VIEW_H = 190;
+
+/** The done phase adds this gentle zoom on top of the close-up (kept from the
+ *  ledge pick — it fits T4's framing: the window is scaled around its center). */
+export const DONE_ZOOM = 1.06;
+
+export interface CloseupTransform {
+  s: number;
+  tx: number;
+  ty: number;
+}
+
+/**
+ * The close-up transform: a UNIFORM scale mapping the oven's close-up window
+ * `g.cu` onto the full viewBox, centered (window center → viewBox center).
+ * `done` adds the gentle DONE_ZOOM around the same center. Returns the CSS
+ * transform pieces (s, tx, ty) so `translate(tx, ty) scale(s)` reproduces it.
+ */
+export function closeupTransform(g: OvenGeometry, done: boolean): CloseupTransform {
+  const s0 = Math.min(OVEN_VIEW_W / g.cu.w, OVEN_VIEW_H / g.cu.h);
+  const s = done ? s0 * DONE_ZOOM : s0;
+  const cx = g.cu.x + g.cu.w / 2;
+  const cy = g.cu.y + g.cu.h / 2;
+  return { s, tx: OVEN_VIEW_W / 2 - s * cx, ty: OVEN_VIEW_H / 2 - s * cy };
+}
+
+/** Is a scene rect fully visible under the close-up transform? */
+export function closeupVisible(g: OvenGeometry, rect: Rect, done: boolean): boolean {
+  const { s } = closeupTransform(g, done);
+  const cx = g.cu.x + g.cu.w / 2;
+  const cy = g.cu.y + g.cu.h / 2;
+  return (
+    rect.x >= cx - OVEN_VIEW_W / 2 / s &&
+    rect.x + rect.w <= cx + OVEN_VIEW_W / 2 / s &&
+    rect.y >= cy - OVEN_VIEW_H / 2 / s &&
+    rect.y + rect.h <= cy + OVEN_VIEW_H / 2 / s
+  );
+}
 
 /** The baking-shelf line (scene y) for an oven. */
 export function ledgeYOf(g: OvenGeometry): number {
@@ -182,19 +285,39 @@ export function trayLandingRect(g: OvenGeometry): Rect {
   };
 }
 
-/** Scene rect where the tray rests in the done phase (owner pick: OVEN LEDGE —
- *  slid partially out of the mouth, still exactly on the ledge, never the
- *  ground). */
+/** Scene rect where the tray rests in the done phase (owner pick T4 —
+ *  SUPERSEDES the earlier oven-ledge T2: gloved hands pull the tray straight
+ *  out of the mouth and set it on the flour-dusted WORKTABLE beside the oven
+ *  — bottom == tableTopY, centered in the table span, never the ground). */
 export function trayOutRect(g: OvenGeometry): Rect {
   const t = POSE_ANCHORS.tray.tray;
-  return { x: g.ledgeX0 + 6, y: ledgeYOf(g) - t.h, w: t.w, h: t.h };
+  const cx = (g.tableX0 + g.tableX1) / 2;
+  const x = Math.min(Math.max(cx - t.w / 2, g.tableX0), g.tableX1 - t.w);
+  return { x, y: g.tableTopY - t.h, w: t.w, h: t.h };
 }
 
 /**
- * Oven tray-contact checks: the insert must land EXACTLY on the baking shelf
- * (bottom == ledge line, inside the shelf span) and the tray-out must rest on
- * the same ledge — never floating, never on the ground. Plus the lifted tray
- * pose keeps both hands on the tray for the oven's lift.
+ * The two OVEN-GLOVE mitt anchors on a tray rect's rear (top) edge — the
+ * close-up hand appearances (A2 insertion + T4 tray-out) ALWAYS wear mitts,
+ * and the mitts sit on the tray edge in every frame (same band rule as the
+ * bare tray hands: y within tray.y..tray.y+4).
+ */
+export function gloveAnchorsFor(tray: Rect): [Pt, Pt] {
+  return [
+    [tray.x + 6, tray.y + 2],
+    [tray.x + tray.w - 6, tray.y + 2],
+  ];
+}
+
+/**
+ * Oven tray-contact checks: the insert (A2 close-up) must land EXACTLY on the
+ * baking shelf, centered in length (bottom == ledge line, inside the shelf
+ * span) and the tray-out (T4 close-up) must rest EXACTLY on the flour-dusted
+ * worktable beside the oven (bottom == tableTopY, inside the table span) —
+ * never floating, never on the ground. The close-up mitt anchors sit on the
+ * tray rear edge in both close-up phases, and both the landing and the
+ * table rest stay inside the close-up zoom window so the cut shows them.
+ * Plus the lifted tray pose keeps both hands on the tray for the oven's lift.
  */
 export function checkOvenTrayContact(oven: import('./simulation').OvenKind): PoseCheck[] {
   const g = OVEN_GEOMETRY[oven];
@@ -202,20 +325,51 @@ export function checkOvenTrayContact(oven: import('./simulation').OvenKind): Pos
   const checks: PoseCheck[] = [];
   const land = trayLandingRect(g);
   checks.push({
-    name: 'tray lands exactly ON the baking shelf (pixel-true)',
-    ok: land.y + land.h === ledgeY && land.x >= g.ledgeX0 && land.x + land.w <= g.ledgeX1,
-    detail: `landing rect ${land.x}..${land.x + land.w} bottom ${land.y + land.h} vs ledge y=${ledgeY} span ${g.ledgeX0}..${g.ledgeX1}`,
+    name: 'tray lands exactly ON the baking shelf (pixel-true, centered in length)',
+    ok:
+      land.y + land.h === ledgeY &&
+      land.x >= g.ledgeX0 &&
+      land.x + land.w <= g.ledgeX1 &&
+      Math.abs(land.x + land.w / 2 - (g.cavX + g.cavW / 2)) <= 0.5,
+    detail: `landing rect ${land.x}..${land.x + land.w} bottom ${land.y + land.h} vs ledge y=${ledgeY} span ${g.ledgeX0}..${g.ledgeX1}, cavity center ${g.cavX + g.cavW / 2}`,
   });
   const out = trayOutRect(g);
   checks.push({
-    name: 'tray-out rests on the oven ledge, never the ground',
+    name: 'tray-out (T4) rests on the flour-dusted worktable beside the oven, never the ground',
     ok:
-      out.y + out.h === ledgeY &&
-      out.x >= g.ledgeX0 &&
-      out.x + out.w <= g.ledgeX1 &&
+      out.y + out.h === g.tableTopY &&
+      out.x >= g.tableX0 &&
+      out.x + out.w <= g.tableX1 &&
       out.y + out.h < OVEN_FLOOR_Y - 10,
-    detail: `tray-out rect ${out.x}..${out.x + out.w} bottom ${out.y + out.h} vs ledge y=${ledgeY}, floor y=${OVEN_FLOOR_Y}`,
+    detail: `tray-out rect ${out.x}..${out.x + out.w} bottom ${out.y + out.h} vs table top y=${g.tableTopY} span ${g.tableX0}..${g.tableX1}, floor y=${OVEN_FLOOR_Y}`,
   });
+  // close-up mitts on the tray rear edge in both close-up appearances
+  for (const [label, rect] of [
+    ['insert (A2)', land],
+    ['tray-out (T4)', out],
+  ] as const) {
+    gloveAnchorsFor(rect).forEach((h, i) => {
+      checks.push({
+        name: `close-up mitt ${i + 1} (${label}) on the tray rear edge`,
+        ok: h[0] >= rect.x && h[0] <= rect.x + rect.w && h[1] >= rect.y && h[1] <= rect.y + 4,
+        detail: `mitt (${h}) in tray band x ${rect.x}..${rect.x + rect.w}, y ${rect.y}..${rect.y + 4}`,
+      });
+    });
+  }
+  // both close-up landmarks stay inside the close-up window — also under the
+  // done phase's extra gentle zoom (DONE_ZOOM)
+  for (const [label, rect] of [
+    ['landing', land],
+    ['table rest', out],
+  ] as const) {
+    for (const done of [false, true]) {
+      checks.push({
+        name: `close-up window shows the ${label}${done ? ' (done zoom)' : ''}`,
+        ok: closeupVisible(g, rect, done),
+        detail: `${label} rect ${rect.x}..${rect.x + rect.w}, ${rect.y}..${rect.y + rect.h} vs close-up window ${JSON.stringify(g.cu)} done=${done}`,
+      });
+    }
+  }
   const lifted = trayAnchorsAt(g.lift);
   lifted.hands.forEach((h, i) => {
     checks.push({

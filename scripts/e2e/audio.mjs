@@ -18,6 +18,11 @@
  *   5. Persistence: the soundOn flag rides the save — after a reload +
  *      "Continue where you left off", the toggle is aria-pressed=true and the
  *      music track (music.wav) starts through the unmute path.
+ *   6. MENU MUSIC (owner pick 2026-11-30 late): toggling sound ON at the
+ *      start screen starts music.wav + its loop IMMEDIATELY, still on the
+ *      menu; with sound already ON (persisted), the first trusted gesture at
+ *      the menu unlocks audio and starts the track at the menu. Sound OFF at
+ *      the menu fetches nothing (check 1/1b).
  *
  * Usage:  node scripts/e2e/audio.mjs [--turbo=10]
  * Output: JSON summary on stdout; exit 0/1.
@@ -270,6 +275,22 @@ async function main() {
     if (p.ctxCount !== 1) throw new Error(`unlock must create exactly one context, got ${p.ctxCount}`);
     summary.checks.unlockOnFirstInteraction = { ctxCount: p.ctxCount, resumes: p.resumes, stateAfterResume: p.stateAfterResume };
 
+    // 2b. MENU MUSIC (owner pick 2026-11-30 late): toggling sound ON at the
+    //     MAIN MENU starts the background music IMMEDIATELY — music.wav is
+    //     fetched and its loop source starts while STILL on the start screen
+    //     (the game has not been entered yet). Autoplay policy respected: this
+    //     toggle click IS the first trusted gesture, so unlock() runs inside
+    //     it and starts the recorded menu mood with it.
+    await until(
+      async () => (await audioFetches(page)).some((u) => u.includes('music.wav')),
+      20000,
+      'music.wav fetched at the menu right after toggling sound on',
+    );
+    await until(async () => (await probe(page)).loopSources >= 1, 20000, 'music loop source started at the menu');
+    const stillOnMenu = await page.evaluate(() => !!document.querySelector('[data-testid="start-screen"]'));
+    if (!stillOnMenu) throw new Error('menu-music check ran off the start screen — invalid');
+    summary.checks.menuMusicOnToggleAtMenu = { stillOnMenu, loopSources: (await probe(page)).loopSources };
+
     // 3. Enter the game and fire a cue: "Bake!" plays ui-click + oven-start.
     await clickButtonByText(page, 'Start a new campaign');
     await clickButtonByText(page, 'Ovens');
@@ -349,6 +370,26 @@ async function main() {
     await sleep(500); // let the autosave write
     await page.reload({ waitUntil: 'networkidle0' });
     await page.waitForSelector('button', { timeout: 30000 });
+    // MENU MUSIC (persisted sound ON): on reload the start screen already
+    // reflects the saved soundOn (seeded from the local autosave), and the
+    // FIRST trusted gesture at the menu unlocks audio and starts the music
+    // track AT THE MENU — before any Continue/game entry.
+    const pressedAtMenu = await page.$eval('[data-testid="sound-toggle"]', (el) =>
+      el.getAttribute('aria-pressed'),
+    );
+    if (pressedAtMenu !== 'true') {
+      throw new Error(`menu toggle must show the persisted soundOn=true on the start screen, got ${pressedAtMenu}`);
+    }
+    await page.mouse.click(60, 25); // wordmark span — non-interactive, trusted unlock gesture
+    await until(
+      async () => (await audioFetches(page)).some((u) => u.includes('music.wav')),
+      15000,
+      'music.wav fetched at the menu after unlock with sound already ON',
+    );
+    await until(async () => (await probe(page)).loopSources >= 1, 15000, 'music loop started at the menu after unlock');
+    const musicAtMenu = await page.evaluate(() => !!document.querySelector('[data-testid="start-screen"]'));
+    if (!musicAtMenu) throw new Error('music-at-menu check ran off the start screen — invalid');
+    summary.checks.menuMusicOnUnlockWithSoundOn = { pressedAtMenu, musicAtMenu };
     await clickButtonByText(page, 'Continue where you left off');
     await page.waitForSelector('[data-testid="sound-toggle"]', { timeout: 30000 });
     const pressedRestored = await page.$eval('[data-testid="sound-toggle"]', (el) =>
@@ -357,18 +398,12 @@ async function main() {
     if (pressedRestored !== 'true') {
       throw new Error(`soundOn=true must persist across reload, got aria-pressed=${pressedRestored}`);
     }
-    // And with sound on after resume, the ambient loop starts once the first
-    // REAL gesture unlocks audio (harness evaluate-clicks are untrusted, so a
-    // trusted mouse click on the wordmark is the unlock gesture here).
-    await page.mouse.click(60, 25); // wordmark span — non-interactive, trusted
-    await until(
-      async () => (await audioFetches(page)).some((u) => u.includes('music.wav')),
-      15000,
-      'ambient after resume with sound on',
-    );
+    // And with sound on after resume, the ambient loop keeps running (the menu
+    // already started it — entering the kitchen must NOT restart the track).
+    const loopAfterContinue = (await probe(page)).loopSources;
     await until(async () => (await probe(page)).loopSources >= 1, 15000, 'ambient loop source after resume+unlock');
     const pAfter = await probe(page);
-    summary.checks.persistsAcrossReload = { pressedRestored, ambientAfterResume: true, loopSources: pAfter.loopSources };
+    summary.checks.persistsAcrossReload = { pressedRestored, loopSourcesBeforeContinue: loopAfterContinue, loopSources: pAfter.loopSources };
 
     summary.ok = true;
   } catch (err) {
