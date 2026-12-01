@@ -51,6 +51,13 @@
  * the M17-era measurements were INVALID for this configuration and have been
  * RE-ESTABLISHED by a fresh converged search (certification.test.ts guard +
  * DECISIONS.md rows of this session: old → new values with measurements).
+ * Re-measured line under the 3×3 rebalance (this session's converged search,
+ * falsified once by the playtest-reviewer's wider attack at ev 75, then
+ * re-narrowed per the M17 round-4 precedent): winners with evenness ≤ 70
+ * NEVER certify under any card play (floors ≤ 68, closest 67 vs the 70
+ * gate); at evenness 75 the floor is a PER-RECIPE lottery (off-ideal ev-75
+ * recipes CAN certify — pinned verbatim in the tests); evenness ≥ 90
+ * certifies. Same boundary as M09/M17, re-proven on the 3×3 grid.
  *
  * Pure module: no React/DOM, no Math.random, no Date.now.
  */
