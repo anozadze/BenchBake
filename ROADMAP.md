@@ -54,7 +54,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done (checklist in the 
 - **M04** — first public deploy; the URL lands in `DECISIONS.md` and becomes the standing live build.
 - **M09** — the fragile-recipe payoff is the pedagogical core; verify it deliberately, not by hope.
 - **M12** — not done until the reviewer's issue list is empty.
-- **M13** — final gate: the owner's done-definition verified item by item on the live URL. **DONE 2026-11-30** (final playtest-reviewer run against the live URL, empty issue list; verification matrix in DECISIONS.md).
+- **M13** — final gate: the owner's done-definition verified item by item on the live URL. **DONE 2026-12-01** (final playtest-reviewer run r4 against the live URL: PASS, issue list EMPTY, zero console/page errors at 400×850 and 1280×800; live serves bundle index-BllcUoM6.js, stamp 2ddb8c41, gh-pages d4120f7; verification matrix in DECISIONS.md).
 
 ## Deferred / retired items (final state, 2026-11-30 — see DECISIONS.md for the full rationale)
 
