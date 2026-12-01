@@ -489,7 +489,16 @@ export function StartScreen({
         data-testid="build-badge"
         style={{ margin: 0, fontSize: 11, color: 'var(--cocoa)', fontFamily: 'var(--font-body)' }}
       >
-        Build {BUILD_STAMP}
+        Build {BUILD_STAMP} ·{' '}
+        {/* M13: instructor debrief sheet lives next to the game, linked from the
+            menu footer only — instructor-only language never appears in-game. */}
+        <a
+          data-testid="instructor-link"
+          href={`${import.meta.env.BASE_URL}debrief.html`}
+          style={{ color: 'var(--cocoa)', textDecoration: 'underline' }}
+        >
+          For instructors
+        </a>
       </p>
       <style>{`
         /* Keyboard focus indicator (STYLE.md §9): inline outline:none kills the
@@ -505,6 +514,10 @@ export function StartScreen({
           outline-offset: 2px;
         }
         .start-name-input:focus:not(:focus-visible) { outline: none; }
+        [data-testid='build-badge'] a:focus-visible {
+          outline: 3px solid var(--accent-dark);
+          outline-offset: 2px;
+        }
       `}</style>
     </div>
   );

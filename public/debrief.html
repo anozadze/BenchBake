@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BenchBake — Instructor Debrief Sheet</title>
+    <meta
+      name="description"
+      content="Instructor-only debrief sheet for BenchBake: the analogy table, per-mechanic science mapping, failure states, and discussion questions. Never shown in-game."
+    />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..800&display=swap"
+    />
+    <style>
+      /* Warm Bakery palette (STYLE.md §3 / §12 inks — the game's locked tokens). */
+      :root {
+        --bg: #f6e8d2;
+        --panel: #fffaf0;
+        --panel-soft: #f9f0de;
+        --choc: #4a2c1a;
+        --cocoa: #6b4a2f;
+        --tan: #a9825f;
+        --accent: #e8833a;
+        --accent-dark: #b9612a;
+        --good: #7aa05a;
+        --bad: #c85a4a;
+        --wb-shade: #c05000;
+      }
+      * { box-sizing: border-box; }
+      body {
+        background: var(--bg);
+        color: var(--choc);
+        font-family: 'Lexend', 'Quicksand', system-ui, sans-serif;
+        font-size: 15px;
+        line-height: 1.55;
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 24px 20px 48px;
+      }
+      h1, h2, h3 {
+        font-family: 'Lexend', 'Quicksand', system-ui, sans-serif;
+        font-weight: 800;
+        color: var(--choc);
+      }
+      h1 { font-size: 30px; margin: 8px 0 2px; }
+      h2 {
+        font-size: 20px;
+        border-bottom: 3px solid var(--accent);
+        padding-bottom: 4px;
+        margin: 28px 0 10px;
+      }
+      h3 { font-size: 16px; margin: 18px 0 6px; }
+      p { margin: 8px 0; }
+      .sub { color: var(--cocoa); margin-top: 0; }
+      .card {
+        background: var(--panel);
+        border: 1.5px solid #f0e2c2;
+        border-radius: 16px;
+        padding: 14px 18px;
+        margin: 12px 0;
+        box-shadow: 0 10px 24px rgba(90, 55, 20, 0.14), 0 2px 6px rgba(90, 55, 20, 0.1);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--panel);
+        font-size: 14px;
+      }
+      th, td {
+        border: 1px solid var(--panel-soft);
+        padding: 7px 10px;
+        text-align: left;
+        vertical-align: top;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 640px) {
+        table { font-size: 12px; }
+        th, td { padding: 5px 6px; }
+        body { font-size: 14px; padding: 16px 12px 40px; }
+      }
+      th { background: var(--panel-soft); color: var(--choc); font-weight: 700; }
+      .rule {
+        background: var(--panel-soft);
+        border-left: 5px solid var(--good);
+        padding: 8px 12px;
+        margin: 8px 0;
+        border-radius: 0 10px 10px 0;
+      }
+      .fail { border-left: 5px solid var(--bad); }
+      .stamp { color: var(--wb-shade); font-weight: 800; }
+      .back { display: inline-block; margin-bottom: 10px; color: var(--cocoa); }
+      .foot { color: var(--tan); font-size: 12px; margin-top: 32px; }
+      @media print {
+        body { background: #fff; max-width: none; }
+        .card { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
+        h2 { break-after: avoid; }
+        .back { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="back" href="./">← Back to the bakery</a>
+    <h1>BenchBake — Instructor Debrief Sheet</h1>
+    <p class="sub">
+      For instructors and teaching assistants only — this page is linked solely from the
+      start-menu footer (“For instructors”); its content never appears in-game. Everything
+      below maps to a mechanic that is actually in the shipped build.
+    </p>
+
+    <div class="card">
+      <h2>1 · What your class just played</h2>
+      <p>
+        <strong>BenchBake</strong> is a conceptual game about getting identical results from
+        different lab setups, told entirely in baking terms. Players run a bakery through two
+        sittings of pure gameplay: <strong>Phase 1</strong> (tune a brownie batter, bake it in
+        one of three ovens, read the 5×5 tasting map, face the jury) and
+        <strong>Phase 2 “The Franchise”</strong> (send the winning recipe to four other
+        kitchens via instruction cards and make their tasting maps match). A continue code
+        (<code>BAKE-XXXX</code>) carries progress across devices and doubles as the player’s
+        identity on the global scoreboard; classroom mode adds room codes, a teacher board
+        (<code>/#board</code>), and self-contained result codes. Sound is off by default;
+        a guided tour is replayable from the start screen, and read-aloud is available in
+        every in-game scene.
+      </p>
+    </div>
+
+    <h2>2 · The analogy table (from DESIGN.md; the Day-2 row notes it is not in this build)</h2>
+    <table>
+      <tr><th>Electrochemistry</th><th>Game world</th></tr>
+      <tr><td>Catalyst (e.g. Pt, expensive, active)</td><td>Chocolate (flavor-carrying heart)</td></tr>
+      <tr><td>Catalyst support (carbon)</td><td>Flour / structure builder</td></tr>
+      <tr><td>Ionomer / binder</td><td>Butter + eggs (connects, holds, wets)</td></tr>
+      <tr><td>Catalyst ink</td><td>Raw brownie batter (fudgy-cakey = catalyst:support:binder ratio)</td></tr>
+      <tr><td>Coating / printing the electrode</td><td>Spreading batter evenly in the tray</td></tr>
+      <tr><td>Mass transport through pores</td><td>Heat and moisture reaching the batter interior through its structure</td></tr>
+      <tr><td>Flooding</td><td>Wet, dense batter sealing its own center off</td></tr>
+      <tr><td>Drying out</td><td>Over-baked, crumbly surface</td></tr>
+      <tr><td>Layer inhomogeneity</td><td>Edge-vs-center differences on the tray map</td></tr>
+      <tr><td>Degradation / stability</td><td>Day-2 brownies (texture change after storage) — not in this build</td></tr>
+      <tr><td>Electrochemical measurement</td><td>Tasting (jury scoring)</td></tr>
+      <tr><td>RDE / GDE / MEA</td><td>Test Oven / Service Oven / Competition Kitchen</td></tr>
+    </table>
+
+    <h2>3 · Phase 1 — what each mechanic models</h2>
+    <div class="card">
+      <table>
+        <tr><th>What students did</th><th>What it models</th><th>What to say in debrief</th></tr>
+        <tr>
+          <td>Tuned four batter sliders (chocolate, flour, eggs, butter) plus spreading evenness</td>
+          <td>Formulating catalyst ink: active : support : binder ratio, and coating quality</td>
+          <td>There was no single winning recipe, only fit-for-purpose ones — and spreading is a process step, not an ingredient.</td>
+        </tr>
+        <tr>
+          <td><strong>Test Oven</strong> — 5 s, one idealized center piece, every note revealed</td>
+          <td>RDE screening: cheap, fast, fully diagnosable — and no guarantee it scales</td>
+          <td>Screening results don’t transfer to scale automatically.</td>
+        </tr>
+        <tr>
+          <td><strong>Service Oven</strong> — 15 s, adjustable heat/humidity/fan, ~60% of notes revealed, rush stress in Qualifier 2</td>
+          <td>GDE testing under realistic conditions, with diagnosable structured comments</td>
+          <td>The middle of the ladder is where you actually learn something.</td>
+        </tr>
+        <tr>
+          <td><strong>Competition Kitchen</strong> — 50 s, blind dials, no window, no notes; its tray is the only one the jury counts in the final. A written protocol sheet is filed when the run starts, and a one-line justification is asked when the tray lands (formative, never scored)</td>
+          <td>MEA / full-scale measurement: costly, no mid-flight diagnosis, the result that officially counts — and the written protocol is the artifact</td>
+          <td>“You set it, you wait” — and in real benchmarking you must write the protocol down before the expensive run.</td>
+        </tr>
+        <tr>
+          <td>Read the 5×5 tasting map (score per piece 0–100, short comments like “raw center”, “burnt edge”, “soggy base”, “falls apart”)</td>
+          <td>Spatially resolved performance characterization of an inhomogeneous layer</td>
+          <td>Edge-vs-center differences on the map are the layer-inhomogeneity story.</td>
+        </tr>
+        <tr>
+          <td>Spent a shared 02:30 round budget across parallel ovens (time is the only currency)</td>
+          <td>Real measurement campaigns are budget-limited; planning <em>what</em> to measure is the skill</td>
+          <td>Which oven decision cost the most time, and what did it buy?</td>
+        </tr>
+      </table>
+      <p>
+        Campaign shape: Qualifier 1 (calm) → Qualifier 2 (lunch rush) → The Final (jury in the
+        room; win bar = mean 70 on the Competition tray). The final’s official tray is the
+        Competition tray only.
+      </p>
+    </div>
+
+    <h2>4 · Phase 2 — reproducibility, fidelity, certification</h2>
+    <div class="card">
+      <ul>
+        <li>
+          After a won campaign, the recipe card is handed to four franchise kitchens —
+          <strong>The Corner Crumb, Butter &amp; Bell, The Old Mill Oven, Sunny Side Bakery</strong>
+          — each with its own equipment bias (heat/humidity/fan offsets that cannot be
+          instructed away) and silent habit quirks. Four kitchens = the paper’s four
+          labs/setups (GDE-L, GDE-M, GDE-S, floating electrode).
+        </li>
+        <li>
+          The player writes <strong>instruction cards</strong> (the protocol): per kitchen,
+          oven settings pinned or free, mix exact or free, spreading exact or free. Up to
+          <strong>3 iterations</strong>; kitchens bake in parallel and exact steps cost extra
+          time (each kitchen: 10 s base + 5 s per exact step; the iteration takes as long as
+          the slowest kitchen).
+        </li>
+        <li>
+          <strong>Reproducibility</strong> = 100 − 9 × the mean pairwise per-piece difference
+          across the four kitchens’ maps; <strong>fidelity</strong> = 100 − 9 × the mean
+          per-piece difference between the kitchens’ average map and the player’s final tray.
+          Both are computed from the maps only — no hidden inputs.
+        </li>
+        <li>
+          <strong>Certification</strong> = both scores ≥ 70; the stamp sticks and unlocks the
+          grand final. <span class="stamp">Certification, not raw deliciousness, is the
+          currency of Phase 2</span> — “benchmarking only counts when it reproduces.”
+        </li>
+        <li>
+          <strong>The fragile-recipe payoff:</strong> a Phase 1 win baked with spreading
+          evenness ≤ 70 can never be certified, no matter how the cards are played (verified
+          by exhaustive search over the whole card space); evenness ≥ 80 can; around 75 it is
+          a per-recipe lottery. Expect and welcome this “aha” — it is designed, not a bug.
+          Ask the class why the mini oven didn’t predict the franchise.
+        </li>
+      </ul>
+    </div>
+
+    <h2>5 · The drift episodes — “Find the drift”</h2>
+    <div class="card">
+      <p>Two detective episodes interpose on the comparison screens:</p>
+      <p class="rule">
+        <strong>Episode 1 — thermostat drift</strong> (The Corner Crumb, heat +25 on a fully
+        pinned calibration bake) → best-practice rule:
+        <strong>“Calibrate your equipment.”</strong>
+      </p>
+      <p class="rule">
+        <strong>Episode 2 — silent habit drift</strong> (The Old Mill Oven, tray re-coated,
+        spreading −45) → best-practice rule:
+        <strong>“Document everything; don’t improvise.”</strong>
+      </p>
+      <p>
+        The detective method is the lesson: the culprit is identified purely by comparing maps
+        and reading staff notes across kitchens — inter-lab comparison is how silent drift is
+        caught. Wrong accusations never dead-end (the game names what the maps actually show);
+        earned rules live on the best-practices board in the card editor, and skipped cases
+        stay locked.
+      </p>
+    </div>
+
+    <h2>6 · The three failure states — what each teaches</h2>
+    <table>
+      <tr><th>Failure state</th><th>Class story</th><th>Teaching point</th></tr>
+      <tr>
+        <td><strong>Test Oven Champion</strong></td>
+        <td>Perfect miniature pieces, then a collapsed Competition tray</td>
+        <td>Screening results don’t transfer to scale automatically</td>
+      </tr>
+      <tr>
+        <td><strong>Competition Gambler</strong></td>
+        <td>All round time spent on blind big runs</td>
+        <td>Without cheaper intermediate measurements you learn nothing before the expensive one</td>
+      </tr>
+      <tr>
+        <td><strong>Crowded Tray</strong></td>
+        <td>A rushed, untuned Service bake during the lunch rush</td>
+        <td>Process stress + unoptimized parameters = transport failure (the flooding analogy)</td>
+      </tr>
+    </table>
+    <p>
+      Each failure ends the campaign with a friendly diagnostic insight screen (never a
+      game-over) — ask each group which one they hit and what the insight card told them.
+    </p>
+
+    <h2>7 · Session planning &amp; measured timings</h2>
+    <div class="card">
+      <ul>
+        <li>
+          <strong>Phase 1 ≈ 10 min pure gameplay</strong> (owner constraint, ±2 min): 3 rounds
+          × 02:30 of oven budget. Measured on the shipped build with a scripted real-time
+          playthrough (modeled reading cadence): <strong>8.06 min</strong>, campaign won —
+          inside the window.
+        </li>
+        <li>
+          <strong>Phase 2 ≈ 10 min pure gameplay</strong> (±2 min): measured handover → grand
+          final ≈ <strong>6.7 min</strong> (certification loop ≈ 3.2 min with up to 3 card
+          iterations, plus ≈ 3.1 min for both drift episodes).
+        </li>
+        <li>
+          Replay tiers (up to 3) raise the qualifiers’ rush (+15 stress per tier); the final
+          is identical at every tier. A persistent baker profile ranks players
+          New Baker → Home Baker → Finals Winner → Certified Franchise Baker → Master Baker.
+        </li>
+        <li>Suggested classroom shape: two sittings, or one 30-min block including insight screens and this debrief.</li>
+      </ul>
+      <p class="sub">
+        Measurement caveat: timings come from scripted playthroughs of the real UI at normal
+        speed with modeled human reading/tuning cadence — the oven budgets are exact, the
+        reading pauses are modeled.
+      </p>
+    </div>
+
+    <h2>8 · Discussion questions</h2>
+    <div class="card">
+      <ul>
+        <li>Which oven decision cost you the most time, and what did it buy you?</li>
+        <li>Your recipe won the final — why wasn’t it certified?</li>
+        <li>Which of the two drift episodes was harder to spot, and what would have made it obvious?</li>
+        <li>Where in real lab work does “the jury only counts the Competition tray” show up?</li>
+        <li>Why does the game make you write the protocol sheet <em>before</em> the blind bake — and what breaks if you write it after?</li>
+        <li>What would a fifth franchise kitchen with a <em>documented</em> difference do to your scores?</li>
+        <li>What did the tasting map let you see that a single average score would have hidden?</li>
+      </ul>
+    </div>
+
+    <p class="foot">
+      BenchBake · instructor material — never shown in-game · bridge to the source paper:
+      Ehelebe et al., <em>ACS Energy Letters</em> 2022, 7, 816–826 (open access:
+      https://juser.fz-juelich.de/record/905931/). Background music: “Bakery Ragtime Stroll
+      (Smoothed Lead)” by MentalReflection90 — see <code>audio/MUSIC-CREDIT.txt</code>.
+    </p>
+  </body>
+</html>
