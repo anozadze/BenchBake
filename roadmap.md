@@ -12,3 +12,8 @@
 - [ ] Later (needs owner go-ahead): online saves, scoreboard, classroom rooms, avatar creator, guided tour, replay tiers, music
 
 Verified: live theme switching, small bake → medium unlock, jury → map, four kitchen visits, transferable protocol → certification → surprise kitchen, and phone-tier rendering. Real-phone smoothness, touch feel and sound need owner testing.
+
+- [x] Kitchen towards the owner's reference picture; harder Phase 1; animated jury; all ovens open from the start
+- [x] Phase 2: fix text/visual overlaps (map first)
+- [x] Phase 2: each of the four kitchens (house on the map and room) gets its own theme details, e.g. Sunny Side with palms
+- [x] Sound: original background music and effects from the reference repo, separate music / effects buttons

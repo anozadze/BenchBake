@@ -1,88 +1,112 @@
-import { useRef, useMemo } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useMemo } from "react";
 import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame, BAKE_MS, RING_MS } from "../store";
 import { kitchenById } from "../sim/franchise";
 import { INGREDIENTS } from "../sim/bake";
 import { Baker } from "./Baker";
+import { Jury } from "./Jury";
+import { KITCHEN_LOOK, KitchenDecor, tint } from "./Decor";
 import { Oven, OVEN_X, OVEN_Z } from "./Oven";
-import { Box, Cyl, Ball, useTheme } from "./theme";
+import { Box, Cyl, Ball, themeMat, useTheme } from "./theme";
 import { batterColor, TrayStation } from "./TrayStation";
 
+/** Layout, in metres. The island top is the work surface; the baker stands behind it. */
+const TOP_Y = 0.96;
+const BAKER_Z = -0.5;
+const BOWL_X = -0.75;
+const OVEN_STAND_X = 1.45;
+const BACK_X = -1.2; // centre of the cabinet run on the back wall
+const BACK_W = 5.9;
+const RAFTERS = [-2.3, -0.7, 0.9] as const;
+const STOOL_LEGS = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+
 function Bowl() {
-  const mix = useGame(s=>s.mix);
+  const mix = useGame(s=>s.mix), stirring = useGame(s=>s.station==='mix'&&s.screen==='kitchen');
   const theme = useTheme();
-  const bowlMat = useMemo(()=>new THREE.MeshStandardMaterial({color:theme.mats.bowl.color,roughness:.35,metalness:theme.id==='real'?1:0,side:THREE.DoubleSide}),[theme]);
+  const voxel = theme.id==='voxel';
+  const bowlMat = useMemo(()=>new THREE.MeshStandardMaterial({color:theme.mats.bowl.color,roughness:theme.mats.bowl.rough??.4,metalness:theme.id==='real'?1:0,side:THREE.DoubleSide}),[theme]);
   const batterMat = useMemo(()=>new THREE.MeshStandardMaterial({roughness:.4}),[]);
   batterMat.color.copy(batterColor(mix));
-  const spoon = useRef<THREE.Group>(null);
-  useFrame((s)=> {if(spoon.current){ const t=s.clock.elapsedTime; spoon.current.rotation.y=t*.5; spoon.current.rotation.z=Math.sin(t)*.07; }});
-  return <group position={[-1.25,.98,.55]}>
-    {theme.id==='voxel'?<Box size={[.72,.28,.72]} slot="bowl" position={[0,.14,0]}/>:<mesh material={bowlMat} castShadow position={[0,.36,0]} rotation-x={Math.PI}><sphereGeometry args={[.36,32,20,0,Math.PI*2,0,Math.PI/2]}/></mesh>}
-    <Cyl r={.36} h={.025} material={batterMat} position={[0,.23,0]} noShadow/>
-    <group ref={spoon} position={[0,.24,0]}><Cyl r={.025} h={.7} slot="wood" position={[.1,.28,0]} rotation-z={-.4}/><Ball r={.07} slot="wood" position={[-.035,-.035,0]}/></group>
+  return <group position={[BOWL_X,TOP_Y,.12]}>
+    {voxel?<Box size={[.5,.22,.5]} slot="bowl" position={[0,.11,0]}/>:<mesh material={bowlMat} castShadow position={[0,.24,0]} rotation-x={Math.PI}><sphereGeometry args={[.24,28,16,0,Math.PI*2,0,Math.PI/2]}/></mesh>}
+    <Cyl r={.2} h={.02} material={batterMat} position={[0,voxel?.23:.15,0]} noShadow/>
+    {!stirring&&<group position={[.06,.16,0]} rotation-z={-.6}><Cyl r={.015} h={.4} slot="wood" position={[0,.14,0]} noShadow/></group>}
   </group>;
 }
 
 function Jar({x,ing}:{x:number;ing:typeof INGREDIENTS[number]}) {
   const scoop=useGame(s=>s.scoop);
-  return <group position={[x,.98,-.12]} onClick={e=>{e.stopPropagation();if(useGame.getState().station==='mix')scoop(ing,1)}}>
-    <Cyl r={.16} h={.27} slot={ing} position={[0,.135,0]} noShadow/>
-    <Cyl r={.18} h={.05} slot="wood" position={[0,.295,0]} noShadow/>
-    <Box size={[.24,.13,.025]} slot="white" position={[0,.14,.155]} noShadow/>
+  return <group position={[x,TOP_Y,.35]} onClick={e=>{e.stopPropagation();if(useGame.getState().station==='mix')scoop(ing,1)}}>
+    <Cyl r={.13} h={.24} slot={ing} position={[0,.12,0]} noShadow/>
+    <Cyl r={.145} h={.045} slot="wood" position={[0,.262,0]} noShadow/>
   </group>;
 }
 
-export function Kitchen({visit=false}:{visit?:boolean}) {
+function Stool({x}:{x:number}) {
+  return <group position={[x,0,1.55]}>
+    <Cyl r={.2} h={.12} slot="shirt" position={[0,.66,0]} noShadow/>
+    {STOOL_LEGS.map(([a,b])=><Cyl key={`${a}${b}`} r={.022} h={.62} slot="wood" position={[a*.13,.31,b*.13]} noShadow/>)}
+  </group>;
+}
+
+export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean}) {
   const theme=useTheme();
   const oven=useGame(s=>s.oven), station=useGame(s=>s.station), mix=useGame(s=>s.mix), dials=useGame(s=>s.dials);
   const tray=useGame(s=>s.lastTray), visiting=useGame(s=>s.visiting), selected=useGame(s=>s.selectedPiece);
   const k=visiting?kitchenById(visiting):null;
   const results=useGame(s=>s.results); const last=results[results.length-1];
-  const kind=visit?'competition':oven;
+  const kind=visit||jury?'competition':oven;
+  const look=visit&&k?KITCHEN_LOOK[k.id]:undefined;
+  const wallMat=look?tint(look.wall):themeMat(theme,'wall'), floorMat=look?tint(look.floor):themeMat(theme,'floor');
   const visitTray=k?last?.trays[k.id]??null:null;
   const shownTray=visit?visitTray:tray;
-  const mode=visit?(visitTray?'result':'empty'):station==='result'?'result':station==='spread'?'spread':station==='baking'?'hidden':station==='oven'?'batter':'empty';
+  const mode=jury?'empty':visit?(visitTray?'result':'empty'):station==='result'?'result':station==='spread'?'spread':station==='baking'?'hidden':station==='oven'?'batter':'empty';
   const p=()=>{ const s=useGame.getState(); if(visit)return s.ringStart?Math.min(1,(Date.now()-s.ringStart)/RING_MS):-1;return s.station==='baking'?Math.min(1,(Date.now()-s.bakeStart)/BAKE_MS):-1;};
-  const walk=()=> {const s=useGame.getState();return visit?1.45:s.station==='oven'||s.station==='baking'?1.45:s.station==='spread'||s.station==='result'?.6:-1.2;};
-  const busy=()=> !visit&&useGame.getState().station==='mix';
+  const walk=()=> {const s=useGame.getState();return visit||jury?OVEN_STAND_X:s.station==='oven'||s.station==='baking'?OVEN_STAND_X:s.station==='spread'||s.station==='result'?.6:BOWL_X;};
+  const busy=()=> {const s=useGame.getState();return !visit&&!jury&&s.station==='mix'&&s.screen==='kitchen';};
   return <group>
-    <Box size={[8.5,.25,5.1]} slot="floor" position={[0,-.125,-.2]}/>
-    <Box size={[8.5,3.5,.13]} slot="wall" position={[0,1.65,-2.72]} noShadow/>
-    <Box size={[.13,3.5,5.1]} slot="wall" position={[-4.25,1.65,-.2]} noShadow/>
-    <Box size={[8.5,.12,.25]} slot="wood" position={[0,3.35,-2.57]} noShadow/>
-    {/* windows, shelf and hooks */}
-    <Box size={[1.5,1.4,.08]} slot="wood" position={[-2.8,2.1,-2.6]} noShadow/>
-    <Box size={[1.3,1.2,.09]} slot="water" position={[-2.8,2.1,-2.55]} noShadow/>
-    <Box size={[.06,1.2,.1]} slot="white" position={[-2.8,2.1,-2.48]} noShadow/>
-    <Box size={[1.3,.06,.1]} slot="white" position={[-2.8,2.1,-2.48]} noShadow/>
-    <Box size={[2.1,.08,.42]} slot="wood" position={[-.5,2.48,-2.45]}/>
-    {[-1.2,-.8,-.35,.1].map((x,i)=><Cyl key={x} r={.11} h={.23+i*.045} slot={i%2?'bowl':'white'} position={[x,2.64,-2.45]} noShadow/>)}
-    <Box size={[1.85,.05,.8]} slot="top" position={[-2.6,.98,-1.8]}/>
-    <Box size={[1.8,.88,.75]} slot="counter" position={[-2.6,.47,-1.8]}/>
-    <Cyl r={.25} h={.03} slot="tray" position={[-2.9,1.02,-1.8]} noShadow/>
-    <Box size={[.05,.38,.05]} slot="steel" position={[-2.7,1.2,-2]} noShadow/>
-    {/* workbench */}
-    <Box size={[4.5,.16,1.4]} slot="top" position={[-.7,.88,.45]}/>
-    {[-2.6,1.2].map(x=><Box key={x} size={[.12,.8,.12]} slot="counter" position={[x,.4,.03]}/>)}
-    {[-2.6,1.2].map(x=><Box key={x} size={[.12,.8,.12]} slot="counter" position={[x,.4,.97]}/>)}
-    <Box size={[4.2,.08,1.1]} slot="counter" position={[-.7,.22,.45]}/>
-    <Box size={[1,.35,.65]} slot="flour" position={[-1.3,.43,.45]}/>
-    {!visit&&<><Bowl/>{INGREDIENTS.map((ing,i)=><Jar key={ing} ing={ing} x={-2.5+i*.43}/>)}</>}
+    {/* room */}
+    <Box size={[8.5,.25,5.1]} material={floorMat} position={[0,-.125,-.2]}/>
+    <Box size={[8.5,3.5,.13]} material={wallMat} position={[0,1.65,-2.72]} noShadow/>
+    <Box size={[.13,3.5,5.1]} material={wallMat} position={[-4.25,1.65,-.2]} noShadow/>
+    {/* window in the side wall */}
+    <Box size={[.07,1.5,1.5]} slot="wood" position={[-4.17,1.95,.6]} noShadow/>
+    <Box size={[.08,1.3,1.3]} slot="water" position={[-4.16,1.95,.6]} noShadow/>
+    <Box size={[.1,1.3,.05]} slot="wood" position={[-4.15,1.95,.6]} noShadow/>
+    {/* back wall: base cabinets, stone top and splashback, wall cabinets */}
+    <Box size={[BACK_W,.86,.62]} slot="counter" position={[BACK_X,.43,-2.34]}/>
+    <Box size={[BACK_W+.04,.06,.68]} slot="marble" position={[BACK_X,.89,-2.32]} noShadow/>
+    <Box size={[BACK_W,.88,.04]} slot="marble" position={[BACK_X,1.38,-2.63]} noShadow/>
+    <Box size={[BACK_W,1.1,.42]} slot="counter" position={[BACK_X,2.4,-2.44]}/>
+    {[-2.4,-1.2,0].map(x=><Box key={x} size={[.018,1.04,.012]} slot="ovenDark" position={[BACK_X+x+1.2,2.4,-2.225]} noShadow sharp/>)}
+    {/* things that live on the back counter, out of the way */}
+    <Cyl r={.09} r2={.05} h={.3} slot="wood" position={[-3.7,1.07,-2.35]} noShadow/>
+    <Cyl r={.07} r2={.04} h={.22} slot="shirt" position={[-3.45,1.03,-2.3]} noShadow/>
+    <Cyl r={.2} h={.03} slot="wood" position={[-2.6,1.12,-2.56]} rotation-x={Math.PI/2-.12} noShadow/>
+    <Cyl r={.14} h={.02} slot="tray" position={[.9,.93,-2.3]} noShadow/>
+    {/* island: stone top with waterfall ends over a wooden body */}
+    <Box size={[4.6,.08,1.4]} slot="marble" position={[-.7,TOP_Y-.04,.45]}/>
+    {[-2.96,1.56].map(x=><Box key={x} size={[.08,TOP_Y-.08,1.4]} slot="marble" position={[x,(TOP_Y-.08)/2,.45]}/>)}
+    <Box size={[4.44,TOP_Y-.1,1]} slot="counter" position={[-.7,(TOP_Y-.1)/2,.25]} noShadow/>
+    {[-2,-.7,.6].map(x=><Stool key={x} x={x}/>)}
+    {!visit&&<><Bowl/>{INGREDIENTS.map((ing,i)=><Jar key={ing} ing={ing} x={-2.6+i*.36}/>)}</>}
     <TrayStation mode={mode} small={kind==='test'} mix={mix} tray={shownTray} selected={selected} onSelect={i=>useGame.getState().selectPiece(i)} onSpreadDone={v=>useGame.getState().setEvenness(v)}/>
-    <Oven kind={kind} dials={visit?useGame.getState().protocol.dials:dials} progress={p} {...(!visit?{onDial:(d:keyof typeof dials,v:number)=>useGame.getState().setDial(d,v)}:{})} glowBoost={visit&&k?.id==='corner'?.35:0}/>
-    <Baker position={[1.45,0,-.85]} targetX={walk} busy={busy} apron={visit&&k?.id==='butter'?'accent':'apron'}/>
-    <group position={[-.25,2.8,-2.58]}>
-      <Box size={[1.8,.65,.035]} slot="wood"/>
-      <Text fontSize={.19} color={theme.mats.white.color} position={[0,.02,.025]} maxWidth={1.7} textAlign="center">{visit?k?.name:'BENCHBAKE'}</Text>
+    <Oven kind={kind} dials={visit?useGame.getState().protocol.dials:dials} progress={p} {...(!visit&&!jury?{onDial:(d:keyof typeof dials,v:number)=>useGame.getState().setDial(d,v)}:{})} glowBoost={visit&&k?.id==='corner'?.35:0}/>
+    <Baker position={[visit||jury?OVEN_STAND_X:BOWL_X,0,BAKER_Z]} targetX={walk} busy={busy} apron={visit&&k?.id==='butter'?'accent':'apron'}/>
+    {jury&&<Jury/>}
+    {visit&&k&&<KitchenDecor id={k.id}/>}
+    <group position={[BACK_X,3.18,-2.64]}>
+      <Text fontSize={.2} color={theme.mats.ovenDark.color} maxWidth={3} textAlign="center" letterSpacing={.12}>{visit?k?.name:'BENCHBAKE'}</Text>
     </group>
-    {visit&&k?.id==='mill'&&<Text fontSize={.14} color={theme.mats.ovenDark.color} position={[-1.2,1.75,-2.62]} maxWidth={1.5} textAlign="center">Give it a bit longer. Always.</Text>}
-    {visit&&k?.id==='sunny'&&<group position={[.6,1.1,.5]} rotation-z={.08}><Box size={[.5,.025,.6]} slot="chocolate"/></group>}
+    {visit&&k?.id==='mill'&&<Text fontSize={.13} color={theme.mats.ovenDark.color} position={[-1.2,1.4,-2.6]} maxWidth={1.6} textAlign="center">Give it a bit longer. Always.</Text>}
+    {visit&&k?.id==='sunny'&&<group position={[-.6,TOP_Y+.02,.5]} rotation-z={.06}><Box size={[.5,.025,.6]} slot="chocolate"/></group>}
     {visit&&k?.id==='butter'&&<Box size={[.025,.65,.05]} slot="accent" position={[OVEN_X,1.8,OVEN_Z+.8]}/>}
-    {/* hanging pendant */}
-    <Cyl r={.012} h={.6} slot="black" position={[-.5,3.9,.4]} noShadow/>
-    <Cyl r={.34} r2={.1} h={.25} slot="accent" position={[-.5,3.5,.4]} noShadow/>
-    <Ball r={.07} slot="white" position={[-.5,3.35,.4]} noShadow/>
+    {/* ceiling joists carry the pendant lamps */}
+    {RAFTERS.map(x=><group key={x}>
+      <Box size={[.14,.16,3.4]} slot="wood" position={[x,3.32,-1]} noShadow/>
+      <Cyl r={.012} h={.5} slot="black" position={[x,2.99,.45]} noShadow/>
+      <Cyl r={.3} r2={.07} h={.2} slot="shirt" position={[x,2.66,.45]} noShadow/>
+    </group>)}
   </group>;
 }

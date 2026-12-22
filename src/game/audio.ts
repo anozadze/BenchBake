@@ -1,44 +1,96 @@
-/** Tiny synthesised sound effects. Off until the player turns sound on. */
-type Sfx = "tap" | "scoop" | "oven" | "ding" | "win" | "fail";
+/**
+ * Sound, as in the original BenchBake: recorded cue files with fixed gains and one background
+ * music track far underneath. Effects and music have separate switches, both off by default,
+ * and nothing is downloaded until its switch is on.
+ */
+const urls = import.meta.glob<string>("../assets/audio/*.asset.json", { eager: true, import: "url" });
+const urlOf = (file: string) => urls[`../assets/audio/${file}.asset.json`];
+
+export const CUE_GAINS = {
+  "ui-tick": 0.35,
+  "ui-click": 0.6,
+  "oven-start": 0.7,
+  "oven-ding": 0.8,
+  "oven-door": 0.5,
+  "tray-land": 0.6,
+  "jury-reveal": 0.45,
+  "jury-score": 0.6,
+  win: 0.85,
+  loss: 0.7,
+  "insight-champion": 0.7,
+  "insight-gambler": 0.7,
+  "insight-crowded": 0.7,
+  "card-sent": 0.5,
+  "map-arrives": 0.55,
+  "drift-found": 0.7,
+  "drift-miss": 0.6,
+  "rule-unlock": 0.6,
+  certify: 0.8,
+  "grand-final": 0.85,
+} as const;
+export type Cue = keyof typeof CUE_GAINS;
+/** Background music sits far under the effects. */
+export const MUSIC_GAIN = 0.2;
+
 let ctx: AudioContext | null = null;
-let enabled = false;
+let effectsOn = false;
+let music: HTMLAudioElement | null = null;
+let musicOn = false;
+const buffers = new Map<Cue, Promise<AudioBuffer | null>>();
 
 export function setSoundEnabled(on: boolean) {
-  enabled = on;
-  if (on && !ctx && typeof window !== "undefined") ctx = new AudioContext();
-  if (on) void ctx?.resume();
+  effectsOn = on;
+  if (!on || typeof AudioContext === "undefined") return;
+  ctx ??= new AudioContext();
+  void ctx.resume();
 }
 
-function tone(freq: number, at: number, dur: number, type: OscillatorType, gain: number) {
-  if (!ctx) return;
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.type = type;
-  o.frequency.value = freq;
-  const t = ctx.currentTime + at;
-  g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(gain, t + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(ctx.destination);
-  o.start(t);
-  o.stop(t + dur + 0.02);
+function startMusic() {
+  if (!musicOn || !music) return;
+  music.play().catch(() => window.addEventListener("pointerdown", startMusic, { once: true }));
 }
 
-export function play(sfx: Sfx) {
-  if (!enabled || !ctx) return;
-  if (sfx === "tap") tone(520, 0, 0.06, "triangle", 0.08);
-  if (sfx === "scoop") {
-    tone(300, 0, 0.08, "sine", 0.1);
-    tone(220, 0.05, 0.1, "sine", 0.08);
+export function setMusicEnabled(on: boolean) {
+  musicOn = on;
+  if (typeof Audio === "undefined") return;
+  if (!on) {
+    music?.pause();
+    return;
   }
-  if (sfx === "oven") {
-    tone(110, 0, 0.5, "sawtooth", 0.04);
-    tone(90, 0.1, 0.6, "sine", 0.08);
+  const url = urlOf("music.mp3");
+  if (!music && url) {
+    music = new Audio(url);
+    music.loop = true;
+    music.volume = MUSIC_GAIN;
   }
-  if (sfx === "ding") {
-    tone(1320, 0, 0.5, "sine", 0.12);
-    tone(1760, 0.02, 0.4, "sine", 0.05);
+  startMusic();
+}
+
+function load(cue: Cue, audio: AudioContext): Promise<AudioBuffer | null> {
+  let hit = buffers.get(cue);
+  if (!hit) {
+    const url = urlOf(`${cue}.wav`);
+    hit = url
+      ? fetch(url)
+          .then((r) => r.arrayBuffer())
+          .then((data) => audio.decodeAudioData(data))
+          .catch(() => null)
+      : Promise.resolve(null);
+    buffers.set(cue, hit);
   }
-  if (sfx === "win") [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.11, 0.3, "triangle", 0.1));
-  if (sfx === "fail") [330, 277, 220].forEach((f, i) => tone(f, i * 0.16, 0.35, "triangle", 0.09));
+  return hit;
+}
+
+export function play(cue: Cue) {
+  const audio = ctx;
+  if (!effectsOn || !audio) return;
+  void load(cue, audio).then((buffer) => {
+    if (!buffer || !effectsOn) return;
+    const source = audio.createBufferSource();
+    const gain = audio.createGain();
+    gain.gain.value = CUE_GAINS[cue];
+    source.buffer = buffer;
+    source.connect(gain).connect(audio.destination);
+    source.start();
+  });
 }

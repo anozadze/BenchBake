@@ -32,7 +32,11 @@ export const MIX_PLATEAU = 2;
 export const MIX_SLOPE = 4;
 /** A mix at or above this score is robust (wide sweet spot); below it is fragile (narrow). */
 export const ROBUST_MIX_SCORE = 85;
-export const SWEET_SPOT_ROBUST: readonly [number, number] = [12, 16];
+/** Scale-up: a full tray magnifies what the little ramekin forgives. Mix flaws count this much more on a tray. */
+export const TRAY_MIX_FACTOR = 1.5;
+/** Below this starting score an evenly baked tray is told to go back to the mix. */
+export const TRAY_MIX_OK = 85;
+export const SWEET_SPOT_ROBUST: readonly [number, number] = [9, 14];
 export const SWEET_SPOT_FRAGILE: readonly [number, number] = [2, 5];
 
 export const DONENESS_IDEAL = 58;
@@ -127,6 +131,11 @@ export function mixScore(mix: Mix): number {
   return clamp(100 - Math.max(0, mixDeviation(mix) - MIX_PLATEAU) * MIX_SLOPE, 0, 100);
 }
 
+/** What a faultless piece scores on a tray: the ramekin score with its flaws magnified. */
+export function trayMixScore(mix: Mix): number {
+  return clamp(100 - (100 - mixScore(mix)) * TRAY_MIX_FACTOR, 0, 100);
+}
+
 export function isRobust(mix: Mix): boolean {
   return mixScore(mix) >= ROBUST_MIX_SCORE;
 }
@@ -188,7 +197,7 @@ function pieceNote(fault: Fault, edge: boolean, score: number): string {
 
 const ADVICE_TEXT: Record<AdviceCode, string> = {
   good: "Evenly baked, nothing to fix.",
-  mix: "Baked evenly, but the mix itself is off. Try it in the Test Oven.",
+  mix: "Baked evenly, but a full tray magnifies what the ramekin forgave. Refine the mix in the Test Oven.",
   moreHeat: "Underbaked: turn the heat up",
   lessHeat: "Overbaked: turn the heat down",
   moreFan: "Edges are ahead of the centre: more fan",
@@ -235,6 +244,7 @@ export function runBake(req: BakeRequest): Tray {
       mixHint: hint,
     };
   }
+  const start = trayMixScore(req.mix);
   const n = TRAY_SIZE[req.oven];
   const quirk = req.quirk ?? NO_QUIRK;
   const tol = sweetSpot(req.mix);
@@ -270,7 +280,7 @@ export function runBake(req: BakeRequest): Tray {
       const calm = judge(clean, tol, cliff, crust, dry, soggy);
       let fault = noisy.fault;
       if (fault !== "none" && calm.fault === "none") fault = "patchy";
-      const score = Math.round(clamp(score0 - noisy.penalty, 0, 100));
+      const score = Math.round(clamp(start - noisy.penalty, 0, 100));
       sums[fault] += noisy.penalty;
       total += score;
       if (fault === "raw") {
@@ -305,7 +315,7 @@ export function runBake(req: BakeRequest): Tray {
   if (centreRaw > 0 && edgeBurnt > 0) code = "moreFan";
   else if (code === "moreHeat" && onlyCentreRaw && fanLow) code = "moreFan";
   else if (code === "lessHeat" && onlyEdgeBurnt && fanLow) code = "moreFan";
-  if (code === "good" && score0 < 70) code = "mix";
+  if (code === "good" && start < TRAY_MIX_OK) code = "mix";
   const bigStep = worst / pieces.length > 14;
   const text =
     code === "good" || code === "mix" ? ADVICE_TEXT[code] : `${ADVICE_TEXT[code]}${bigStep ? " — a lot." : " — a little."}`;

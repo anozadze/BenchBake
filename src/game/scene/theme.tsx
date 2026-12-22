@@ -14,8 +14,8 @@ export type ThemeId = "voxel" | "clay" | "real";
 export type Slot =
   | "wall" | "floor" | "counter" | "top" | "steel" | "ovenBody" | "ovenDark" | "glass" | "tray" | "bowl"
   | "chocolate" | "flour" | "eggs" | "butter" | "skin" | "apron" | "hat" | "hair" | "pants" | "wood" | "accent"
-  | "grass" | "road" | "roof" | "house" | "white" | "black" | "leaf" | "trunk" | "water" | "sign";
-type Tex = "pixel" | "wood" | "tile" | "brushed" | "speckle" | "plaster";
+  | "marble" | "shirt" | "grass" | "road" | "roof" | "house" | "white" | "black" | "leaf" | "trunk" | "water" | "sign";
+type Tex = "marble" | "flute" | "pixel" | "wood" | "tile" | "brushed" | "speckle" | "plaster";
 interface MatDef {
   color: string;
   rough?: number;
@@ -82,6 +82,8 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
       hair: { color: "#4a2f1d" },
       pants: { color: "#3c4a8a", tex: "pixel" },
       wood: { color: "#9c6b3c", tex: "pixel" },
+      marble: { color: "#e6e2d8", tex: "pixel", repeat: 3 },
+      shirt: { color: "#d9542b", tex: "pixel" },
       accent: { color: "#d9542b", tex: "pixel" },
       grass: { color: "#6aa84f", tex: "pixel", repeat: 10 },
       road: { color: "#9b9488", tex: "pixel", repeat: 2 },
@@ -110,26 +112,28 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
     post: { bloom: 0, vignette: 0.35 },
     mats: {
       ...shared,
-      wall: { color: "#f4c9a4", rough: 0.95, tex: "speckle", repeat: 3 },
-      floor: { color: "#c98f62", rough: 0.9, tex: "speckle", repeat: 4 },
-      counter: { color: "#7b4b34", rough: 0.85, tex: "speckle" },
+      wall: { color: "#ecdcc6", rough: 0.95, tex: "speckle", repeat: 3 },
+      floor: { color: "#b9805c", rough: 0.9, tex: "speckle", repeat: 4 },
+      counter: { color: "#9a6a4c", rough: 0.8, tex: "flute", repeat: 3 },
       top: { color: "#fff4e2", rough: 0.6, tex: "speckle" },
       steel: { color: "#c9d3d6", rough: 0.5 },
       ovenBody: { color: "#e2674a", rough: 0.6, tex: "speckle" },
       ovenDark: { color: "#3b2a26", rough: 0.7 },
       glass: { color: "#5b4038", rough: 0.2 },
       tray: { color: "#8f9aa0", rough: 0.5 },
-      bowl: { color: "#7fc7b5", rough: 0.6, tex: "speckle" },
+      bowl: { color: "#a9d6c9", rough: 0.35 },
       chocolate: { color: "#5b2f1e", rough: 0.7 },
       flour: { color: "#fbf3e2", rough: 0.9 },
       eggs: { color: "#ffc64a", rough: 0.7 },
       butter: { color: "#ffe58a", rough: 0.6 },
       skin: { color: "#f1b98d", rough: 0.8 },
-      apron: { color: "#fff7ea", rough: 0.9, tex: "speckle" },
+      apron: { color: "#8fae98", rough: 0.9, tex: "speckle" },
       hat: { color: "#ffffff", rough: 0.9 },
       hair: { color: "#5a3524", rough: 0.9 },
       pants: { color: "#4f6a8f", rough: 0.9 },
-      wood: { color: "#b9794b", rough: 0.85, tex: "speckle" },
+      wood: { color: "#a87552", rough: 0.85, tex: "speckle" },
+      marble: { color: "#fbf6ec", rough: 0.32, tex: "marble" },
+      shirt: { color: "#b59f8b", rough: 0.9 },
       accent: { color: "#2f9c8a", rough: 0.7 },
       grass: { color: "#a9cf7a", rough: 1, tex: "speckle", repeat: 5 },
       road: { color: "#e9d2ac", rough: 1, tex: "speckle", repeat: 2 },
@@ -178,6 +182,8 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
       hair: { color: "#b9a999", rough: 0.8 },
       pants: { color: "#2e3238", rough: 0.9 },
       wood: { color: "#8a5a34", rough: 0.6, tex: "wood" },
+      marble: { color: "#f1ede5", rough: 0.18, tex: "marble" },
+      shirt: { color: "#c9b7a6", rough: 0.7 },
       accent: { color: "#b3261e", rough: 0.4 },
       grass: { color: "#5f7f45", rough: 1, tex: "plaster", repeat: 8 },
       road: { color: "#4b4d50", rough: 0.9, tex: "plaster", repeat: 3 },
@@ -272,6 +278,58 @@ function buildTex(kind: Tex, repeat: number) {
       }
     });
     out = { map: toTexture(el, true, false, repeat) };
+  } else if (kind === "marble") {
+    const el = canvas(512, (c, s) => {
+      c.fillStyle = "#fff";
+      c.fillRect(0, 0, s, s);
+      for (let i = 0; i < 36; i++) {
+        const x = r() * s, y = r() * s, rad = 40 + r() * 110;
+        const g = c.createRadialGradient(x, y, 0, x, y, rad);
+        g.addColorStop(0, "rgba(150,140,125,0.10)");
+        g.addColorStop(1, "rgba(150,140,125,0)");
+        c.fillStyle = g;
+        c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+      const vein = (x: number, y: number, a: number, w: number, steps: number, alpha: number) => {
+        c.strokeStyle = `rgba(176,132,62,${alpha})`;
+        c.lineWidth = w;
+        c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let k = 0; k < steps; k++) {
+          a += (r() - 0.5) * 0.9;
+          x += Math.cos(a) * 34;
+          y += Math.sin(a) * 34;
+          c.lineTo(x, y);
+          if (w > 1.4 && r() < 0.22) {
+            c.stroke();
+            vein(x, y, a + (r() < 0.5 ? 0.8 : -0.8), w * 0.5, 6, alpha * 0.8);
+            c.strokeStyle = `rgba(176,132,62,${alpha})`;
+            c.lineWidth = w;
+            c.beginPath();
+            c.moveTo(x, y);
+          }
+        }
+        c.stroke();
+      };
+      for (let i = 0; i < 7; i++) vein(r() * s, r() * s, r() * 6.28, 1.5 + r() * 3, 16, 0.35 + r() * 0.35);
+    });
+    out = { map: toTexture(el, true, false, repeat) };
+  } else if (kind === "flute") {
+    const h = canvas(128, (c, s) => {
+      for (let x = 0; x < s; x++) {
+        const v = Math.round(60 + 190 * Math.abs(Math.sin((x / s) * Math.PI * 6)));
+        c.fillStyle = `rgb(${v},${v},${v})`;
+        c.fillRect(x, 0, 1, s);
+      }
+    });
+    const col = canvas(128, (c, s) => {
+      c.fillStyle = "#fff";
+      c.fillRect(0, 0, s, s);
+      c.fillStyle = "rgba(90,60,40,0.4)";
+      for (let k = 0; k < 6; k++) c.fillRect((k * s) / 6 - 1, 0, 3, s);
+    });
+    out = { map: toTexture(col, true, false, repeat), normal: toTexture(normalFrom(h, 2.2), false, false, repeat) };
   } else if (kind === "wood") {
     const h = canvas(256, (c, s) => {
       c.fillStyle = "#8a8a8a";

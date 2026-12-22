@@ -1,7 +1,8 @@
 import { Html, OrbitControls } from "@react-three/drei";
 import { KITCHENS, SURPRISE } from "../sim/franchise";
 import { useGame, RING_MS } from "../store";
-import { Box, Cyl, Ball, useTheme } from "./theme";
+import { Box, Cyl, Ball, themeMat, useTheme } from "./theme";
+import { HouseDecor, KITCHEN_LOOK, tint } from "./Decor";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useRef } from "react";
 import type * as THREE from "three";
@@ -11,18 +12,19 @@ function House({index}:{index:number}) {
   const k=KITCHENS[index]; const pos=PLACES[index];
   if(!k||!pos)return null;
   const t=useTheme(); const last=useGame(s=>s.results.at(-1)), running=useGame(s=>s.ringStart>0);
-  const visit=useGame(s=>s.visit); const score=last?.trays[k.id]?.mean;
+  const visit=useGame(s=>s.visit); const score=last?.trays[k.id]?.mean; const look=KITCHEN_LOOK[k.id];
   return <group position={[...pos]}>
     <group onClick={e=>{e.stopPropagation();visit(k.id)}}>
-      <Box size={[1.4,1.2,1.2]} slot="house" position={[0,.6,0]}/>
-      <Cyl r={.95} r2={0} h={.8} slot="roof" position={[0,1.55,0]} seg={4} rotation-y={Math.PI/4}/>
+      <Box size={[1.4,1.2,1.2]} material={look?tint(look.house):themeMat(t,"house")} position={[0,.6,0]}/>
+      <Cyl r={.95} r2={0} h={.8} material={look?tint(look.roof):themeMat(t,"roof")} position={[0,1.55,0]} seg={4} rotation-y={Math.PI/4}/>
       <Box size={[.3,.58,.05]} slot="wood" position={[0,.29,.625]}/>
       {[-.42,.42].map(x=><Box key={x} size={[.27,.3,.05]} slot="water" position={[x,.72,.625]}/>)}
       <Box size={[.15,.6,.18]} slot="trunk" position={[.45,1.6,-.25]}/>
-      <Box size={[1.2,.15,.5]} slot="accent" position={[0,.92,.65]}/>
+      <Box size={[1.2,.15,.5]} material={look?tint(look.trim):themeMat(t,"accent")} position={[0,.92,.65]}/>
     </group>
-    <Html position={[0,2.2,0]} center zIndexRange={[10,0]}>
-      <button className="town-pin" onClick={()=>visit(k.id)} aria-label={`Visit ${k.name}`}><span className="pin-index">{index+1}</span><strong>{k.name}</strong><span>{running?'Baking…':score!==undefined?`${Math.round(score)} · Tray ready`:'Visit kitchen'} ↗</span></button>
+    <HouseDecor id={k.id}/>
+    <Html position={[0,2.05,0]} center zIndexRange={[10,0]}>
+      <button className="town-pin" onClick={()=>visit(k.id)} aria-label={`Visit ${k.name}`}><span className="pin-index">{index+1}</span><strong>{k.name}</strong><span>{running?'Baking…':score!==undefined?`Tray: ${Math.round(score)}`:'Visit'} ↗</span></button>
     </Html>
   </group>;
 }

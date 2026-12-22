@@ -6,6 +6,9 @@ export const OVEN_COST: Record<OvenKind, number> = { test: 1, service: 3, compet
 export const WIN_BAR = 70;
 export const JURY_TRAYS = 3;
 
+/** Every oven is open from the first minute. The order is the player's to find out. */
+const ALL_OVENS: readonly OvenKind[] = ["test", "service", "competition"];
+
 export interface RoundDef {
   index: number;
   title: string;
@@ -24,10 +27,10 @@ export const ROUNDS: readonly RoundDef[] = [
     title: "Round 1 · The Test Oven",
     short: "Round 1",
     intro:
-      "One little ramekin, baked in seconds. It tells you exactly what the mix needs. Follow the tasting note, change one thing, bake again.",
+      "All three ovens are open and each bake costs oven slots. The little ramekin bakes in seconds and its note says what the mix needs. Which oven you use when is up to you. A faint suggestion: test, then service, then competition.",
     goalText: `Find a mix that scores ${ROBUST_MIX_SCORE} or more`,
-    ovens: ["test"],
-    budget: 10,
+    ovens: ALL_OVENS,
+    budget: 8,
     goal: "test",
     target: ROBUST_MIX_SCORE,
   },
@@ -36,10 +39,10 @@ export const ROUNDS: readonly RoundDef[] = [
     title: "Round 2 · The Service Oven",
     short: "Round 2",
     intro:
-      "A real 3×3 tray. Edges bake faster than the centre. Heat moves the whole tray, the fan evens out edge and centre. What works here will carry over to the big oven.",
+      "A real 3×3 tray. Edges bake faster than the centre: heat moves the whole tray, the fan evens out edge and centre. A full tray also magnifies what the ramekin forgave, so a mix that just passed the test may need another look.",
     goalText: `Bake a service tray that averages ${WIN_BAR} or more`,
-    ovens: ["test", "service"],
-    budget: 21,
+    ovens: ALL_OVENS,
+    budget: 14,
     goal: "service",
     target: WIN_BAR,
   },
@@ -50,8 +53,8 @@ export const ROUNDS: readonly RoundDef[] = [
     intro:
       "The big oven: 5×5, no window, no notes, and every practice bake is expensive. Its dry heat hardens the crust unless you add steam. The jury will not taste your tray: they bake your written recipe again, three times.",
     goalText: `The jury's three re-bakes must average ${WIN_BAR} or more`,
-    ovens: ["test", "service", "competition"],
-    budget: 20,
+    ovens: ALL_OVENS,
+    budget: 14,
     goal: "jury",
     target: WIN_BAR,
   },
@@ -176,6 +179,7 @@ export function pickInsight(rs: RoundState, jury: JuryResult | null): Insight {
     else if (jury && jury.advice.code === "spread") kind = "crowded";
     else if (rs.serviceBakes === 0 && jury && jury.mean < 55) kind = "champion";
     else kind = "close";
-  } else if (rs.lowestEvenness < 60) kind = "crowded";
+  } else if (rs.competitionBakes > 0) kind = "gambler";
+  else if (rs.lowestEvenness < 60) kind = "crowded";
   return { kind, ...INSIGHTS[kind] };
 }

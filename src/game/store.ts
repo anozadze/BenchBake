@@ -78,6 +78,7 @@ interface State {
   sheet: Sheet;
   theme: ThemeId;
   sound: boolean;
+  music: boolean;
   phase: 1 | 2;
   attempt: number;
   rs: RoundState;
@@ -111,6 +112,7 @@ interface Actions {
   setSheet: (sheet: Sheet) => void;
   setTheme: (theme: ThemeId) => void;
   toggleSound: () => void;
+  toggleMusic: () => void;
   newGame: () => void;
   beginRound: () => void;
   setOven: (oven: OvenKind) => void;
@@ -144,6 +146,7 @@ const initial: State = {
   sheet: null,
   theme: "clay",
   sound: false,
+  music: false,
   phase: 1,
   attempt: 1,
   rs: freshRound(0),
@@ -173,7 +176,7 @@ const initial: State = {
 
 const clampDial = (v: number) => Math.round(Math.min(100, Math.max(0, v)));
 const firstStation = (oven: OvenKind): Station => (oven === "test" ? "mix" : "mix");
-const defaultOven = (round: number): OvenKind => (round === 0 ? "test" : round === 1 ? "service" : round === 2 ? "service" : "test");
+const defaultOven = (_round: number): OvenKind => "test";
 
 export const useGame = create<State & Actions>()(
   persist(
@@ -181,12 +184,13 @@ export const useGame = create<State & Actions>()(
       ...initial,
       go: (screen) => set({ screen, sheet: null }),
       setSheet: (sheet) => {
-        play("tap");
+        play("ui-click");
         set({ sheet });
       },
       setTheme: (theme) => set({ theme }),
       toggleSound: () => set({ sound: !get().sound }),
-      newGame: () => set({ ...initial, theme: get().theme, sound: get().sound, screen: "intro" }),
+      toggleMusic: () => set({ music: !get().music }),
+      newGame: () => set({ ...initial, theme: get().theme, sound: get().sound, music: get().music, screen: "intro" }),
       beginRound: () => {
         const { rs } = get();
         set({ screen: "kitchen", station: "mix", oven: defaultOven(rs.round), lastTray: null, selectedPiece: null });
@@ -195,7 +199,7 @@ export const useGame = create<State & Actions>()(
         const s = get();
         if (s.station === "baking") return;
         if (!s.bench && !ROUNDS[s.rs.round]?.ovens.includes(oven)) return;
-        play("tap");
+        play("ui-click");
         set({ oven, station: firstStation(oven), lastTray: null, selectedPiece: null });
       },
       scoop: (ing, delta) => {
@@ -203,13 +207,16 @@ export const useGame = create<State & Actions>()(
         const next = Math.min(MAX_SCOOPS, Math.max(0, mix[ing] + delta));
         if (next === mix[ing]) return;
         mix[ing] = next;
-        play(delta > 0 ? "scoop" : "tap");
+        play("ui-tick");
         set({ mix });
       },
       setDial: (dial, value) => set({ dials: { ...get().dials, [dial]: clampDial(value) } }),
-      setEvenness: (v) => set({ evenness: Math.round(v) }),
+      setEvenness: (v) => {
+        play("tray-land");
+        set({ evenness: Math.round(v) });
+      },
       setStation: (station) => {
-        play("tap");
+        play("ui-click");
         set({ station, selectedPiece: null });
       },
       selectPiece: (selectedPiece) => set({ selectedPiece }),
@@ -219,7 +226,7 @@ export const useGame = create<State & Actions>()(
         if (!s.bench && !canBake(s.rs, s.oven)) return;
         const evenness = s.oven === "test" ? 100 : (s.evenness ?? 50);
         const tray = runBake({ oven: s.oven, mix: s.mix, evenness, dials: s.dials, seed: bakeSeed(s.attempt, s.rs) });
-        play("oven");
+        play("oven-start");
         set({ lastTray: tray, station: "baking", bakeStart: Date.now(), selectedPiece: null });
       },
       finishBake: () => {
@@ -240,11 +247,11 @@ export const useGame = create<State & Actions>()(
           mean: Math.round(tray.mean),
           note: blind ? "No window, no notes." : tray.advice.text,
         };
-        play("ding");
+        play("oven-ding");
         set({ rs, station: "result", notebook: [...s.notebook, entry] });
       },
       restore: (entry) => {
-        play("tap");
+        play("ui-click");
         set({ mix: { ...entry.mix }, dials: { ...entry.dials }, sheet: null, station: "mix", lastTray: null });
       },
       nextRound: () => {
@@ -256,13 +263,14 @@ export const useGame = create<State & Actions>()(
       callJury: () => {
         const s = get();
         const jury = juryBake(s.mix, s.evenness ?? 50, s.dials, s.attempt + s.season * 100);
-        play(jury.passed ? "win" : "fail");
+        play("jury-score");
         set({ jury, screen: "jury" });
       },
       afterJury: () => {
         const s = get();
         if (!s.jury) return;
         if (s.jury.passed) {
+          play("win");
           if (s.bench) {
             set({
               bench: false,
@@ -275,7 +283,11 @@ export const useGame = create<State & Actions>()(
             });
           } else set({ screen: "phase2Intro" });
         } else if (s.bench) set({ screen: "kitchen", station: "mix", jury: null, lastTray: null });
-        else set({ insight: pickInsight(s.rs, s.jury), screen: "insight" });
+        else {
+          const insight = pickInsight(s.rs, s.jury);
+          play(insight.kind === "champion" || insight.kind === "gambler" || insight.kind === "crowded" ? `insight-${insight.kind}` : "loss");
+          set({ insight, screen: "insight" });
+        }
       },
       retryRound: () => {
         const s = get();
@@ -310,7 +322,7 @@ export const useGame = create<State & Actions>()(
         const steps = { ...p.steps, [step]: level };
         const ink = STEPS.reduce((sum, id) => sum + INK_COST[steps[id]], 0);
         if (ink > INK_BUDGET) return;
-        play("tap");
+        play("ui-click");
         set({ protocol: { ...p, steps } });
       },
       setProtocolDial: (dial, value) => {
@@ -322,16 +334,16 @@ export const useGame = create<State & Actions>()(
         if (s.results.length >= MAX_ROUNDS || s.ringStart > 0) return;
         const result = ringBake(s.mix, s.protocol, s.season);
         const stamps = Array.from(new Set([...s.stamps, ...stampsFor(s.protocol, result.cert)]));
-        play("oven");
+        play("card-sent");
         set({ results: [...s.results, result], stamps, ringStart: Date.now(), sheet: null, screen: "map", visiting: null });
       },
       finishRing: () => {
         if (get().ringStart === 0) return;
-        play("ding");
+        play(get().results.at(-1)?.cert.certified ? "certify" : "map-arrives");
         set({ ringStart: 0, screen: "compare", probesLeft: PROBES_PER_ROUND });
       },
       visit: (id) => {
-        play("tap");
+        play("ui-click");
         set({ visiting: id, screen: id ? "visit" : "map", probeNote: null });
       },
       useProbe: (step) => {
@@ -341,7 +353,7 @@ export const useGame = create<State & Actions>()(
         const r = probe(k, step);
         const findings = { ...s.findings };
         if (r.hit) findings[k.id] = Array.from(new Set([...(findings[k.id] ?? []), r.text]));
-        play(r.hit ? "win" : "tap");
+        play(r.hit ? "drift-found" : "drift-miss");
         set({ probesLeft: s.probesLeft - 1, findings, probeNote: r.text });
       },
       afterCompare: () => {
@@ -369,7 +381,7 @@ export const useGame = create<State & Actions>()(
       runFinale: () => {
         const s = get();
         const finale = surpriseBake(s.mix, s.protocol, s.season);
-        play(finale.passed ? "win" : "fail");
+        play(finale.passed ? "grand-final" : "loss");
         set({ finale });
       },
     }),

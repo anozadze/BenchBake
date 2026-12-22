@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Dials, type Mix, IDEAL_MIX, isRobust, mixScore, runBake } from "@/game/sim/bake";
 import { hintBot, randomBot } from "@/game/sim/bots";
-import { juryBake } from "@/game/sim/campaign";
+import { ROUNDS, juryBake } from "@/game/sim/campaign";
 import {
   type Level,
   type Protocol,
@@ -73,11 +73,17 @@ describe("scoring shape", () => {
     for (const p of t.pieces) expect(p.score).toBeGreaterThanOrEqual(100 - 60);
   });
 
-  it("the small oven is an honest preview of the mix part of the score", () => {
-    const mix = near(4);
-    const small = runBake({ oven: "test", mix, evenness: 100, dials: CENTRE, seed: 1 }).mean;
-    const big = runBake({ oven: "competition", mix, evenness: 100, dials: CENTRE, seed: 1 }).mean;
-    expect(Math.abs(small - big)).toBeLessThanOrEqual(1);
+  it("the test oven flatters: a tray magnifies mix flaws, and only a spot-on mix carries over unchanged", () => {
+    const at = (mix: Mix, oven: "test" | "service" | "competition") => runBake({ oven, mix, evenness: 100, dials: CENTRE, seed: 1 }).mean;
+    expect(at(IDEAL_MIX, "test") - at(IDEAL_MIX, "service")).toBeLessThanOrEqual(1);
+    for (const oven of ["service", "competition"] as const) {
+      expect(at(near(4), "test") - at(near(4), oven)).toBeGreaterThanOrEqual(3);
+      expect(at(near(5), "test") - at(near(5), oven)).toBeGreaterThan(at(near(4), "test") - at(near(4), oven));
+    }
+  });
+
+  it("all three ovens are open in every round", () => {
+    for (const r of ROUNDS) expect(r.ovens).toEqual(["test", "service", "competition"]);
   });
 });
 
