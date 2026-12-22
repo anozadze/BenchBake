@@ -10,9 +10,11 @@ export const TRAY_POS: [number, number, number] = [0.6, 0.98, 0.5];
 const SIZE = 1.0;
 const GRID = 8;
 const CELL = SIZE / GRID;
-const BRUSH = 0.21;
+const BRUSH = 0.32;
+/** How much of the way to level one pass of the scraper takes the batter under it. */
+const LEVELLING = 0.85;
 /** How far the scraper can travel before the batter sets, in tray widths. */
-export const SPREAD_PATH = 4.2;
+export const SPREAD_PATH = 7;
 
 /** Live spreading state, shown by the HUD. Not saved. */
 export const useSpread = create<{ evenness: number; left: number; version: number; reset: () => void }>((set, get) => ({
@@ -96,6 +98,9 @@ function Spreader({ color, active, onDone }: { color: THREE.Color; active: boole
   };
   const stroke = (e: ThreeEvent<PointerEvent>) => {
     const s = st.current;
+    // any press that moves over the tray spreads, wherever the finger first touched down
+    s.down = e.buttons > 0;
+    if (!s.down) s.last = null;
     if (!active || s.done || !s.down) return;
     e.stopPropagation();
     const p = e.point.clone();
@@ -110,7 +115,7 @@ function Spreader({ color, active, onDone }: { color: THREE.Color; active: boole
         const dist = Math.hypot(dx, dz);
         if (dist < BRUSH) {
           const k = i * GRID + j;
-          s.h[k] = (s.h[k] ?? 0) + (s.mean - (s.h[k] ?? 0)) * 0.6 * (1 - dist / BRUSH / 2);
+          s.h[k] = (s.h[k] ?? 0) + (s.mean - (s.h[k] ?? 0)) * LEVELLING * (1 - dist / BRUSH / 2);
         }
       }
     s.dirty = true;
@@ -152,7 +157,7 @@ function Spreader({ color, active, onDone }: { color: THREE.Color; active: boole
       </instancedMesh>
       <group ref={scraper} visible={false}>
         <mesh material={wood} castShadow>
-          <boxGeometry args={[0.34, 0.2, 0.04]} />
+          <boxGeometry args={[0.5, 0.2, 0.04]} />
         </mesh>
       </group>
       <mesh
@@ -173,7 +178,7 @@ function Spreader({ color, active, onDone }: { color: THREE.Color; active: boole
           st.current.last = null;
         }}
       >
-        <planeGeometry args={[SIZE * 1.15, SIZE * 1.15]} />
+        <planeGeometry args={[SIZE * 1.7, SIZE * 1.7]} />
       </mesh>
     </group>
   );
