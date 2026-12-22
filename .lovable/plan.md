@@ -34,10 +34,13 @@ Difficulty is tuned by simulated players, not by feel. Three targets must hold b
 
 ## Goal 2 — Phase 2 re-imagined: "The Ring Bake"
 
-Four franchise kitchens stand side by side as small 3D dioramas the player swipes between. Each has a quirk the player cannot see at first (oven runs hot, weak fan, different tray, a staff habit like "we always bake a bit longer").
+The hub of Phase 2 is a **franchise map**: a small 3D town map with the four kitchens placed on it. It unlocks the moment Phase 1 is won. Tapping a kitchen on the map switches the scene and the player "visits" that kitchen: its own room, its own oven and baker. The player can visit any kitchen, as often as they like, in every round, and a map button is always one tap away.
+
+Each kitchen has a quirk the player cannot see at first (oven runs hot, weak fan, different tray, a staff habit like "we always bake a bit longer"). Visiting is how the player finds it: small visible clues sit in the room (an oven glowing too bright, a dented tray, a note on the wall), and probes are used on the spot.
 
 ```text
  Write protocol  ->  4 kitchens bake live  ->  Compare maps
+                     (franchise map: tap a kitchen to visit it)
        ^                                           |
        |        Investigate (limited probes)  <----+
        +---- revise (max 3 rounds) ----> Certification -> Surprise kitchen
@@ -47,11 +50,11 @@ Four franchise kitchens stand side by side as small 3D dioramas the player swipe
    - loose ("bake until done") — fast, leaves room for habits
    - in my oven's terms ("dial on 7") — precise but does not transfer
    - transferable ("check with an oven thermometer", "weigh the batter per tray", "middle rack, fan on") — costs a slot and bake time, cancels a specific quirk
-2. **Watch the ring bake.** All four kitchens bake at once; trays come out and their tasting maps stack into one overlap view. Agreement and disagreement are visible at a glance.
-3. **Investigate.** A few probes per round (thermometer, scale, phone call to the baker) reveal one kitchen's quirk. This folds the old separate "find the drift" episodes into the main loop: find the cause, then fix it in the protocol. A wrong guess costs a probe, never a dead end.
+2. **Watch the ring bake.** All four kitchens bake at once. On the map each kitchen shows its progress and then its finished tray; the player can travel to any of them to watch the bake up close. The four tasting maps stack into one overlap view, so agreement and disagreement are visible at a glance.
+3. **Investigate on site.** Visiting is free; probes are limited. A few probes per round (thermometer, scale, a chat with the baker) are used inside the kitchen being visited and reveal its quirk. This folds the old separate "find the drift" episodes into the main loop: find the cause, then fix it in the protocol. A wrong guess costs a probe, never a dead end.
 4. **Best-practice stamps.** Each quirk neutralised unlocks one rule: calibrate your equipment; document everything; same material and protocol give comparable results; a result you cannot reproduce is not a result.
 5. **Certification.** Two scores from the maps only, same maths as the reference: reproducibility (spread between kitchens) and fidelity (kitchen average vs. the player's reference tray), each 100 − 9 × mean per-piece deviation, both must reach 70. Maximum three protocol rounds.
-6. **Grand final: the surprise kitchen.** A fifth, never-seen kitchen bakes the certified protocol. A robust protocol holds; this is the payoff for "certified, not lucky".
+6. **Grand final: the surprise kitchen.** A fifth, never-seen kitchen appears on the map and bakes the certified protocol. A robust protocol holds; this is the payoff for "certified, not lucky".
 7. **Fragile recipes fail honestly.** If the Phase 1 recipe has a narrow sweet spot, the kitchens' differences are always wider than it, so no protocol can certify it. The game says so plainly ("the recipe is fragile, not the kitchens") and offers a short "back to the bench" step to harden the recipe, then returns to the ring bake.
 
 ## Goal 3 — Three art directions, switchable live
@@ -70,7 +73,7 @@ Tactile handling in all three: drag ingredient scoops into the bowl, swipe to sp
 
 1. **Rules first.** The baking simulation, round structure, jury, protocol cards, kitchens, certification and the simulated-player tests. No graphics yet; the three difficulty targets above are checked here.
 2. **Phase 1 playable** in the Clay Kitchen look, with notebook, tasting map, jury and insight screens.
-3. **Phase 2 playable**: ring bake, probes, stamps, certification, surprise kitchen, back-to-the-bench.
+3. **Phase 2 playable**: franchise map with the four visitable kitchens, ring bake, probes, stamps, certification, surprise kitchen, back-to-the-bench.
 4. **The other two looks** and the live switch.
 5. **Phone polish**: sound (off by default), short intro, progress saved on the device, performance pass on the phone budget.
 
@@ -83,6 +86,7 @@ Present in the reference, left for later so the core game lands first: online sa
 - New web app in this project (it currently contains no app), TanStack Start + React 19, three.js via React Three Fiber and drei, postprocessing; the game route renders client-side only.
 - `src/game/` holds all rules as plain TypeScript with no React or three.js imports; seeded randomness so every bake is repeatable; vitest tests for each rule, including an exhaustive sweep proving zero certifying protocols for fragile recipes and the bot win-rate targets.
 - Constants carried over from the reference: ideal mix 40/35/12/13, tray sizes 5/3/5, dials per oven, win bar 70, edge-to-centre gap 18, deviation factor 9, thresholds 70/70, max 3 protocol rounds, cost ratio 1:3:10. Plateau widths, noise and penalties are re-tuned against the bots.
+- The four franchise kitchens share one kitchen scene with per-kitchen layout, props and clue data, so only the visited kitchen is drawn at a time; the map is its own light scene. Both follow the active look.
 - Themes as packs behind one interface (geometry/models, materials, lighting, post effects per scene slot); the scene code is shared. Voxel and clay looks are procedural; the realistic look uses CC0 scanned materials and an HDR environment.
 - Phone budget: pixel ratio capped at 1.5, instanced repeated meshes, one shadow-casting key light, checked with the 3D skill's phone-tier verification. Smoothness, touch feel and sound can only be judged on a real phone.
 - UI overlay (maps, cards, notebook) in HTML over the canvas, 44 px touch targets, reduced-motion respected.
