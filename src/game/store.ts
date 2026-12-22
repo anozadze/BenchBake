@@ -376,12 +376,17 @@ export const useGame = create<State & Actions>()(
     {
       name: "benchbake-3d-v1",
       partialize: (s) => {
-        const { sheet: _s, bakeStart: _b, ringStart: _r, selectedPiece: _p, ...rest } = s;
-        return rest;
+        const keys = Object.keys(initial) as (keyof State)[];
+        const saved = Object.fromEntries(keys.map(key=>[key,s[key]]));
+        saved['sheet']=null; saved['bakeStart']=0; saved['ringStart']=0; saved['selectedPiece']=null;
+        return saved;
       },
       merge: (saved, current) => {
         const s = { ...current, ...(saved as Partial<State>) };
-        if (s.station === "baking") s.station = s.lastTray ? "result" : "mix";
+        if (s.station === "baking") {
+          s.station = s.lastTray ? "result" : "mix";
+          if(s.lastTray) s.rs=afterBake(s.rs,s.lastTray,s.evenness??50);
+        }
         return s;
       },
     },

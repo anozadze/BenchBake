@@ -6,6 +6,9 @@ import { RoundedBox } from "@react-three/drei";
 import type { ThreeElements } from "@react-three/fiber";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import * as THREE from "three";
+import woodColor from "@/assets/materials/wood-color.asset.json";
+import woodNormal from "@/assets/materials/wood-normal.asset.json";
+import woodRough from "@/assets/materials/wood-rough.asset.json";
 
 export type ThemeId = "voxel" | "clay" | "real";
 export type Slot =
@@ -371,6 +374,13 @@ export function themeMat(theme: ThemeDef, slot: Slot): THREE.MeshStandardMateria
     }
     if (t.rough) m.roughnessMap = t.rough;
   }
+  if(theme.id === "real" && (slot === "top" || slot === "wood")) {
+    const loader = new THREE.TextureLoader();
+    const load=(url:string,color:boolean)=>{const t=loader.load(url);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(slot==="top"?2:1,1);if(color)t.colorSpace=THREE.SRGBColorSpace;return t;};
+    m.color.set("#ffffff");
+    m.map=load(woodColor.url,true); m.normalMap=load(woodNormal.url,false); m.roughnessMap=load(woodRough.url,false);
+    m.normalScale=new THREE.Vector2(.4,.4);
+  }
   matCache.set(key, m);
   return m;
 }
@@ -386,7 +396,7 @@ export function useMat(slot: Slot) {
 }
 
 /* ---------- shapes ---------- */
-type MeshProps = Omit<ThreeElements["mesh"], "args">;
+type MeshProps = Omit<ThreeElements["mesh"], "args" | "ref">;
 interface ShapeProps extends MeshProps {
   slot?: Slot;
   material?: THREE.Material;

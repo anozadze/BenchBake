@@ -54,7 +54,7 @@ function Dial({ x, y, z, value, name, onDial }: { x: number; y: number; z: numbe
         <boxGeometry args={[0.34, 0.34, 0.2]} />
       </mesh>
       <group rotation-z={angle}>
-        <Cyl r={0.1} h={0.07} slot="steel" rotation-x={Math.PI / 2} seg={useTheme().seg === 4 ? 8 : undefined} />
+        <Cyl r={0.1} h={0.07} slot="steel" rotation-x={Math.PI / 2} seg={useTheme().seg === 4 ? 8 : 28} />
         <Box size={[0.035, 0.1, 0.03]} slot="accent" position={[0, 0.06, 0.04]} noShadow sharp />
       </group>
     </group>

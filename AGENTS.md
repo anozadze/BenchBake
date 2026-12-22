@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## BenchBake architecture
+- The game is built on three.js with the `3d-game` skill. Before any change to the game, its rendering or its performance, small fixes included, read that skill when it is in your skill list. Why: flicker, freezes and lag in a three.js scene have causes that the obvious fix misses.
+- Keep game rules in `src/game/sim/` as plain TypeScript, scene rendering in `src/game/scene/`, and HUD in `src/game/ui/`; use the TanStack home route with client-only game loading. Why: repeatable simulation tests and no WebGL SSR.
