@@ -27,3 +27,4 @@ Verified: live theme switching, small bake → medium unlock, jury → map, four
 - [x] Character customization at the start ("pick your baker")
 - [ ] Next (after the owner's test round): connect GitHub and build out the full version
 - [x] Spreading: zoom onto the tray and easier swipe; zoom onto the oven while setting the dials; back to the room view for the bake
+- [x] Baker customization: hair length, build (thin to thick), clothes colour, several hats, on two pages switched left/right

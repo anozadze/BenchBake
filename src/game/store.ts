@@ -43,16 +43,32 @@ import { play } from "./audio";
 import type { ThemeId } from "./scene/theme";
 
 /** The player's baker: colours for skin, hair and apron, and whether they wear the hat. */
+export type HatKind = "toque" | "cap" | "beret" | "bandana" | "none";
 export interface Avatar {
   skin: string;
   hair: string;
   apron: string;
-  hat: boolean;
+  /** Clothes under the apron. */
+  shirt: string;
+  hat: HatKind;
+  /** 0 short, 1 medium, 2 long. */
+  hairLength: 0 | 1 | 2;
+  /** 0 thin, 1 regular, 2 thick. */
+  build: 0 | 1 | 2;
 }
+export const HATS: readonly { id: HatKind; name: string }[] = [
+  { id: "toque", name: "Baker's hat" },
+  { id: "cap", name: "Cap" },
+  { id: "beret", name: "Beret" },
+  { id: "bandana", name: "Headband" },
+  { id: "none", name: "No hat" },
+];
+const DEFAULT_AVATAR: Avatar = { skin: "#f1b98d", hair: "#5a3524", apron: "#8fae98", shirt: "#2f9c8a", hat: "toque", hairLength: 0, build: 1 };
 export const AVATAR_CHOICES = {
   skin: ["#f6d2b8", "#f1b98d", "#d99a6c", "#a86a43", "#6f432a"],
   hair: ["#5a3524", "#1f1a17", "#c98a3a", "#b5432e", "#a3a3a3"],
   apron: ["#8fae98", "#e2674a", "#7fa7c9", "#e6c06a", "#b08ac9"],
+  shirt: ["#2f9c8a", "#3f5f8f", "#c9573a", "#f2efe8", "#4a4a4a"],
 } as const;
 
 export type Screen =
@@ -184,7 +200,7 @@ const initial: State = {
   sheet: null,
   popup: null,
   recipe: 0,
-  avatar: { skin: "#f1b98d", hair: "#5a3524", apron: "#8fae98", hat: true },
+  avatar: DEFAULT_AVATAR,
   theme: "clay",
   sound: false,
   music: false,
@@ -595,6 +611,8 @@ export const useGame = create<State & Actions>()(
         const s = { ...current, ...(saved as Partial<State>) };
         setRecipe(s.recipe);
         s.theme = "clay"; // Clay Kitchen is the only look
+        // saves from before the wider baker choices lack the new parts
+        s.avatar = { ...DEFAULT_AVATAR, ...s.avatar, hat: typeof s.avatar?.hat === "string" ? s.avatar.hat : s.avatar?.hat === false ? "none" : "toque" };
         if (s.station === "baking") {
           s.station = s.lastTray ? "result" : "mix";
           if(s.lastTray) s.rs=afterBake(s.rs,s.lastTray,s.evenness??50);
