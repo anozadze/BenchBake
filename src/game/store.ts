@@ -400,7 +400,7 @@ export const useGame = create<State & Actions>()(
       },
     }),
     {
-      name: "benchbake-3d-v1",
+      name: "benchbake-3d-v2",
       partialize: (s) => {
         const keys = Object.keys(initial) as (keyof State)[];
         const saved = Object.fromEntries(keys.map(key=>[key,s[key]]));
