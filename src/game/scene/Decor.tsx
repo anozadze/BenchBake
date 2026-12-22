@@ -2,6 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import type { KitchenId } from "../sim/franchise";
+import type { BakerLook } from "./Baker";
 import { Ball, Box, Cyl } from "./theme";
 
 /** Each franchise kitchen has its own colours and a few props, on the map and inside. */
@@ -243,6 +244,88 @@ export function HouseDecor({ id }: { id: KitchenId }) {
         ))}
         <Cyl r={0.025} h={1.1} slot="black" position={[-0.95, 0.55, 0.7]} noShadow />
         <Ball r={0.09} material={tint("#ffe58a")} position={[-0.95, 1.15, 0.7]} noShadow />
+      </group>
+    );
+  return null;
+}
+
+/** Each franchise kitchen has its own baker, dressed for the house. */
+export const KITCHEN_BAKER: Record<KitchenId, BakerLook> = {
+  // a gingerbread granny in a red headscarf
+  corner: { skin: "#f0c9a8", hair: "#cfcac2", apron: "#c8402f", shirt: "#4f8a55", hat: "bandana", hairLength: 1, build: 1 },
+  // a round, rosy pâtissier in butter yellow and lavender
+  butter: { skin: "#f6d3bd", hair: "#8a5a34", apron: "#b79ad6", shirt: "#f2cf5b", hat: "beret", hairLength: 0, build: 2 },
+  // a lean old miller, dusted with flour
+  mill: { skin: "#e6b996", hair: "#f1ede4", apron: "#d9b65a", shirt: "#5f86ad", hat: "cap", hairLength: 0, build: 0 },
+  // a beach baker with a straw hat and sunglasses
+  sunny: { skin: "#c98a5e", hair: "#e9c46a", apron: "#f2795f", shirt: "#39b8ab", hat: "none", hairLength: 2, build: 1 },
+  // a sailor from the harbour
+  harbour: { skin: "#e3b48e", hair: "#3b2f2a", apron: "#f4f1e8", shirt: "#2f4a6b", hat: "cap", hairLength: 0, build: 1 },
+};
+
+/** The details that make each kitchen's baker their own; in the figure's measures (head centre at y 1.44, face at z 0.3). */
+export function KitchenBakerExtras({ id }: { id: KitchenId }) {
+  if (id === "sunny")
+    return (
+      <group>
+        <Cyl r={0.5} h={0.03} material={tint("#e3c57a")} position={[0, 1.7, 0]} noShadow />
+        <Cyl r={0.25} r2={0.27} h={0.2} material={tint("#e3c57a")} position={[0, 1.8, 0]} noShadow />
+        <Cyl r={0.275} h={0.05} material={tint("#f2795f")} position={[0, 1.74, 0]} noShadow />
+        {[-0.1, 0.1].map((x) => (
+          <Box key={x} size={[0.15, 0.09, 0.03]} slot="black" position={[x, 1.48, 0.3]} noShadow />
+        ))}
+        {/* flower garland */}
+        {[-0.2, -0.1, 0, 0.1, 0.2].map((x, i) => (
+          <Ball key={x} r={0.05} material={tint(i % 2 ? "#ffd166" : "#f29ab8")} position={[x, 1.12 - Math.abs(x) * 0.25, 0.22 + (0.2 - Math.abs(x)) * 0.25]} noShadow />
+        ))}
+      </group>
+    );
+  if (id === "mill")
+    return (
+      <group>
+        {[-0.08, 0.08].map((x) => (
+          <Ball key={x} r={0.07} material={tint("#f1ede4")} position={[x, 1.35, 0.28]} scale={[1.5, 0.7, 0.6]} noShadow />
+        ))}
+        {/* flour on the apron */}
+        <Ball r={0.07} material={tint("#f4f0e6")} position={[0.08, 0.86, 0.22]} scale={[1, 1, 0.2]} noShadow />
+        <Ball r={0.05} material={tint("#f4f0e6")} position={[-0.09, 0.7, 0.23]} scale={[1, 1, 0.2]} noShadow />
+      </group>
+    );
+  if (id === "corner")
+    return (
+      <group>
+        <Ball r={0.13} material={tint("#cfcac2")} position={[0, 1.6, -0.3]} noShadow />
+        {[-0.1, 0.1].map((x) => (
+          <Cyl key={x} r={0.07} h={0.015} slot="white" position={[x, 1.48, 0.3]} rotation-x={Math.PI / 2} noShadow />
+        ))}
+        {[-0.2, 0.2].map((x) => (
+          <Ball key={x} r={0.05} material={tint("#ef9a9a")} position={[x, 1.38, 0.21]} noShadow />
+        ))}
+        {/* gingerbread buttons */}
+        {[0.95, 0.8].map((y) => (
+          <Ball key={y} r={0.04} material={tint("#9a5b2c")} position={[0, y, 0.27]} noShadow />
+        ))}
+      </group>
+    );
+  if (id === "butter")
+    return (
+      <group>
+        {[-0.2, 0.2].map((x) => (
+          <Ball key={x} r={0.055} material={tint("#f29ab8")} position={[x, 1.38, 0.21]} noShadow />
+        ))}
+        {/* a bow tie and a pat of butter on the apron */}
+        {[-0.07, 0.07].map((x) => (
+          <Ball key={x} r={0.06} material={tint("#b79ad6")} position={[x, 1.13, 0.24]} scale={[1, 0.8, 0.5]} noShadow />
+        ))}
+        <Box size={[0.14, 0.09, 0.03]} slot="butter" position={[0, 0.82, 0.3]} noShadow />
+      </group>
+    );
+  if (id === "harbour")
+    return (
+      <group>
+        {[0.95, 0.83, 0.71].map((y) => (
+          <Box key={y} size={[0.36, 0.04, 0.02]} material={tint("#2f4a6b")} position={[0, y, 0.275]} noShadow />
+        ))}
       </group>
     );
   return null;

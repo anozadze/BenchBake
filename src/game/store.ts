@@ -121,8 +121,9 @@ export interface NoteEntry {
   note: string;
 }
 
-export const BAKE_MS = 6000;
-export const RING_MS = 6000;
+/** Must match BAKE_SECONDS in scene/Oven.tsx, the baker's errand at the oven. */
+export const BAKE_MS = 7600;
+export const RING_MS = 7600;
 /** Bench: the player's own kitchen during Phase 2, with no slot limit. */
 export const BENCH_ROUND = 3;
 

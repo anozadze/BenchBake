@@ -30,6 +30,8 @@ export interface BakerGoal {
   /** Reaching forward, e.g. into the oven. */
   reach: boolean;
   speed: number;
+  /** Once arrived: a point in the room the right hand holds, e.g. the oven door's handle. */
+  grab?: THREE.Vector3 | null;
 }
 interface Props {
   position?: [number, number, number];
@@ -38,7 +40,12 @@ interface Props {
   hair?: Slot;
   shirt?: Slot;
   hat?: boolean;
-  goal?: () => BakerGoal;
+  /** Given where the baker is now, where to head next. */
+  goal?: (at: THREE.Vector3) => BakerGoal;
+  /** A point in the room the left hand follows, or null. */
+  leftHand?: () => THREE.Vector3 | null;
+  /** Extra parts worn on the figure, in its own measures. */
+  extras?: ReactNode;
   /** What the baker holds while goal().carry is true. Its origin is the edge nearest the body. */
   carried?: ReactNode;
   /** True while stirring the bowl in front of them. */
@@ -63,7 +70,7 @@ const aim = new THREE.Vector3();
 const aimQ = new THREE.Quaternion();
 
 /** One person, drawn two ways: a block figure, or the round clay toy figure. */
-export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look }: Props) {
+export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
   const hat = look ? look.hat === "toque" : hatProp;
   const wide = BUILD[look?.build ?? 1];
   const theme = useTheme();
@@ -80,7 +87,7 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
     const t = state.clock.elapsedTime + phase.current;
     let walking = false;
     let heading = rotationY;
-    const to = goal?.();
+    const to = goal?.(g.position);
     if (to) {
       const dx = to.x - g.position.x;
       const dz = to.z - g.position.z;
@@ -128,26 +135,27 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
     const k = Math.min(1, dt * ARM_EASE);
     const l = armL.current;
     const r = armR.current;
-    if (l) {
-      l.rotation.x += (lx - l.rotation.x) * k;
-      l.rotation.z += (lz - l.rotation.z) * k;
-    }
     const b = body.current;
-    if (b) b.rotation.x += ((work ? 0.12 : reach ? 0.16 : 0) - b.rotation.x) * k;
-    const grip = work ? hand?.() : undefined;
-    if (r && b && grip) {
-      // point the right arm at the spoon handle and let it reach exactly that far
-      b.updateWorldMatrix(true, false);
-      b.worldToLocal(aim.copy(grip)).sub(r.position);
-      const len = aim.length();
-      r.quaternion.slerp(aimQ.setFromUnitVectors(DOWN, aim.divideScalar(len)), k);
-      r.scale.y += (len / (theme.id === "voxel" ? 0.58 : 0.52) - r.scale.y) * k;
-    } else if (r) {
-      r.rotation.x += (rx - r.rotation.x) * k;
-      r.rotation.y -= r.rotation.y * k;
-      r.rotation.z += (rz - r.rotation.z) * k;
-      r.scale.y += (1 - r.scale.y) * k;
-    }
+    const grab = !walking && !carry ? to?.grab : null;
+    if (b) b.rotation.x += ((grab ? 0.3 : work ? 0.12 : reach ? 0.22 : 0) - b.rotation.x) * k;
+    b?.updateWorldMatrix(true, false);
+    // an arm either points at a spot in the room and reaches exactly that far, or swings freely
+    const move = (arm: THREE.Group | null, at: THREE.Vector3 | null | undefined, x: number, z: number) => {
+      if (!arm || !b) return;
+      if (at) {
+        b.worldToLocal(aim.copy(at)).sub(arm.position);
+        const len = aim.length();
+        arm.quaternion.slerp(aimQ.setFromUnitVectors(DOWN, aim.divideScalar(len)), k);
+        arm.scale.y += (Math.min(1.45, len / (theme.id === "voxel" ? 0.58 : 0.52)) - arm.scale.y) * k;
+      } else {
+        arm.rotation.x += (x - arm.rotation.x) * k;
+        arm.rotation.y -= arm.rotation.y * k;
+        arm.rotation.z += (z - arm.rotation.z) * k;
+        arm.scale.y += (1 - arm.scale.y) * k;
+      }
+    };
+    move(l, work ? leftHand?.() : null, lx, lz);
+    move(r, grab ?? (work ? hand?.() : null), rx, rz);
     g.position.y = position[1] + hop;
     if (hold.current) hold.current.visible = carry;
   });
@@ -214,6 +222,7 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
         {look?.hat === "bandana" && <Cyl r={0.318} h={0.09} {...paint(look.apron)} position={[0, 1.6, -0.03]} noShadow />}
         {hat && <Cyl r={0.24} h={0.16} slot="hat" position={[0, 1.74, 0]} noShadow />}
         {hat && <Ball r={0.29} slot="hat" position={[0, 1.92, 0]} />}
+        {extras}
       </group>
     </group>
   );

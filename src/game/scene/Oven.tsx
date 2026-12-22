@@ -3,25 +3,51 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { type Dials, type OvenKind, OVEN_DIALS } from "../sim/bake";
+import { play } from "../audio";
 import { CARRY_Y, CARRY_Z } from "./Baker";
 import { Box, Cyl, useTheme } from "./theme";
 
-export const OVEN_X = 2.9;
+export const OVEN_X = 3.15; // leaves a walkway between the island's end and the open oven door
 export const OVEN_Z = -1.55;
-const DOOR_SWING = 1.65;
+const FLAP_OPEN = 1.45;
 export const OVEN_SHAPE: Record<OvenKind, { w: number; h: number; d: number; base: number }> = {
   test: { w: 0.95, h: 0.62, d: 0.7, base: 0.95 },
   service: { w: 1.35, h: 1.45, d: 0.9, base: 0.3 },
   competition: { w: 1.9, h: 2.45, d: 1.0, base: 0.08 },
 };
+/** Every oven has a drop-down door, hinged at its bottom edge: bottom height, door height, width. */
+const DOOR: Record<OvenKind, { y: number; h: number; w: number }> = {
+  test: { y: 1.0, h: 0.36, w: 0.8 },
+  service: { y: 0.74, h: 0.44, w: 1.05 },
+  competition: { y: 0.76, h: 0.46, w: 1.05 },
+};
 
-/** A bake as fractions of its duration: the baker fetches the tray, carries it over, slides it in, waits, pulls it out and carries it back. */
-export const STEP = { pickup: 0.1, open: 0.24, arrive: 0.3, inside: 0.4, shut: 0.47, reopen: 0.72, pull: 0.78, out: 0.85, leave: 0.9 } as const;
-/** How far in front of the oven the baker stands to load it. */
-const STAND_OFF = 0.85;
+/**
+ * A bake, in seconds: the baker walks to the oven and pulls the door down, fetches the tray, slides it in,
+ * shuts the door, waits, opens it again, pulls the tray out, carries it back, then returns to shut the door.
+ */
+const AT = { toOven: 0.5, opened: 1.0, pickup: 1.7, arrive: 2.4, inside: 2.9, shut: 3.4, reopen: 4.8, pull: 5.3, out: 5.8, down: 6.5, back: 7.1 } as const;
+export const BAKE_SECONDS = 7.6;
+export const STEP = Object.fromEntries(Object.entries(AT).map(([k, v]) => [k, v / BAKE_SECONDS])) as Record<keyof typeof AT, number>;
+const ramp = (p: number, a: number, b: number) => {
+  const k = Math.min(1, Math.max(0, (p - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+/** How far the door is open (0..1) at bake progress p. */
+export function doorOpenAt(p: number): number {
+  if (p < 0 || p >= 1) return 0;
+  if (p < STEP.inside) return ramp(p, STEP.toOven, STEP.opened);
+  if (p < STEP.reopen) return 1 - ramp(p, STEP.inside, STEP.shut);
+  if (p < STEP.back) return ramp(p, STEP.reopen, STEP.pull);
+  return 1 - ramp(p, STEP.back, 1);
+}
 export const ovenFront = (kind: OvenKind) => OVEN_Z + OVEN_SHAPE[kind].d / 2;
-export const ovenStandZ = (kind: OvenKind) => ovenFront(kind) + STAND_OFF;
-const trayDepth = (kind: OvenKind) => (kind === "test" ? 0.34 : Math.min(OVEN_SHAPE[kind].d * 0.7, 0.7));
+/** Where the baker stands with the door shut, and a step further back with it down. */
+export const ovenNearZ = (kind: OvenKind) => ovenFront(kind) + 0.55;
+export const ovenStandZ = (kind: OvenKind) => ovenFront(kind) + DOOR[kind].h + 0.5;
+/** The door handle in the room, written every frame, for the baker's hand. */
+export const doorHandle = new THREE.Vector3();
+const trayDepth = (kind: OvenKind) => (kind === "test" ? 0.34 : 0.5);
 
 /** The tray (or the test ramekin) on its way between counter and oven. Its origin is the edge nearest the baker. */
 export function CarriedTray({ kind, batter }: { kind: OvenKind; batter: THREE.Material }) {
@@ -92,52 +118,34 @@ function Dial({ x, y, z, value, name, onDial }: { x: number; y: number; z: numbe
   );
 }
 
-/** One oven, three sizes. The side-hinged door, the glow and the tray follow the bake's progress. */
+/** One oven, three sizes. The drop-down door, the glow and the tray follow the bake's progress. */
 export function Oven({ kind, batter, dials, progress, onDial, glowBoost = 0 }: Props) {
   const { w, h, d, base } = OVEN_SHAPE[kind];
   const theme = useTheme();
-  const door = useRef<THREE.Group>(null);
+  const flap = useRef<THREE.Group>(null);
   const tray = useRef<THREE.Group>(null);
   const light = useRef<THREE.PointLight>(null);
+  const wasOpen = useRef(0);
   const glow = useMemo(
     () => new THREE.MeshStandardMaterial({ color: "#1a0f0a", emissive: "#ff7a1a", emissiveIntensity: 0, roughness: 0.4 }),
     [],
   );
-  const front = OVEN_Z + d / 2;
-  const doorH = h * 0.58;
-  const doorY = base + h * 0.08;
+  const front = ovenFront(kind);
+  const door = DOOR[kind];
   const names = OVEN_DIALS[kind];
   const window_ = kind !== "competition";
-  const shelfY = doorY + doorH * 0.45;
-  // the small test oven has a drop-down flap; the big ovens have a door hinged on the left, behind the baker as seen from the camera
-  const flap = kind === "test";
-  const hingeX = flap ? 0 : w * 0.42;
+  const shelfY = door.y + door.h * 0.45;
 
   useFrame((state) => {
     const p = progress();
     const baking = p >= 0 && p < 1;
-    // the door opens once the baker stands in front of it and is shut again before the baker walks off
-    const open = !baking
-      ? 0
-      : p < STEP.open
-        ? 0
-        : p < STEP.arrive
-          ? (p - STEP.open) / (STEP.arrive - STEP.open)
-          : p < STEP.inside
-            ? 1
-            : p < STEP.shut
-              ? 1 - (p - STEP.inside) / (STEP.shut - STEP.inside)
-              : p < STEP.reopen
-                ? 0
-                : p < STEP.pull
-                  ? (p - STEP.reopen) / (STEP.pull - STEP.reopen)
-                  : p < STEP.out
-                    ? 1
-                    : Math.max(0, 1 - (p - STEP.out) / (STEP.leave - STEP.out));
-    if (door.current) {
-      if (flap) door.current.rotation.x = open * 1.45;
-      else door.current.rotation.y = -open * DOOR_SWING;
-    }
+    const open = doorOpenAt(p);
+    if ((open > 0 && wasOpen.current === 0) || (open < 1 && wasOpen.current === 1)) play("oven-door");
+    wasOpen.current = open;
+    const a = open * FLAP_OPEN;
+    if (flap.current) flap.current.rotation.x = a;
+    const reach = door.h - 0.07;
+    doorHandle.set(OVEN_X - 0.15, door.y + reach * Math.cos(a) - 0.08 * Math.sin(a), front + 0.04 + reach * Math.sin(a) + 0.08 * Math.cos(a));
     const heat = baking && p > STEP.shut && p < STEP.reopen ? 1 : 0;
     const flicker = 0.85 + Math.sin(state.clock.elapsedTime * 9) * 0.15;
     glow.emissiveIntensity = (heat * 2.2 + glowBoost) * flicker;
@@ -148,7 +156,7 @@ export function Oven({ kind, batter, dials, progress, onDial, glowBoost = 0 }: P
       const out = p < STEP.inside ? 1 - (p - STEP.arrive) / (STEP.inside - STEP.arrive) : p > STEP.pull ? (p - STEP.pull) / (STEP.out - STEP.pull) : 0;
       const depth = trayDepth(kind);
       const shelfZ = front - d * 0.45 + depth / 2;
-      const handZ = front + STAND_OFF - CARRY_Z;
+      const handZ = ovenStandZ(kind) - CARRY_Z;
       tray.current.position.z = shelfZ + out * (handZ - shelfZ);
       tray.current.position.y = shelfY + out * (CARRY_Y - shelfY);
     }
@@ -161,20 +169,23 @@ export function Oven({ kind, batter, dials, progress, onDial, glowBoost = 0 }: P
         [-1, 1].map((sx) => <Box key={sx} size={[0.1, base, d * 0.9]} slot="ovenDark" position={[OVEN_X + sx * (w / 2 - 0.1), base / 2, OVEN_Z]} />)}
       <Box size={[w, h, d]} slot="ovenBody" position={[OVEN_X, base + h / 2, OVEN_Z]} />
       {/* cavity seen through the door */}
-      <mesh position={[OVEN_X, doorY + doorH / 2, front + 0.005]} material={glow}>
-        <planeGeometry args={[w * 0.74, doorH * 0.86]} />
+      <mesh position={[OVEN_X, door.y + door.h / 2, front + 0.005]} material={glow}>
+        <planeGeometry args={[door.w * 0.9, door.h * 0.88]} />
       </mesh>
-      <pointLight ref={light} position={[OVEN_X, doorY + doorH / 2, front + 0.4]} color="#ff8a3a" intensity={0} distance={4} decay={2} />
-      <group ref={door} position={[OVEN_X - hingeX, doorY, front + 0.04]}>
-        <Box size={[w * 0.84, doorH, 0.07]} slot={window_ ? "ovenDark" : "steel"} position={[hingeX, doorH / 2, 0]} />
+      <pointLight ref={light} position={[OVEN_X, door.y + door.h / 2, front + 0.4]} color="#ff8a3a" intensity={0} distance={4} decay={2} />
+      <group ref={flap} position={[OVEN_X, door.y, front + 0.04]}>
+        <Box size={[door.w, door.h, 0.07]} slot={window_ ? "ovenDark" : "steel"} position={[0, door.h / 2, 0]} />
         {window_ && (
-          <mesh position={[hingeX, doorH / 2, 0.04]}>
-            <planeGeometry args={[w * 0.6, doorH * 0.62]} />
+          <mesh position={[0, door.h / 2 - 0.03, 0.04]}>
+            <planeGeometry args={[door.w * 0.7, door.h * 0.5]} />
             <meshStandardMaterial color={theme.mats.glass.color} roughness={0.1} metalness={0.3} transparent opacity={0.55} />
           </mesh>
         )}
-        {flap ? <Box size={[w * 0.6, 0.05, 0.08]} slot="steel" position={[0, doorH - 0.08, 0.08]} /> : <Box size={[0.05, doorH * 0.5, 0.08]} slot="steel" position={[hingeX * 2 - 0.1, doorH / 2, 0.08]} />}
+        <Box size={[door.w * 0.6, 0.05, 0.08]} slot={window_ ? "steel" : "ovenDark"} position={[0, door.h - 0.07, 0.08]} />
       </group>
+      {/* the big oven's upper deck stays shut */}
+      {kind === "competition" && <Box size={[door.w, 0.42, 0.07]} slot="steel" position={[OVEN_X, 1.56, front + 0.04]} />}
+      {kind === "competition" && <Box size={[door.w * 0.6, 0.05, 0.08]} slot="ovenDark" position={[OVEN_X, 1.7, front + 0.12]} />}
       {/* control panel */}
       <Box size={[w * 0.92, h * 0.2, 0.06]} slot="ovenDark" position={[OVEN_X, base + h * 0.86, front + 0.03]} />
       {names.map((name, i) => (
@@ -189,8 +200,7 @@ export function Oven({ kind, batter, dials, progress, onDial, glowBoost = 0 }: P
         />
       ))}
       {kind === "competition" && <Cyl r={0.14} h={0.9} slot="steel" position={[OVEN_X + 0.5, base + h + 0.45, OVEN_Z - 0.1]} />}
-      {/* tray on its way in and out */}
-      {/* rotated so the tray's near edge points at the baker, as in the baker's hands */}
+      {/* tray on its way in and out; rotated so its near edge points at the baker, as in the baker's hands */}
       <group ref={tray} position={[OVEN_X, shelfY, front]} rotation-y={Math.PI} visible={false}>
         <CarriedTray kind={kind} batter={batter} />
       </group>

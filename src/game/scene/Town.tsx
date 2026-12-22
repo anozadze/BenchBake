@@ -15,10 +15,22 @@ function House({index}:{index:number}) {
   return <group position={[...pos]}>
     <group onClick={e=>{e.stopPropagation();visit(k.id)}}>
       <Box size={[1.4,1.2,1.2]} material={look?tint(look.house):themeMat(t,"house")} position={[0,.6,0]}/>
-      <Cyl r={.95} r2={0} h={.8} material={look?tint(look.roof):themeMat(t,"roof")} position={[0,1.55,0]} seg={4} rotation-y={Math.PI/4}/>
+      {k.id==='sunny'?<>
+        {/* a sunshade for a roof: canopy, pole tip and a scalloped rim */}
+        <Cyl r={.03} h={.3} slot="white" position={[0,1.3,0]} noShadow/>
+        <Cyl r={0} r2={1.08} h={.55} material={tint("#fbe9c6")} position={[0,1.6,0]} seg={8}/>
+        <Cyl r={0} r2={.5} h={.26} material={tint("#f2795f")} position={[0,1.76,0]} seg={8} noShadow/>
+        <Ball r={.06} material={tint("#f2795f")} position={[0,1.92,0]} noShadow/>
+        {[0,1,2,3,4,5,6,7].map(i=><Ball key={i} r={.09} material={tint(i%2?"#f2795f":"#39b8ab")} position={[Math.cos(i*Math.PI/4+Math.PI/8)*1.02,1.33,Math.sin(i*Math.PI/4+Math.PI/8)*1.02]} noShadow/>)}
+      </>:k.id==='butter'?<>
+        {/* a slice of butter for a roof, its paper half peeled back, a curl on top */}
+        <Box size={[1.56,.46,1.3]} slot="butter" position={[0,1.43,0]}/>
+        <Box size={[.5,.48,1.32]} slot="white" position={[-.54,1.43,0]} noShadow/>
+        <Box size={[.34,.1,.5]} material={tint("#fbe27a")} position={[.3,1.7,.1]} rotation-y={.4} noShadow/>
+      </>:<Cyl r={.95} r2={0} h={.8} material={look?tint(look.roof):themeMat(t,"roof")} position={[0,1.55,0]} seg={4} rotation-y={Math.PI/4}/>}
       <Box size={[.3,.58,.05]} slot="wood" position={[0,.29,.625]}/>
       {[-.42,.42].map(x=><Box key={x} size={[.27,.3,.05]} slot="water" position={[x,.72,.625]}/>)}
-      <Box size={[.15,.6,.18]} slot="trunk" position={[.45,1.6,-.25]}/>
+      {k.id!=='sunny'&&k.id!=='butter'&&<Box size={[.15,.6,.18]} slot="trunk" position={[.45,1.6,-.25]}/>}
       <Box size={[1.2,.15,.5]} material={look?tint(look.trim):themeMat(t,"accent")} position={[0,.92,.65]}/>
     </group>
     <HouseDecor id={k.id}/>

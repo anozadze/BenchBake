@@ -34,7 +34,7 @@ function Rig({town}:{town:boolean}) {
       const o=OVEN_SHAPE[s.oven], midY=o.base+o.h/2, tall=o.h+1.9, wide=o.w+2.4;
       look.current.set(OVEN_X-.45,midY+.25,OVEN_Z+.3);target.current.set(OVEN_X-.45+3.4,midY+3.85,OVEN_Z+.3+7);zoom=Math.min(size.width/wide,size.height/tall);
     }
-    else { const x=s.station==='oven'||s.station==='baking'?1.25:s.station==='spread'||s.station==='result'?-.15:-.6;
+    else { const x=s.station==='oven'||s.station==='baking'?1.6:s.station==='spread'||s.station==='result'?-.15:-.6;
       target.current.set(x*.5+5.5,5.6,8);look.current.set(x*.5,1.25,-.2);zoom=Math.min(size.width/8.6,size.height/5.6);
     }
     const goalZoom=zoom||zoomBase*.9;

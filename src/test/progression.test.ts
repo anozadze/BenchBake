@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {useGame,bakerName} from '@/game/store';
 import {RECIPES,idealMix,mixScore,setRecipe} from '@/game/sim/bake';
-import {ROUNDS,OVEN_COST} from '@/game/sim/campaign';
+import {ROUNDS,OVEN_COST,minutes} from '@/game/sim/campaign';
 import {freshRound} from '@/game/sim/campaign';
 import {INK_BUDGET,inkUsed} from '@/game/sim/franchise';
 describe('progression and protocol limits',()=>{
@@ -30,8 +30,9 @@ describe('progression and protocol limits',()=>{
   for(let n=0;n<10;n++){const before=useGame.getState().recipe;useGame.getState().newGame();const now=useGame.getState().recipe;expect(now).not.toBe(before);expect(mixScore(RECIPES[now]!)).toBe(100);expect(mixScore(RECIPES[before]!)).toBeLessThan(85);}
   setRecipe(0);
  });
- it('every round leaves room for the competition oven next to other bakes',()=>{
-  for(const r of ROUNDS)expect(r.budget).toBeGreaterThanOrEqual(OVEN_COST.competition*2);
+ it('the rounds give 100, 200 and 300 minutes of oven time, enough for the competition oven in each',()=>{
+  expect(ROUNDS.map(r=>minutes(r.budget))).toEqual([100,200,300]);
+  for(const r of ROUNDS)expect(r.budget).toBeGreaterThanOrEqual(OVEN_COST.competition);
  });
  it('finishing a round congratulates, running out of oven time encourages',()=>{
   useGame.getState().newGame();
