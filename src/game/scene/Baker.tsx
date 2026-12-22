@@ -2,6 +2,16 @@ import { useFrame } from "@react-three/fiber";
 import { type ReactNode, useRef } from "react";
 import * as THREE from "three";
 import { Ball, Box, Cyl, type Slot, useTheme } from "./theme";
+import { tint } from "./Decor";
+
+/** The player's own choices for their baker, as colours. */
+export interface BakerLook {
+  skin: string;
+  hair: string;
+  apron: string;
+  hat: boolean;
+}
+const paint = (color: string | undefined) => (color ? { material: tint(color) } : {});
 
 export type Pose = "idle" | "taste" | "cheer";
 /** Where the baker should be and what the hands do; read every frame. */
@@ -33,6 +43,7 @@ interface Props {
   /** Clay figure height factor; 1 is about 1.9 tall with the hat off. */
   size?: number;
   pose?: () => Pose;
+  look?: BakerLook;
 }
 
 export const WALK_SPEED = 2.2;
@@ -47,7 +58,8 @@ const aim = new THREE.Vector3();
 const aimQ = new THREE.Quaternion();
 
 /** One person, drawn two ways: a block figure, or the round clay toy figure. */
-export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat = true, goal, carried, busy, hand, size = 1.3, pose }: Props) {
+export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look }: Props) {
+  const hat = look ? look.hat : hatProp;
   const theme = useTheme();
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -173,19 +185,19 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
         <Cyl r={0.09} h={0.5} slot="pants" position={[-0.12, 0.25, 0]} />
         <Cyl r={0.09} h={0.5} slot="pants" position={[0.12, 0.25, 0]} />
         <Cyl r={0.3} r2={0.22} h={0.72} slot={top} position={[0, 0.82, 0]} />
-        <Box size={[0.4, 0.56, 0.06]} slot={apron} position={[0, 0.76, 0.24]} noShadow />
+        <Box size={[0.4, 0.56, 0.06]} slot={apron} {...paint(look?.apron)} position={[0, 0.76, 0.24]} noShadow />
         <group ref={armL} position={[-0.32, 1.08, 0]}>
           <Cyl r={0.065} h={0.5} slot={top} position={[0, -0.24, 0]} noShadow />
-          <Ball r={0.085} slot="skin" position={[0, -0.52, 0]} noShadow />
+          <Ball r={0.085} slot="skin" {...paint(look?.skin)} position={[0, -0.52, 0]} noShadow />
         </group>
         <group ref={armR} position={[0.32, 1.08, 0]}>
           <Cyl r={0.065} h={0.5} slot={top} position={[0, -0.24, 0]} noShadow />
-          <Ball r={0.085} slot="skin" position={[0, -0.52, 0]} noShadow />
+          <Ball r={0.085} slot="skin" {...paint(look?.skin)} position={[0, -0.52, 0]} noShadow />
         </group>
-        <Ball r={0.3} slot="skin" position={[0, 1.44, 0]} />
+        <Ball r={0.3} slot="skin" {...paint(look?.skin)} position={[0, 1.44, 0]} />
         <Ball r={0.035} slot="black" position={[-0.1, 1.48, 0.275]} noShadow />
         <Ball r={0.035} slot="black" position={[0.1, 1.48, 0.275]} noShadow />
-        <Ball r={0.31} slot={hair} position={[0, 1.5, -0.06]} noShadow />
+        <Ball r={0.31} slot={hair} {...paint(look?.hair)} position={[0, 1.5, -0.06]} noShadow />
         {hat && <Cyl r={0.24} h={0.16} slot="hat" position={[0, 1.74, 0]} noShadow />}
         {hat && <Ball r={0.29} slot="hat" position={[0, 1.92, 0]} />}
       </group>

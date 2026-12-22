@@ -20,3 +20,9 @@ Verified: live theme switching, small bake → medium unlock, jury → map, four
 - [x] Baker taller; stirs inside the bowl with the bowl's own spoon, hand never inside bowl or table
 - [x] No pendant lamps or ceiling beams in the kitchen
 - [x] Kitchen view zoomed out
+
+- [x] Ideal recipe changes with every restart; oven time (renamed from slots) shown large with traffic-light colours; rounds named by number; much more oven time; result pop-ups after rounds and phases; jury as tall as the cook, jars moved to the front
+- [x] Endings: light golden-cookbook stamp after Phase 1; balloon delivery flight after Phase 2 (replaces the fireworks)
+- [x] Clay Kitchen is the only look: remove the look switch (Block Bakery, Real Bakehouse) from the game
+- [x] Character customization at the start ("pick your baker")
+- [ ] Next (after the owner's test round): connect GitHub and build out the full version

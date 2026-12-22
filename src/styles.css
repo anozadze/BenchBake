@@ -256,3 +256,75 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
 /* ingredient rows: pictogram and quantity gauge */
 .ingredient-icon{flex:none;width:26px;height:26px;display:grid;place-items:center}
 .ingredient .qty{display:flex;gap:3px;margin-top:4px}.ingredient .qty span{display:flex}.ingredient .qty .dim{opacity:.25}
+
+/* Oven time: the round's budget, large, with a traffic-light colour */
+.time-meter{--tone:#4f8a52;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;row-gap:8px;margin:10px 0 14px;padding:12px 14px;border-radius:14px;border:2px solid var(--tone);background:color-mix(in srgb,var(--tone) 12%,var(--bake-card));color:var(--bake-ink)}
+.time-meter.warn{--tone:#d49a1c}
+.time-meter.low{--tone:#c8412d;animation:time-pulse 1.1s ease-in-out infinite}
+.time-meter>svg{color:var(--tone)}
+.time-text small{display:block;font-size:10px;font-weight:700;letter-spacing:1.6px;color:var(--bake-muted)}
+.time-text strong{font-family:'Fraunces',Georgia,serif;font-size:40px;line-height:1;color:var(--tone)}
+.time-text strong em{font:600 15px 'DM Sans',sans-serif;margin-left:5px}
+.time-bar{grid-column:1/-1;position:relative;height:12px;border-radius:12px;background:#39291e1a;overflow:hidden}
+.time-bar i{display:block;height:100%;background:var(--tone);border-radius:12px;transition:width .5s}
+.time-bar span{position:absolute;right:8px;top:0;font-size:8px;line-height:12px;color:var(--bake-ink);opacity:.7}
+@keyframes time-pulse{50%{box-shadow:0 0 0 5px #c8412d33}}
+.oven-tabs button{padding:9px 4px;font-size:12px;font-weight:600}
+.oven-tabs button span{display:block}
+.oven-tabs button b{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:4px;font-family:'Fraunces',Georgia,serif;font-size:21px;line-height:1;color:var(--bake-ink)}
+.oven-tabs button b em{font:600 10px 'DM Sans',sans-serif}
+.oven-tabs button.active b{color:var(--bake-orange)}
+.oven-tabs button.short b{color:#c8412d;text-decoration:line-through}
+
+/* Result pop-ups */
+.popup-backdrop{position:absolute;inset:0;z-index:60;background:#291f17a6;backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:22px}
+.popup{position:relative;overflow:hidden;width:min(430px,100%);max-height:92dvh;overflow-y:auto;background:var(--bake-card);border-radius:20px;border:3px solid var(--bake-sage);padding:28px 24px 24px;text-align:center;box-shadow:0 24px 80px #0006;animation:popup-in .45s cubic-bezier(.2,1.5,.4,1)}
+.popup.retry{border-color:var(--bake-orange)}
+.popup .eyebrow{justify-content:center}
+.popup h2{font-size:28px;margin:10px 0 12px}
+.popup p{font-size:14px;color:var(--bake-muted);margin:0 0 16px}
+.popup .btn{width:100%}
+.popup-icon{width:68px;height:68px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:var(--bake-sage);color:#fff;animation:popup-bob 1.4s ease-in-out infinite}
+.popup.retry .popup-icon{background:var(--bake-orange)}
+.popup-stats{display:flex;gap:8px;margin:0 0 18px}
+.popup-stats>div{flex:1;background:#eee9dc;border-radius:10px;padding:10px 4px}
+.popup-stats strong{display:block;font-family:'Fraunces',Georgia,serif;font-size:24px;line-height:1.1}
+.popup-stats small{display:block;font-size:10px;color:var(--bake-muted);margin-top:3px}
+@keyframes popup-in{from{transform:scale(.7);opacity:0}}
+@keyframes popup-bob{50%{transform:translateY(-5px) rotate(-6deg)}}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;top:-14px;width:8px;height:14px;border-radius:2px;animation:confetti-fall 2.6s linear infinite}
+@keyframes confetti-fall{to{transform:translateY(560px) rotate(540deg);opacity:.2}}
+.retry-mark{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:var(--bake-orange);color:#fff;margin:12px 0 0}
+.end-card{position:absolute;overflow:hidden auto}
+@media (prefers-reduced-motion:reduce){.confetti i,.popup-icon,.time-meter.low,.popup{animation:none}}
+
+/* Phase 1 ending: the recipe card lands in the golden cookbook and gets stamped */
+.cookbook{position:relative;width:190px;height:118px;margin:4px auto 18px;perspective:600px}
+.book-page{position:absolute;top:0;width:50%;height:100%;background:#fff8e6;border:3px solid #c99a2e;box-shadow:0 6px 0 #a67c1f}
+.book-page.left{left:0;border-radius:10px 2px 2px 10px;transform-origin:right center;animation:book-open .7s ease-out both}
+.book-page.right{right:0;border-radius:2px 10px 10px 2px;border-left-width:1px;padding:16px 12px}
+.book-page.right i,.recipe-card i{display:block;height:4px;border-radius:4px;background:#39291e2e;margin-bottom:8px}
+.recipe-card{position:absolute;left:14px;top:14px;width:68px;height:86px;border-radius:5px;background:#fff;border:1px solid var(--bake-line);padding:12px 8px;box-shadow:0 3px 8px #0002;animation:card-in .7s .6s cubic-bezier(.2,1.2,.4,1) both}
+.recipe-card i:first-child{background:var(--bake-orange);width:60%}
+.book-stamp{position:absolute;right:10px;bottom:12px;padding:5px 7px;border:2px solid var(--bake-sage);border-radius:6px;color:var(--bake-sage);font-size:9px;font-weight:800;letter-spacing:1px;line-height:1.2;background:#fff8e6cc;transform:rotate(-12deg);animation:stamp-thump .35s 1.35s cubic-bezier(.3,1.8,.5,1) both}
+@keyframes book-open{from{transform:rotateY(-150deg)}}
+@keyframes card-in{from{transform:translate(-90px,-120px) rotate(-40deg);opacity:0}}
+@keyframes stamp-thump{from{transform:rotate(-12deg) scale(3);opacity:0}}
+@media (prefers-reduced-motion:reduce){.book-page.left,.recipe-card,.book-stamp{animation:none}}
+
+/* Pick your baker */
+.avatar-preview{position:relative;width:120px;height:150px;margin:6px auto 4px}
+.avatar-preview span{position:absolute;left:50%;transform:translateX(-50%)}
+.av-body{bottom:0;width:86px;height:74px;border-radius:34px 34px 22px 22px}
+.av-apron{bottom:0;width:52px;height:56px;border-radius:8px 8px 14px 14px}
+.av-head{bottom:62px;width:62px;height:62px;border-radius:50%;z-index:1}
+.av-hair{bottom:92px;width:66px;height:36px;border-radius:33px 33px 6px 6px;z-index:2}
+.av-hat{bottom:112px;width:58px;height:38px;border-radius:26px 26px 6px 6px;background:#fff;border:1px solid var(--bake-line);z-index:3}
+.avatar-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bake-line)}
+.avatar-row h3{margin:0;font-size:13px}
+.avatar-row>div{display:flex;gap:8px}
+.avatar-row button{width:36px;height:36px;border-radius:50%;border:2px solid #39291e22}
+.avatar-row button.picked{outline:3px solid var(--bake-orange);outline-offset:2px}
+.avatar-row .hat-choice{width:auto;border-radius:20px;padding:0 14px;font-size:12px;background:var(--bake-card);color:var(--bake-ink)}
+.sheet>.btn{width:100%;margin-top:14px}

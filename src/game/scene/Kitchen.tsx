@@ -22,6 +22,7 @@ const stirGrip = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const spoonDir = new THREE.Vector3();
 const BOWL_X = -0.75;
+const JAR_Z = 0.9; // near the island's front edge (z = 1.15), clear of the judges behind it
 const OVEN_STAND_X = 1.45;
 const BACK_X = -1.2; // centre of the cabinet run on the back wall
 const BACK_W = 5.9;
@@ -53,7 +54,7 @@ function Bowl() {
 
 function Jar({x,ing}:{x:number;ing:typeof INGREDIENTS[number]}) {
   const scoop=useGame(s=>s.scoop);
-  return <group position={[x,TOP_Y,.35]} onClick={e=>{e.stopPropagation();if(useGame.getState().station==='mix')scoop(ing,1)}}>
+  return <group position={[x,TOP_Y,JAR_Z]} onClick={e=>{e.stopPropagation();if(useGame.getState().station==='mix')scoop(ing,1)}}>
     <Cyl r={.13} h={.24} slot={ing} position={[0,.12,0]} noShadow/>
     <Cyl r={.145} h={.045} slot="wood" position={[0,.262,0]} noShadow/>
   </group>;
@@ -68,6 +69,7 @@ function Stool({x}:{x:number}) {
 
 export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean}) {
   const theme=useTheme();
+  const avatar=useGame(s=>s.avatar);
   const oven=useGame(s=>s.oven), station=useGame(s=>s.station), mix=useGame(s=>s.mix), dials=useGame(s=>s.dials);
   const tray=useGame(s=>s.lastTray), visiting=useGame(s=>s.visiting), selected=useGame(s=>s.selectedPiece);
   const k=visiting?kitchenById(visiting):null;
@@ -130,7 +132,7 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
     {!visit&&<><Bowl/>{INGREDIENTS.map((ing,i)=><Jar key={ing} ing={ing} x={-2.6+i*.36}/>)}</>}
     <group ref={counterTray}><TrayStation mode={mode} small={kind==='test'} mix={mix} tray={shownTray} selected={selected} onSelect={i=>useGame.getState().selectPiece(i)} onSpreadDone={v=>useGame.getState().setEvenness(v)}/></group>
     <Oven kind={kind} batter={batterMat} dials={visit?useGame.getState().protocol.dials:dials} progress={p} {...(!visit&&!jury?{onDial:(d:keyof typeof dials,v:number)=>useGame.getState().setDial(d,v)}:{})} glowBoost={visit&&k?.id==='corner'?.35:0}/>
-    <Baker position={[jury?JURY_GUEST_X:visit?OVEN_STAND_X:BOWL_X,0,BAKER_Z]} goal={goal} carried={<CarriedTray kind={kind} batter={batterMat}/>} busy={busy} hand={()=>stirGrip} apron={visit&&k?.id==='butter'?'accent':'apron'}/>
+    <Baker position={[jury?JURY_GUEST_X:visit?OVEN_STAND_X:BOWL_X,0,BAKER_Z]} goal={goal} carried={<CarriedTray kind={kind} batter={batterMat}/>} busy={busy} hand={()=>stirGrip} apron={visit&&k?.id==='butter'?'accent':'apron'} {...(!visit?{look:avatar}:{})}/>
     {jury&&<Jury/>}
     {visit&&k&&<KitchenDecor id={k.id}/>}
     <group position={[BACK_X,3.18,-2.64]}>

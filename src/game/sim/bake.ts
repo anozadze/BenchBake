@@ -20,6 +20,20 @@ export interface Dials {
 }
 
 export const IDEAL_MIX: Mix = { chocolate: 40, flour: 35, eggs: 12, butter: 13 };
+/** The house recipes. Each playthrough draws one, so the ideal mix cannot be memorised. Each is a fragile mix under every other one. */
+export const RECIPES: readonly Mix[] = [
+  IDEAL_MIX,
+  { chocolate: 48, flour: 22, eggs: 14, butter: 16 },
+  { chocolate: 28, flour: 44, eggs: 16, butter: 12 },
+  { chocolate: 42, flour: 20, eggs: 8, butter: 30 },
+  { chocolate: 18, flour: 38, eggs: 32, butter: 12 },
+];
+let ideal: Mix = IDEAL_MIX;
+/** Chooses the ideal mix of the running playthrough. */
+export function setRecipe(index: number): void {
+  ideal = RECIPES[((Math.round(index) % RECIPES.length) + RECIPES.length) % RECIPES.length] ?? IDEAL_MIX;
+}
+export const idealMix = (): Mix => ideal;
 export const TRAY_SIZE: Record<OvenKind, number> = { test: 1, service: 3, competition: 5 };
 export const OVEN_DIALS: Record<OvenKind, readonly (keyof Dials)[]> = {
   test: [],
@@ -124,7 +138,7 @@ export function shares(mix: Mix): Mix {
 
 export function mixDeviation(mix: Mix): number {
   const s = shares(mix);
-  return INGREDIENTS.reduce((sum, k) => sum + Math.abs(s[k] - IDEAL_MIX[k]), 0) / 4;
+  return INGREDIENTS.reduce((sum, k) => sum + Math.abs(s[k] - ideal[k]), 0) / 4;
 }
 
 export function mixScore(mix: Mix): number {
@@ -161,8 +175,8 @@ const HINT_WORDS: Record<Ingredient, [string, string]> = {
 export function mixHint(mix: Mix): MixHint {
   const s = shares(mix);
   let worst: Ingredient = "chocolate";
-  for (const k of INGREDIENTS) if (Math.abs(s[k] - IDEAL_MIX[k]) > Math.abs(s[worst] - IDEAL_MIX[worst])) worst = k;
-  const diff = s[worst] - IDEAL_MIX[worst];
+  for (const k of INGREDIENTS) if (Math.abs(s[k] - ideal[k]) > Math.abs(s[worst] - ideal[worst])) worst = k;
+  const diff = s[worst] - ideal[worst];
   if (mixScore(mix) >= 100) return { ingredient: null, more: false, big: false, text: "Spot on. Nothing to change." };
   const more = diff < 0;
   const big = Math.abs(diff) >= 6;

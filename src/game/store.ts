@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { type Dials, type Ingredient, type Mix, type OvenKind, type Tray, MAX_SCOOPS, START_DIALS, START_MIX, runBake } from "./sim/bake";
+import { type Dials, type Ingredient, type Mix, type OvenKind, type Tray, MAX_SCOOPS, RECIPES, START_DIALS, START_MIX, runBake, setRecipe } from "./sim/bake";
 import {
   type Insight,
   type JuryResult,
@@ -13,6 +13,8 @@ import {
   freshRound,
   goalMet,
   juryBake,
+  minutes,
+  slotsLeft,
   pickInsight,
   roundLost,
 } from "./sim/campaign";
@@ -40,6 +42,19 @@ import { isRobust } from "./sim/bake";
 import { play } from "./audio";
 import type { ThemeId } from "./scene/theme";
 
+/** The player's baker: colours for skin, hair and apron, and whether they wear the hat. */
+export interface Avatar {
+  skin: string;
+  hair: string;
+  apron: string;
+  hat: boolean;
+}
+export const AVATAR_CHOICES = {
+  skin: ["#f6d2b8", "#f1b98d", "#d99a6c", "#a86a43", "#6f432a"],
+  hair: ["#5a3524", "#1f1a17", "#c98a3a", "#b5432e", "#a3a3a3"],
+  apron: ["#8fae98", "#e2674a", "#7fa7c9", "#e6c06a", "#b08ac9"],
+} as const;
+
 export type Screen =
   | "title"
   | "intro"
@@ -55,7 +70,19 @@ export type Screen =
   | "finale"
   | "end";
 export type Station = "mix" | "spread" | "oven" | "baking" | "result";
-export type Sheet = null | "notebook" | "looks" | "protocol" | "stamps";
+export type Sheet = null | "notebook" | "baker" | "protocol" | "stamps";
+
+/** A result pop-up: congratulations after a success, encouragement after a miss. */
+export interface Popup {
+  tone: "win" | "retry";
+  eyebrow: string;
+  title: string;
+  body: string;
+  stats: { label: string; value: string }[];
+  cta: string;
+  /** A small animation in place of the icon. */
+  art?: "cookbook";
+}
 
 export interface NoteEntry {
   id: number;
@@ -78,6 +105,10 @@ interface State {
   /** Where "Continue" on the landing page leads; null when there is nothing to continue. */
   resumeTo: Screen | null;
   sheet: Sheet;
+  popup: Popup | null;
+  /** Which house recipe is the ideal mix of this playthrough. */
+  recipe: number;
+  avatar: Avatar;
   theme: ThemeId;
   sound: boolean;
   music: boolean;
@@ -113,8 +144,10 @@ interface Actions {
   go: (screen: Screen) => void;
   goTitle: () => void;
   resume: () => void;
+  closePopup: () => void;
+  outOfTime: () => void;
   setSheet: (sheet: Sheet) => void;
-  setTheme: (theme: ThemeId) => void;
+  setAvatar: (part: Partial<Avatar>) => void;
   toggleSound: () => void;
   toggleMusic: () => void;
   newGame: () => void;
@@ -149,6 +182,9 @@ const initial: State = {
   screen: "title",
   resumeTo: null,
   sheet: null,
+  popup: null,
+  recipe: 0,
+  avatar: { skin: "#f1b98d", hair: "#5a3524", apron: "#8fae98", hat: true },
   theme: "clay",
   sound: false,
   music: false,
@@ -201,10 +237,43 @@ export const useGame = create<State & Actions>()(
         play("ui-click");
         set({ sheet });
       },
-      setTheme: (theme) => set({ theme }),
+      setAvatar: (part) => {
+        play("ui-tick");
+        set({ avatar: { ...get().avatar, ...part } });
+      },
       toggleSound: () => set({ sound: !get().sound }),
       toggleMusic: () => set({ music: !get().music }),
-      newGame: () => set({ ...initial, theme: get().theme, sound: get().sound, music: get().music, screen: "intro" }),
+      closePopup: () => {
+        play("ui-click");
+        set({ popup: null });
+      },
+      outOfTime: () => {
+        const s = get();
+        play("loss");
+        set({
+          insight: pickInsight(s.rs, null),
+          screen: "insight",
+          popup: {
+            tone: "retry",
+            eyebrow: `ROUND ${s.rs.round + 1} · OUT OF OVEN TIME`,
+            title: "Not this time. You are closer than you think.",
+            body: "The oven time ran out before the goal was met. Nothing is lost: your notebook kept every bake, and the round starts again with full oven time.",
+            stats: [
+              { label: "Bakes", value: String(s.rs.bakeCount) },
+              { label: "Best small bake", value: String(Math.round(s.rs.testBest)) },
+              { label: "Best tray", value: String(Math.round(s.rs.serviceBest)) },
+            ],
+            cta: "See what to change",
+          },
+        });
+      },
+      newGame: () => {
+        // a new playthrough draws a different house recipe than the one before
+        const before = get().recipe;
+        const recipe = (before + 1 + Math.floor(Math.random() * (RECIPES.length - 1))) % RECIPES.length;
+        setRecipe(recipe);
+        set({ ...initial, recipe, avatar: get().avatar, sheet: "baker", sound: get().sound, music: get().music, screen: "intro" });
+      },
       beginRound: () => {
         const { rs } = get();
         set({ screen: "kitchen", station: "mix", oven: defaultOven(rs.round), lastTray: null, selectedPiece: null });
@@ -272,7 +341,25 @@ export const useGame = create<State & Actions>()(
         const s = get();
         if (!goalMet(s.rs)) return;
         play("win");
-        set({ rs: freshRound(s.rs.round + 1), screen: "roundIntro", lastTray: null, station: "mix", evenness: s.evenness });
+        set({
+          rs: freshRound(s.rs.round + 1),
+          screen: "roundIntro",
+          lastTray: null,
+          station: "mix",
+          evenness: s.evenness,
+          popup: {
+            tone: "win",
+            eyebrow: "LEVEL UP",
+            title: `Round ${s.rs.round + 1} complete!`,
+            body: `Well baked. Round ${s.rs.round + 2} is open, with fresh oven time and everything you wrote in your notebook.`,
+            stats: [
+              { label: "Best score", value: String(Math.round(s.rs.round === 0 ? s.rs.testBest : s.rs.serviceBest)) },
+              { label: "Bakes", value: String(s.rs.bakeCount) },
+              { label: "Oven time left", value: `${minutes(slotsLeft(s.rs))} min` },
+            ],
+            cta: `On to round ${s.rs.round + 2}`,
+          },
+        });
       },
       callJury: () => {
         const s = get();
@@ -294,13 +381,51 @@ export const useGame = create<State & Actions>()(
               probesLeft: PROBES_PER_ROUND,
               protocol: { ...s.protocol, dials: { ...s.dials } },
               jury: null,
+              popup: {
+                tone: "win",
+                eyebrow: "BACK FROM THE BENCH",
+                title: "The recipe is sturdier now.",
+                body: "The jury's three re-bakes held up. A new season starts on the map: send the kitchens a fresh card.",
+                stats: [{ label: "Jury average", value: String(Math.round(s.jury.mean)) }],
+                cta: "Back to the map",
+              },
             });
-          } else set({ screen: "phase2Intro" });
+          } else
+            set({
+              screen: "phase2Intro",
+              popup: {
+                tone: "win",
+                eyebrow: "PHASE 1 COMPLETE",
+                title: "Congratulations! A recipe, not a fluke.",
+                body: "The jury baked your written recipe three times and it held up every time. You have levelled up: the franchise map is now open.",
+                stats: [
+                  { label: "Jury average", value: String(Math.round(s.jury.mean)) },
+                  { label: "Needed", value: String(70) },
+                  { label: "Attempts", value: String(s.attempt) },
+                ],
+                cta: "What comes next?",
+                art: "cookbook",
+              },
+            });
         } else if (s.bench) set({ screen: "kitchen", station: "mix", jury: null, lastTray: null });
         else {
           const insight = pickInsight(s.rs, s.jury);
           play(insight.kind === "champion" || insight.kind === "gambler" || insight.kind === "crowded" ? `insight-${insight.kind}` : "loss");
-          set({ insight, screen: "insight" });
+          set({
+            insight,
+            screen: "insight",
+            popup: {
+              tone: "retry",
+              eyebrow: "THE JURY · NOT YET",
+              title: "So close. One more round at the ovens.",
+              body: "The three re-bakes did not average 70 yet. That is how good recipes are made: your notebook kept every bake, and the round starts again with full oven time.",
+              stats: [
+                { label: "Jury average", value: String(Math.round(s.jury.mean)) },
+                { label: "Needed", value: String(70) },
+              ],
+              cta: "See what to change",
+            },
+          });
         }
       },
       retryRound: () => {
@@ -354,7 +479,41 @@ export const useGame = create<State & Actions>()(
       finishRing: () => {
         if (get().ringStart === 0) return;
         play(get().results.at(-1)?.cert.certified ? "certify" : "map-arrives");
-        set({ ringStart: 0, screen: "compare", probesLeft: PROBES_PER_ROUND });
+        const s = get();
+        const last = s.results.at(-1);
+        const stats = last
+          ? [
+              { label: "Reproducibility", value: String(last.cert.reproducibility) },
+              { label: "Fidelity", value: String(last.cert.fidelity) },
+              { label: "Needed", value: "70 each" },
+            ]
+          : [];
+        const left = MAX_ROUNDS - s.results.length;
+        set({
+          ringStart: 0,
+          screen: "compare",
+          probesLeft: PROBES_PER_ROUND,
+          popup: last?.cert.certified
+            ? {
+                tone: "win",
+                eyebrow: `COMPARISON ${s.results.length} · CERTIFIED`,
+                title: "Congratulations! Your recipe travels.",
+                body: "All four kitchens baked the same tray from your card. One last test is waiting: a kitchen you have never seen.",
+                stats,
+                cta: "Look at the trays",
+              }
+            : {
+                tone: "retry",
+                eyebrow: `COMPARISON ${s.results.length} OF ${MAX_ROUNDS}`,
+                title: left > 0 ? "Not certified yet. Keep going!" : "Not certified this season.",
+                body:
+                  left > 0
+                    ? `The trays still differ between kitchens. Compare them, visit the kitchen that is furthest off and sharpen the card. ${left} comparison${left > 1 ? "s" : ""} left this season.`
+                    : "The trays still differ between kitchens. Everything you found out stays with you for the next season.",
+                stats,
+                cta: "Look at the trays",
+              },
+        });
       },
       visit: (id) => {
         play("ui-click");
@@ -396,7 +555,32 @@ export const useGame = create<State & Actions>()(
         const s = get();
         const finale = surpriseBake(s.mix, s.protocol, s.season);
         play(finale.passed ? "grand-final" : "loss");
-        set({ finale });
+        set({
+          finale,
+          popup: finale.passed
+            ? {
+                tone: "win",
+                eyebrow: "THE GRAND FINAL",
+                title: "It worked in a kitchen you never saw!",
+                body: "Mei baked from your card alone and her tray matches yours. That is a certified recipe.",
+                stats: [
+                  { label: "Fidelity", value: String(finale.fidelity) },
+                  { label: "Needed", value: "70" },
+                ],
+                cta: "See the result",
+              }
+            : {
+                tone: "retry",
+                eyebrow: "THE GRAND FINAL",
+                title: "Almost. The new kitchen tripped it up.",
+                body: "Your card worked for four kitchens but not yet for a fifth. Make the steps less tied to one kitchen's equipment and send it again.",
+                stats: [
+                  { label: "Fidelity", value: String(finale.fidelity) },
+                  { label: "Needed", value: "70" },
+                ],
+                cta: "See the result",
+              },
+        });
       },
     }),
     {
@@ -404,11 +588,13 @@ export const useGame = create<State & Actions>()(
       partialize: (s) => {
         const keys = Object.keys(initial) as (keyof State)[];
         const saved = Object.fromEntries(keys.map(key=>[key,s[key]]));
-        saved['sheet']=null; saved['bakeStart']=0; saved['ringStart']=0; saved['selectedPiece']=null;
+        saved['sheet']=null; saved['popup']=null; saved['bakeStart']=0; saved['ringStart']=0; saved['selectedPiece']=null;
         return saved;
       },
       merge: (saved, current) => {
         const s = { ...current, ...(saved as Partial<State>) };
+        setRecipe(s.recipe);
+        s.theme = "clay"; // Clay Kitchen is the only look
         if (s.station === "baking") {
           s.station = s.lastTray ? "result" : "mix";
           if(s.lastTray) s.rs=afterBake(s.rs,s.lastTray,s.evenness??50);

@@ -4,7 +4,7 @@ import { useGame, RING_MS } from "../store";
 import { Box, Cyl, Ball, themeMat, useTheme } from "./theme";
 import { HouseDecor, KITCHEN_LOOK, MiniWindmill, Palm, tint } from "./Decor";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import * as THREE from "three";
 
 const PLACES: readonly [number,number,number][]=[[-2.2,0,-1.1],[1.8,0,-2.1],[-2,0,2],[2.4,0,1.25]];
@@ -42,7 +42,55 @@ function PinTracker() {
   });
   return null;
 }
-export function Town() {
+/** The season's ending: a balloon carries the brownies over the four kitchens, and each one lights up as it passes. */
+const RISE_S = 2.5;
+const LAP_S = 16;
+const FLY_Y = 2.3;
+const INSIDE = 0.62; // the route runs inside the ring of houses, so the balloon never crosses a roof or a lamp
+const LIGHT_UP_WITHIN = 1.5;
+const LAUNCH = new THREE.Vector3(0, 0.75, 0.6); // from the fountain square
+const at = new THREE.Vector3();
+function BalloonFlight() {
+  const balloon = useRef<THREE.Group>(null);
+  const lamps = useRef<(THREE.Group | null)[]>([]);
+  const lit = useRef<number[]>(PLACES.map(() => 0));
+  const start = useRef(-1);
+  // a round trip over the houses, in the order they sit around the square
+  const route = useMemo(() => new THREE.CatmullRomCurve3([0, 1, 3, 2].map((i) => new THREE.Vector3((PLACES[i]?.[0] ?? 0) * INSIDE, FLY_Y, (PLACES[i]?.[2] ?? 0) * INSIDE)), true), []);
+  const first = useMemo(() => route.getPoint(0), [route]);
+  useFrame(({ clock }, delta) => {
+    const g = balloon.current; if (!g) return;
+    if (start.current < 0) start.current = clock.elapsedTime;
+    const t = clock.elapsedTime - start.current;
+    if (t < RISE_S) { const k = t / RISE_S; at.lerpVectors(LAUNCH, first, k * k * (3 - 2 * k)); }
+    else route.getPoint(((t - RISE_S) / LAP_S) % 1, at);
+    g.position.set(at.x, at.y + Math.sin(t * 1.3) * 0.08, at.z);
+    g.rotation.z = Math.sin(t * 0.9) * 0.05;
+    const dt = Math.min(delta, 0.05);
+    PLACES.forEach((pl, i) => {
+      if (Math.hypot(pl[0] - at.x, pl[2] - at.z) < LIGHT_UP_WITHIN) lit.current[i] = Math.max(lit.current[i] ?? 0, 0.01);
+      const v = lit.current[i] ?? 0;
+      if (v > 0 && v < 1) lit.current[i] = Math.min(1, v + dt * 2);
+      const k = lit.current[i] ?? 0;
+      lamps.current[i]?.scale.setScalar(k * (1 + (1 - k) * 0.6) * (1 + Math.sin(t * 4 + i) * 0.06));
+    });
+  });
+  return <>
+    <group ref={balloon} position={[LAUNCH.x, LAUNCH.y, LAUNCH.z]}>
+      <Ball r={0.6} slot="roof" position={[0, 1.15, 0]} />
+      <Cyl r={0.605} h={0.2} slot="white" position={[0, 1.15, 0]} noShadow />
+      <Cyl r={0.36} r2={0.2} h={0.34} slot="roof" position={[0, 0.56, 0]} noShadow />
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => <Cyl key={`${a}${b}`} r={0.012} h={0.34} slot="wood" position={[(a ?? 0) * 0.13, 0.26, (b ?? 0) * 0.13]} noShadow />)}
+      <Box size={[0.34, 0.2, 0.34]} slot="wood" position={[0, 0.02, 0]} />
+      <Box size={[0.22, 0.08, 0.22]} slot="chocolate" position={[0, 0.15, 0]} noShadow />
+    </group>
+    {PLACES.map((pl, i) => <group key={i} ref={(el) => { lamps.current[i] = el; }} position={[pl[0], 2.25, pl[2]]} scale={0}>
+      <mesh><sphereGeometry args={[0.16, 14, 10]} /><meshBasicMaterial color="#ffd873" toneMapped={false} fog={false} /></mesh>
+      <mesh rotation-x={Math.PI / 2}><torusGeometry args={[0.3, 0.025, 6, 24]} /><meshBasicMaterial color="#fff1b8" toneMapped={false} fog={false} /></mesh>
+    </group>)}
+  </>;
+}
+export function Town({celebrate=false}:{celebrate?:boolean}) {
   // zoom limits are absolute camera zoom values, so they scale with the fitted zoom of this screen size
   const base=useThree(s=>Math.min(s.size.width/11,s.size.height/9));
   return <>
@@ -59,6 +107,7 @@ export function Town() {
     <MiniWindmill position={[-3.45,0,3]}/>
     {[[-3.4,-2.5],[-.8,-2.8],[3,-3]].map(([x,z],i)=><group key={i} position={[x??0,0,z??0]}><Cyl r={.09} h={.5} slot="trunk" position={[0,.25,0]}/><Ball r={.37} slot="leaf" position={[0,.85,0]}/></group>)}
     <group position={[0,0,.6]}><Cyl r={.48} h={.2} slot="steel" position={[0,.1,0]}/><Cyl r={.32} h={.15} slot="water" position={[0,.2,0]}/><Cyl r={.07} h={.65} slot="steel" position={[0,.45,0]}/></group>
+    {celebrate&&<BalloonFlight/>}
     <PinTracker/>
   </>;
 }

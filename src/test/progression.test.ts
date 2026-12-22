@@ -1,13 +1,14 @@
 import {describe,it,expect} from 'vitest';
 import {useGame} from '@/game/store';
-import {IDEAL_MIX} from '@/game/sim/bake';
+import {RECIPES,idealMix,mixScore,setRecipe} from '@/game/sim/bake';
+import {ROUNDS,OVEN_COST} from '@/game/sim/campaign';
 import {freshRound} from '@/game/sim/campaign';
 import {INK_BUDGET,inkUsed} from '@/game/sim/franchise';
 describe('progression and protocol limits',()=>{
  it('the franchise remains locked until the solo jury passes',()=>{
   useGame.getState().newGame();
   expect(useGame.getState().phase).toBe(1);
-  useGame.setState({mix:IDEAL_MIX,dials:{heat:58,fan:70,steam:60},evenness:95,rs:freshRound(2)});
+  useGame.setState({mix:idealMix(),dials:{heat:58,fan:70,steam:60},evenness:95,rs:freshRound(2)});
   useGame.getState().callJury();
   expect(useGame.getState().jury?.passed).toBe(true);
   useGame.getState().afterJury();
@@ -24,5 +25,21 @@ describe('progression and protocol limits',()=>{
  it('protocol edits cannot exceed the ink budget',()=>{
   for(const step of ['mix','spread','heat','air','time'] as const)useGame.getState().setStep(step,2);
   expect(inkUsed(useGame.getState().protocol)).toBeLessThanOrEqual(INK_BUDGET);
+ });
+ it('a restart draws a different ideal recipe',()=>{
+  for(let n=0;n<10;n++){const before=useGame.getState().recipe;useGame.getState().newGame();const now=useGame.getState().recipe;expect(now).not.toBe(before);expect(mixScore(RECIPES[now]!)).toBe(100);expect(mixScore(RECIPES[before]!)).toBeLessThan(85);}
+  setRecipe(0);
+ });
+ it('every round leaves room for the competition oven next to other bakes',()=>{
+  for(const r of ROUNDS)expect(r.budget).toBeGreaterThanOrEqual(OVEN_COST.competition*2);
+ });
+ it('finishing a round congratulates, running out of oven time encourages',()=>{
+  useGame.getState().newGame();
+  useGame.setState({rs:{...useGame.getState().rs,testBest:100}});
+  useGame.getState().nextRound();
+  expect(useGame.getState().popup?.tone).toBe('win');
+  useGame.getState().outOfTime();
+  expect(useGame.getState().popup?.tone).toBe('retry');
+  useGame.setState({popup:null});setRecipe(0);
  });
 });

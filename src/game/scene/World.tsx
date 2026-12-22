@@ -17,7 +17,7 @@ function Rig({town}:{town:boolean}) {
     let zoom=0; // 0: whole room
     const zoomBase= Math.min(size.width/(town?11:10),size.height/(town?9:8));
     if(town){target.current.set(7,8.5,10);look.current.set(0,0,0);}
-    else if(s.screen==='jury'){look.current.set(-.8,1.35,-.3);target.current.set(4.7,5.9,7.7);zoom=Math.min(size.width/5.4,size.height/3.6);}
+    else if(s.screen==='jury'){look.current.set(-.8,1.6,-.3);target.current.set(4.7,6.15,7.7);zoom=Math.min(size.width/5.8,size.height/4.5);}
     else if(s.screen==='title'){target.current.set(4.9,5.6,8);look.current.set(-.6,1.2,0);zoom=Math.min(size.width/8.6,size.height/4.2);}
     else if(s.screen==='intro'||s.screen==='roundIntro'||s.screen==='phase2Intro'){target.current.set(6.8,5.3,8.5);look.current.set(0,.8,-.2);}
     else { const x=s.station==='oven'||s.station==='baking'?1.25:s.station==='spread'||s.station==='result'?-.15:-.6;
@@ -56,16 +56,18 @@ export function World() {
   const id=useGame(s=>s.theme), screen=useGame(s=>s.screen); const wrapper=useRef<HTMLDivElement>(null);
   const town=['map','compare','seasonEnd','finale','end'].includes(screen);
   const t=THEMES[id];
+  // the season's ending plays at dusk, so the kitchens' lights show
+  const bg=screen==='end'?'#232747':t.bg;
   return <div ref={wrapper} className={`world ${t.pixelated?'pixelated':''}`} aria-label={town?'Franchise town map':'3D bakery kitchen'}>
     <Canvas shadows dpr={t.dpr} gl={{antialias:!t.pixelated,alpha:false,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.shadowMap.type=THREE.PCFShadowMap}} >
       <ThemeProvider id={id}>
-        <color attach="background" args={[t.bg]}/><fog attach="fog" args={[t.bg,18,65]}/>
+        <color attach="background" args={[bg]}/><fog attach="fog" args={[bg,18,65]}/>
         <Rig town={town}/><Lights/>
-        {town?<Town/>:<Kitchen visit={screen==='visit'} jury={screen==='jury'}/>}
+        {town?<Town celebrate={screen==='end'}/>:<Kitchen visit={screen==='visit'} jury={screen==='jury'}/>}
         <Stepper wrapper={wrapper}/>
         <EffectComposer multisampling={0}><ToneMapping/></EffectComposer>
       </ThemeProvider>
     </Canvas>
-    {town&&<TownPins/>}
+    {town&&screen!=='end'&&<TownPins/>}
   </div>;
 }

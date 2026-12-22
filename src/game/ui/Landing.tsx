@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { THEMES } from "../scene/theme";
 import { useGame } from "../store";
 
 /** The landing page: a banner of the bakery, a welcome, and the start cards. */
 export function Landing({ onStart }: { onStart: () => void }) {
   const saved = useGame((s) => s.resumeTo !== null);
-  const theme = useGame((s) => s.theme);
   const resume = useGame((s) => s.resume);
   const setSheet = useGame((s) => s.setSheet);
   const [confirming, setConfirming] = useState(false);
@@ -42,10 +40,10 @@ export function Landing({ onStart }: { onStart: () => void }) {
           </button>
         </section>
         <section className="start-card tone-cocoa">
-          <h2>Pick your kitchen look</h2>
-          <p>Three looks, one game. Now showing: {THEMES[theme].name}.</p>
-          <button className="chunky ghost" onClick={() => setSheet("looks")}>
-            Change the look
+          <h2>Pick your baker</h2>
+          <p>Skin, hair, apron and hat: make the baker yours.</p>
+          <button className="chunky ghost" onClick={() => setSheet("baker")}>
+            Dress your baker
           </button>
         </section>
       </div>
