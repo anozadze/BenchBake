@@ -14,7 +14,7 @@ The teaching spine stays intact:
 
 ## Goal 1 — Fairer game dynamics (Phase 1)
 
-The main problem, as reported by the owner: it is very hard to find any mix and dial combination that scores well on the medium and large oven (above 60) while the small oven tops out around 80. The reference rules show why: on the medium and large oven every piece starts from the mix score and only loses points (raw centre, burnt surface, soggy, crumbly, uneven spreading). Edge pieces bake 18 points ahead of the centre and a dense batter adds more lag, so no dial setting bakes edge and centre right at once; even the ideal mix is always penalised. The small oven ignores all of this, so it cannot guide the player to the others.
+The main problem, as the owner reports it: it is very hard to find any mix and dial combination that scores above 60 on the medium and large oven, while the small oven tops out around 80. The reference rules show why: on the medium and large oven every piece starts from the mix score and only loses points, and the faults add up. Edge pieces bake 18 points ahead of the centre and dense batter adds more lag, so no dial setting gets edge and centre right at once. The small oven ignores all of this, so it cannot guide the player.
 
 **New scoring shape (the core fix):**
 
@@ -43,7 +43,7 @@ Difficulty is tuned by simulated players, not by feel. These targets must hold b
 
 ## Goal 2 — Phase 2 re-imagined: "The Ring Bake"
 
-The hub of Phase 2 is a **franchise map**: a small 3D town map with the four kitchens placed on it. It unlocks the moment Phase 1 is won. Tapping a kitchen on the map switches the scene and the player "visits" that kitchen: its own room, its own oven and baker. The player can visit any kitchen, as often as they like, in every round, and a map button is always one tap away.
+The hub of Phase 2 is a **franchise map**: a small 3D town map with the four kitchens placed on it. It unlocks the moment Phase 1 is won. Tapping a kitchen switches the scene and the player "visits" it: its own room, oven and baker. Any kitchen can be visited as often as wanted in every round; a map button is always one tap away.
 
 Each kitchen has a quirk the player cannot see at first (oven runs hot, weak fan, different tray, a staff habit like "we always bake a bit longer"). Visiting is how the player finds it: small visible clues sit in the room (an oven glowing too bright, a dented tray, a note on the wall), and probes are used on the spot.
 
@@ -88,7 +88,7 @@ Tactile handling in all three: drag ingredient scoops into the bowl, swipe to sp
 
 ## Not in this first version
 
-Present in the reference, left for later so the core game lands first: online saves with continue codes, global scoreboard, classroom rooms and teacher board, avatar creator, guided tour with read-aloud, replay tiers and baker ranks, the written protocol sheet shown at the jury, background music. Each can be added afterwards; the online ones need Lovable Cloud.
+Left for later so the core game lands first: online saves and continue codes, global scoreboard, classroom rooms, avatar creator, guided tour with read-aloud, replay tiers and ranks, background music. The online ones need Lovable Cloud.
 
 ## Technical details
 
@@ -97,8 +97,8 @@ Present in the reference, left for later so the core game lands first: online sa
 - Constants carried over from the reference: ideal mix 40/35/12/13, tray sizes 5/3/5, dials per oven, win bar 70, deviation factor 9, thresholds 70/70, max 3 protocol rounds, cost ratio 1:3:10. Edge gap, plateau widths, noise and penalties are re-tuned against the bots and the score targets; the edge-to-centre gap of 18 is kept only if the clean window survives it.
 - The four franchise kitchens share one kitchen scene with per-kitchen layout, props and clue data, so only the visited kitchen is drawn at a time; the map is its own light scene. Both follow the active look.
 - Themes as packs behind one interface (geometry/models, materials, lighting, post effects per scene slot); the scene code is shared. Voxel and clay looks are procedural; the realistic look uses CC0 scanned materials and an HDR environment.
-- Phone budget: pixel ratio capped at 1.5, instanced repeated meshes, one shadow-casting key light, checked with the 3D skill's phone-tier verification. Smoothness, touch feel and sound can only be judged on a real phone.
-- UI overlay (maps, cards, notebook) in HTML over the canvas, 44 px touch targets, reduced-motion respected.
+- Phone budget: pixel ratio capped at 1.5, instanced repeated meshes, one shadow-casting key light, checked with the 3D skill's phone-tier verification.
+- UI overlay in HTML over the canvas, 44 px touch targets.
 - Progress stored on the device in the first version.
 
 ## Optional ideas
