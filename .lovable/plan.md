@@ -2,7 +2,7 @@
 
 ## What we are building
 
-A phone-first 3D web game (plays in the browser on iPhone and Android, portrait, touch only, can be added to the home screen). It is a fresh build: the reference repo is used only as a rulebook, none of its code is imported. Game text stays in English, plain words, no chemistry terms on screen.
+A phone-first 3D web game (plays in the browser on iPhone and Android, portrait, touch only, can be added to the home screen). Fresh build; the reference repo is only a rulebook. Game text stays in English, plain words, no chemistry terms on screen.
 
 The teaching spine stays intact:
 
@@ -14,21 +14,30 @@ The teaching spine stays intact:
 
 ## Goal 1 — Fairer game dynamics (Phase 1)
 
-The reference is hard because four hidden recipe values, heavy randomness, a real-time countdown and a blind big oven all hit a new player at once. The rebuild changes how the player learns, not what they learn.
+The main problem, as reported by the owner: it is very hard to find any mix and dial combination that scores well on the medium and large oven (above 60) while the small oven tops out around 80. The reference rules show why: on the medium and large oven every piece starts from the mix score and only loses points (raw centre, burnt surface, soggy, crumbly, uneven spreading). Edge pieces bake 18 points ahead of the centre and a dense batter adds more lag, so no dial setting bakes edge and centre right at once; even the ideal mix is always penalised. The small oven ignores all of this, so it cannot guide the player to the others.
+
+**New scoring shape (the core fix):**
+
+- **A clean window exists.** For a good mix there is a broad zone of heat and fan (and steam on the large oven) where no piece is penalised. The edge-to-centre gap stays visible on the map but fits inside the tolerance once the fan is used sensibly.
+- **Each dial has one readable job.** Heat moves the whole tray between raw and burnt, fan closes the edge-to-centre gap, steam protects the surface on the large oven. One tasting note maps to one dial.
+- **Penalties do not pile up.** A piece is marked down for its worst fault, not the sum of all faults.
+- **The small oven is an honest preview.** It can reach 100 and predicts the mix part of the medium and large score, so a good small-oven result carries over. What it cannot show is the dial work, which is the bridge lesson.
+- **Score targets, checked by tests:** a mix within about 5 points per ingredient of the ideal with dials anywhere in the clean window scores 75+ on medium and large; the ideal mix reaches 90+ on all three ovens; a clearly sized share of all combinations (not a pinpoint) clears 60 on all three.
 
 - **Oven slots instead of a stopwatch.** Each round has a day budget of oven slots, keeping the 1 : 3 : 10 cost ratio (Test / Service / Competition). Time is still the only currency, but nobody loses to thumb speed.
 - **Tasting notes that point somewhere.** Every piece on the tasting map carries a plain hint ("raw centre", "falls apart", "burnt edge") and the Test Oven adds one direction hint for the mix ("needs more structure"). The ideal mix (40 / 35 / 12 / 13) stays hidden.
-- **A forgiving sweet spot with a visible edge.** Scores sit on a plateau around the ideal instead of a sharp peak. A well-balanced mix has a wide plateau; an off-balance mix has a narrow one. That width is the recipe's robustness and becomes the core of Phase 2.
+- **Sweet-spot width = robustness.** A well-balanced mix has a wide plateau; an off-balance mix has a narrow one. That width is the recipe's robustness and becomes the core of Phase 2.
 - **Lab notebook.** Every bake is logged automatically (mix, dials, map). One tap restores an earlier entry. Systematic play is the easy path.
 - **The jury re-bakes.** At the final, the jury does not taste the player's best tray. They bake the written recipe again themselves. A lucky tray no longer wins; a recipe that works every time does. This is the "luck is not robustness" lesson inside Phase 1.
 - **Retry keeps knowledge.** A failed round restarts only that round, notebook intact, with an honest insight screen (Gambler, Miniature Champion, Crowded Tray) naming what went wrong.
 - **Rounds.** Round 1 Test Oven (find the mix), Round 2 Service Kitchen (learn heat and fan, see that it predicts the big oven), Round 3 Final in the Competition Kitchen (heat, steam, fan; no window). Win bar stays 70.
 
-Difficulty is tuned by simulated players, not by feel. Three targets must hold before the phase counts as done:
+Difficulty is tuned by simulated players, not by feel. These targets must hold before the phase counts as done:
 
 | Simulated player | Target |
 |---|---|
 | Follows the hints, new to the game | wins the campaign within 2–3 attempts in at least 8 of 10 runs |
+| Good mix, dials in the clean window | 75+ on medium and large oven, every time |
 | Turns dials at random, ignores notes | wins in fewer than 1 of 20 runs |
 | Fragile recipe (narrow sweet spot) | certifies in Phase 2: never, across every possible protocol |
 
@@ -85,7 +94,7 @@ Present in the reference, left for later so the core game lands first: online sa
 
 - New web app in this project (it currently contains no app), TanStack Start + React 19, three.js via React Three Fiber and drei, postprocessing; the game route renders client-side only.
 - `src/game/` holds all rules as plain TypeScript with no React or three.js imports; seeded randomness so every bake is repeatable; vitest tests for each rule, including an exhaustive sweep proving zero certifying protocols for fragile recipes and the bot win-rate targets.
-- Constants carried over from the reference: ideal mix 40/35/12/13, tray sizes 5/3/5, dials per oven, win bar 70, edge-to-centre gap 18, deviation factor 9, thresholds 70/70, max 3 protocol rounds, cost ratio 1:3:10. Plateau widths, noise and penalties are re-tuned against the bots.
+- Constants carried over from the reference: ideal mix 40/35/12/13, tray sizes 5/3/5, dials per oven, win bar 70, deviation factor 9, thresholds 70/70, max 3 protocol rounds, cost ratio 1:3:10. Edge gap, plateau widths, noise and penalties are re-tuned against the bots and the score targets; the edge-to-centre gap of 18 is kept only if the clean window survives it.
 - The four franchise kitchens share one kitchen scene with per-kitchen layout, props and clue data, so only the visited kitchen is drawn at a time; the map is its own light scene. Both follow the active look.
 - Themes as packs behind one interface (geometry/models, materials, lighting, post effects per scene slot); the scene code is shared. Voxel and clay looks are procedural; the realistic look uses CC0 scanned materials and an HDR environment.
 - Phone budget: pixel ratio capped at 1.5, instanced repeated meshes, one shadow-casting key light, checked with the 3D skill's phone-tier verification. Smoothness, touch feel and sound can only be judged on a real phone.
@@ -94,5 +103,5 @@ Present in the reference, left for later so the core game lands first: online sa
 
 ## Optional ideas
 
-- Cross-bake twist: kitchens bake each other's batter so the player separates batter effects from kitchen effects.
-- Instructor debrief page mapping the game back to RDE / GDE / MEA and the inter-lab study.
+- Cross-bake twist: kitchens bake each other's batter.
+- Instructor debrief page mapping the game back to RDE / GDE / MEA.
