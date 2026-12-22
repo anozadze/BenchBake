@@ -68,13 +68,15 @@ export interface NoteEntry {
   note: string;
 }
 
-export const BAKE_MS = 3200;
-export const RING_MS = 5200;
+export const BAKE_MS = 6000;
+export const RING_MS = 6000;
 /** Bench: the player's own kitchen during Phase 2, with no slot limit. */
 export const BENCH_ROUND = 3;
 
 interface State {
   screen: Screen;
+  /** Where "Continue" on the landing page leads; null when there is nothing to continue. */
+  resumeTo: Screen | null;
   sheet: Sheet;
   theme: ThemeId;
   sound: boolean;
@@ -109,6 +111,8 @@ interface State {
 
 interface Actions {
   go: (screen: Screen) => void;
+  goTitle: () => void;
+  resume: () => void;
   setSheet: (sheet: Sheet) => void;
   setTheme: (theme: ThemeId) => void;
   toggleSound: () => void;
@@ -143,6 +147,7 @@ interface Actions {
 
 const initial: State = {
   screen: "title",
+  resumeTo: null,
   sheet: null,
   theme: "clay",
   sound: false,
@@ -183,6 +188,15 @@ export const useGame = create<State & Actions>()(
     (set, get) => ({
       ...initial,
       go: (screen) => set({ screen, sheet: null }),
+      goTitle: () => {
+        const s = get();
+        if (s.screen === "title" || s.station === "baking" || s.ringStart > 0) return;
+        set({ resumeTo: s.screen === "intro" ? null : s.screen, screen: "title", sheet: null });
+      },
+      resume: () => {
+        const to = get().resumeTo;
+        if (to) set({ screen: to, resumeTo: null });
+      },
       setSheet: (sheet) => {
         play("ui-click");
         set({ sheet });
@@ -398,6 +412,11 @@ export const useGame = create<State & Actions>()(
         if (s.station === "baking") {
           s.station = s.lastTray ? "result" : "mix";
           if(s.lastTray) s.rs=afterBake(s.rs,s.lastTray,s.evenness??50);
+        }
+        // every visit opens on the landing page; "Continue" leads back to where the player was
+        if (s.screen !== "title") {
+          s.resumeTo = s.screen === "intro" ? null : s.screen;
+          s.screen = "title";
         }
         return s;
       },

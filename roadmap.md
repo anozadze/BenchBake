@@ -17,3 +17,6 @@ Verified: live theme switching, small bake → medium unlock, jury → map, four
 - [x] Phase 2: fix text/visual overlaps (map first)
 - [x] Phase 2: each of the four kitchens (house on the map and room) gets its own theme details, e.g. Sunny Side with palms
 - [x] Sound: original background music and effects from the reference repo, separate music / effects buttons
+- [x] Baker taller; stirs inside the bowl with the bowl's own spoon, hand never inside bowl or table
+- [x] No pendant lamps or ceiling beams in the kitchen
+- [x] Kitchen view zoomed out

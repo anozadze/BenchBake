@@ -13,10 +13,11 @@ export interface KitchenLook {
   trim: string;
 }
 export const KITCHEN_LOOK: Partial<Record<KitchenId, KitchenLook>> = {
-  corner: { wall: "#c98570", floor: "#8f6a55", house: "#c9806a", roof: "#5b3a33", trim: "#b3392c" },
-  butter: { wall: "#f4e2a6", floor: "#d9b98a", house: "#f6e3a1", roof: "#8aa6c9", trim: "#b79ad6" },
-  mill: { wall: "#bdb5a6", floor: "#8c7a66", house: "#c8c0b0", roof: "#6f5a45", trim: "#d9b65a" },
-  sunny: { wall: "#f9c79b", floor: "#e8cf9e", house: "#fff0d2", roof: "#f2795f", trim: "#39b8ab" },
+  // owner's house colours: Corner Crumb green, Butter Lane yellow, Old Mill blue, Sunny Side red
+  corner: { wall: "#b9ceb0", floor: "#8f7a62", house: "#86b07f", roof: "#8b5a34", trim: "#c8402f" },
+  butter: { wall: "#f4e2a6", floor: "#d9b98a", house: "#f2cf5b", roof: "#c08a4c", trim: "#b79ad6" },
+  mill: { wall: "#b7c8d8", floor: "#8c7a66", house: "#86abcf", roof: "#48607c", trim: "#d9b65a" },
+  sunny: { wall: "#f6c2ae", floor: "#e8cf9e", house: "#dc5f4b", roof: "#fbe9c6", trim: "#39b8ab" },
 };
 
 const tints = new Map<string, THREE.MeshStandardMaterial>();
@@ -30,6 +31,9 @@ export function tint(color: string): THREE.MeshStandardMaterial {
 }
 
 const FRONDS = [0, 1, 2, 3, 4, 5] as const;
+/** Sweets on the gingerbread roof: [offset along the eave, height up the slope 0..1, colour]. */
+const SWEETS: readonly [number, number, string][] = [[-0.3, 0.22, "#e85d75"], [0.3, 0.22, "#f6d04d"], [0, 0.42, "#6fc3a0"], [-0.12, 0.66, "#f6d04d"], [0.14, 0.62, "#e85d75"]];
+const GUMDROPS: readonly [number, number, string][] = [[-0.62, 0.85, "#e85d75"], [-0.45, 0.98, "#f6d04d"], [0.62, 0.85, "#6fc3a0"], [0.47, 0.98, "#b79ad6"]];
 export function Palm({ position, h = 1.5, pot = false }: { position: [number, number, number]; h?: number; pot?: boolean }) {
   const base = pot ? 0.2 : 0;
   return (
@@ -121,11 +125,38 @@ export function KitchenDecor({ id }: { id: KitchenId }) {
   return null;
 }
 
+/** A small garden windmill for the map. Its sails (reach 0.3) turn in the plane z = 0.09 in front of the post. */
+export function MiniWindmill({ position }: { position: [number, number, number] }) {
+  const sails = useRef<THREE.Group>(null);
+  useFrame((_, delta) => {
+    if (sails.current) sails.current.rotation.z -= Math.min(delta, 0.05) * 1.6;
+  });
+  return (
+    <group position={position}>
+      <Cyl r={0.09} r2={0.05} h={0.72} material={tint("#86abcf")} position={[0, 0.36, 0]} />
+      <Cyl r={0.08} r2={0} h={0.12} material={tint("#48607c")} position={[0, 0.78, 0]} noShadow />
+      <group ref={sails} position={[0, 0.62, 0.09]}>
+        {[0, 1, 2, 3].map((i) => (
+          <group key={i} rotation-z={(i * Math.PI) / 2}>
+            <Box size={[0.07, 0.28, 0.02]} material={tint("#efe6d2")} position={[0, 0.16, 0]} noShadow sharp />
+          </group>
+        ))}
+        <Cyl r={0.03} h={0.05} slot="wood" rotation-x={Math.PI / 2} noShadow />
+      </group>
+    </group>
+  );
+}
+
 /** What stands around a kitchen's house on the town map. */
 export function HouseDecor({ id }: { id: KitchenId }) {
   const sails = useRef<THREE.Group>(null);
-  useFrame((_, delta) => {
+  const drops = useRef<THREE.Group>(null);
+  const splash = useRef<THREE.Mesh>(null);
+  useFrame((state, delta) => {
     if (sails.current) sails.current.rotation.z += Math.min(delta, 0.05) * 0.7;
+    const t = state.clock.elapsedTime;
+    drops.current?.children.forEach((d, i) => (d.position.y = 0.52 - ((t * 0.7 + i / 3) % 1) * 0.44));
+    splash.current?.scale.setScalar(1 + Math.sin(t * 4) * 0.18);
   });
   if (id === "sunny")
     return (
@@ -162,11 +193,51 @@ export function HouseDecor({ id }: { id: KitchenId }) {
           </group>
         ))}
         <Cyl r={0.13} r2={0.09} h={0.34} slot="steel" position={[0.95, 0.17, 0.5]} />
+        {/* butter waterfall: a butter block beside the house, a stream over its edge into the river */}
+        <Box size={[0.45, 0.55, 0.4]} slot="butter" position={[0.96, 0.275, -0.1]} />
+        <Box size={[0.52, 0.04, 0.24]} material={tint("#f5cf3f")} position={[0.99, 0.57, -0.1]} noShadow />
+        <Box size={[0.05, 0.55, 0.24]} material={tint("#f5cf3f")} position={[1.26, 0.305, -0.1]} noShadow />
+        <group ref={drops} position={[1.3, 0, -0.1]}>
+          {[-0.07, 0.02, 0.08].map((z) => (
+            <Ball key={z} r={0.035} material={tint("#fbe27a")} position={[0, 0.3, z]} noShadow />
+          ))}
+        </group>
+        <Cyl r={0.3} h={0.02} material={tint("#f1dc86")} position={[1.42, 0.045, -0.1]} noShadow />
+        <mesh ref={splash} material={tint("#fbe9a8")} position={[1.3, 0.07, -0.1]}>
+          <cylinderGeometry args={[0.12, 0.12, 0.03, 20]} />
+        </mesh>
       </group>
     );
   if (id === "corner")
     return (
       <group>
+        {/* gingerbread house: icing along the eaves, sweets on the roof, candy canes at the door, gumdrops in front */}
+        <Box size={[1.42, 0.07, 0.08]} slot="white" position={[0, 1.15, 0.68]} noShadow />
+        <Box size={[0.08, 0.07, 1.42]} slot="white" position={[0.68, 1.15, 0]} noShadow />
+        {[-0.56, -0.28, 0, 0.28, 0.56].map((a) => (
+          <group key={a}>
+            <Ball r={0.065} slot="white" position={[a, 1.1, 0.69]} noShadow />
+            <Ball r={0.065} slot="white" position={[0.69, 1.1, a]} noShadow />
+          </group>
+        ))}
+        {SWEETS.map(([a, t, c]) => (
+          <group key={`${a}${t}`}>
+            <Ball r={0.06} material={tint(c)} position={[a, 1.17 + 0.8 * t, 0.67 * (1 - t) + 0.01]} noShadow />
+            <Ball r={0.06} material={tint(c)} position={[0.67 * (1 - t) + 0.01, 1.17 + 0.8 * t, -a]} noShadow />
+          </group>
+        ))}
+        {[-0.27, 0.27].map((x) => (
+          <group key={x} position={[x, 0, 0.7]}>
+            <Cyl r={0.03} h={0.5} slot="white" position={[0, 0.25, 0]} noShadow />
+            {[0.1, 0.25, 0.4].map((y) => (
+              <Cyl key={y} r={0.033} h={0.06} material={tint("#c8402f")} position={[0, y, 0]} noShadow />
+            ))}
+            <Ball r={0.05} material={tint("#c8402f")} position={[0, 0.53, 0]} noShadow />
+          </group>
+        ))}
+        {GUMDROPS.map(([x, z, c]) => (
+          <Ball key={`${x}${z}`} r={0.08} material={tint(c)} position={[x, 0.03, z]} scale={[1, 0.9, 1]} noShadow />
+        ))}
         {[-0.4, 0, 0.4].map((x) => (
           <Box key={x} size={[0.2, 0.16, 0.51]} slot="white" position={[x, 0.92, 0.65]} noShadow sharp />
         ))}

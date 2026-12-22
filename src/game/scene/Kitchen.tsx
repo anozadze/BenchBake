@@ -1,37 +1,53 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame, BAKE_MS, RING_MS } from "../store";
 import { kitchenById } from "../sim/franchise";
 import { INGREDIENTS } from "../sim/bake";
-import { Baker } from "./Baker";
+import { Baker, type BakerGoal, STIR_RATE, WALK_SPEED } from "./Baker";
 import { Jury } from "./Jury";
 import { KITCHEN_LOOK, KitchenDecor, tint } from "./Decor";
-import { Oven, OVEN_X, OVEN_Z } from "./Oven";
+import { CarriedTray, Oven, OVEN_X, OVEN_Z, ovenStandZ, STEP } from "./Oven";
 import { Box, Cyl, Ball, themeMat, useTheme } from "./theme";
-import { batterColor, TrayStation } from "./TrayStation";
+import { batterColor, TRAY_POS, TrayStation } from "./TrayStation";
 
 /** Layout, in metres. The island top is the work surface; the baker stands behind it. */
 const TOP_Y = 0.96;
-const BAKER_Z = -0.5;
+const BAKER_Z = -0.78; // the round body stays clear of the island's back edge (z = -0.25)
+const BOWL_Z = 0.05;
+const JURY_GUEST_X = 0.95; // where the baker waits beside the judges
+/** Where the stirring hand grips the spoon; written by the bowl, read by the baker. */
+const stirGrip = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+const spoonDir = new THREE.Vector3();
 const BOWL_X = -0.75;
 const OVEN_STAND_X = 1.45;
 const BACK_X = -1.2; // centre of the cabinet run on the back wall
 const BACK_W = 5.9;
-const RAFTERS = [-2.3, -0.7, 0.9] as const;
 const STOOL_LEGS = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 
 function Bowl() {
-  const mix = useGame(s=>s.mix), stirring = useGame(s=>s.station==='mix'&&s.screen==='kitchen');
+  const mix = useGame(s=>s.mix), stirring = useGame(s=>s.station==='mix'&&(s.screen==='kitchen'||s.screen==='title'));
   const theme = useTheme();
   const voxel = theme.id==='voxel';
   const bowlMat = useMemo(()=>new THREE.MeshStandardMaterial({color:theme.mats.bowl.color,roughness:theme.mats.bowl.rough??.4,metalness:theme.id==='real'?1:0,side:THREE.DoubleSide}),[theme]);
   const batterMat = useMemo(()=>new THREE.MeshStandardMaterial({roughness:.4}),[]);
   batterMat.color.copy(batterColor(mix));
-  return <group position={[BOWL_X,TOP_Y,.12]}>
+  // one spoon: it rests on the rim, and while stirring its bowl end circles in the batter and its handle is in the baker's hand above the rim
+  const spoon=useRef<THREE.Group>(null);
+  useFrame(state=>{
+    const g=spoon.current; if(!g)return;
+    const st=state.clock.elapsedTime*STIR_RATE, c=Math.cos(st), n=Math.sin(st);
+    if(stirring){g.position.set(c*.1,.17,n*.1);spoonDir.set(.1+c*.04,.44,-.07+n*.04);}
+    else {g.position.set(-.1,.15,0);spoonDir.set(.287,.252,0);}
+    stirGrip.set(BOWL_X+spoonDir.x,TOP_Y+spoonDir.y,BOWL_Z+spoonDir.z);
+    g.quaternion.setFromUnitVectors(UP,spoonDir.sub(g.position).normalize());
+  });
+  return <group position={[BOWL_X,TOP_Y,BOWL_Z]}>
     {voxel?<Box size={[.5,.22,.5]} slot="bowl" position={[0,.11,0]}/>:<mesh material={bowlMat} castShadow position={[0,.24,0]} rotation-x={Math.PI}><sphereGeometry args={[.24,28,16,0,Math.PI*2,0,Math.PI/2]}/></mesh>}
     <Cyl r={.2} h={.02} material={batterMat} position={[0,voxel?.23:.15,0]} noShadow/>
-    {!stirring&&<group position={[.06,.16,0]} rotation-z={-.6}><Cyl r={.015} h={.4} slot="wood" position={[0,.14,0]} noShadow/></group>}
+    <group ref={spoon}><Cyl r={.015} h={.38} slot="wood" position={[0,.19,0]} noShadow/><Ball r={.035} slot="wood" noShadow/></group>
   </group>;
 }
 
@@ -61,10 +77,31 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
   const wallMat=look?tint(look.wall):themeMat(theme,'wall'), floorMat=look?tint(look.floor):themeMat(theme,'floor');
   const visitTray=k?last?.trays[k.id]??null:null;
   const shownTray=visit?visitTray:tray;
-  const mode=jury?'empty':visit?(visitTray?'result':'empty'):station==='result'?'result':station==='spread'?'spread':station==='baking'?'hidden':station==='oven'?'batter':'empty';
+  // while baking the tray stays on the counter until the baker picks it up (hidden per frame below)
+  const mode=jury?'empty':visit?(visitTray?'result':'empty'):station==='result'?'result':station==='spread'?'spread':station==='baking'||station==='oven'?'batter':'empty';
   const p=()=>{ const s=useGame.getState(); if(visit)return s.ringStart?Math.min(1,(Date.now()-s.ringStart)/RING_MS):-1;return s.station==='baking'?Math.min(1,(Date.now()-s.bakeStart)/BAKE_MS):-1;};
-  const walk=()=> {const s=useGame.getState();return visit||jury?OVEN_STAND_X:s.station==='oven'||s.station==='baking'?OVEN_STAND_X:s.station==='spread'||s.station==='result'?.6:BOWL_X;};
-  const busy=()=> {const s=useGame.getState();return !visit&&!jury&&s.station==='mix'&&s.screen==='kitchen';};
+  const busy=()=> {const s=useGame.getState();return !visit&&!jury&&s.station==='mix'&&(s.screen==='kitchen'||s.screen==='title');};
+  const batterMat=useMemo(()=>new THREE.MeshStandardMaterial({roughness:.4}),[]);
+  batterMat.color.copy(batterColor(mix));
+  const counterTray=useRef<THREE.Group>(null);
+  useFrame(()=>{const v=p();if(counterTray.current)counterTray.current.visible=!(v>=STEP.pickup&&v<1);});
+  const goalRef=useRef<BakerGoal>({x:BOWL_X,z:BAKER_Z,face:0,carry:false,reach:false,speed:WALK_SPEED});
+  /** The baker's errand: fetch the tray, carry it to the oven, slide it in, wait, pull it out, carry it back. */
+  const goal=()=> {
+    const g=goalRef.current, v=p(), s=useGame.getState();
+    const standZ=ovenStandZ(kind);
+    g.face=0;g.carry=false;g.reach=false;g.speed=WALK_SPEED;g.z=BAKER_Z;
+    if(v<0||v>=1){g.x=visit?(visitTray?TRAY_POS[0]:OVEN_STAND_X):jury?JURY_GUEST_X:s.station==='oven'?OVEN_STAND_X:s.station==='mix'?BOWL_X:TRAY_POS[0];}
+    else if(v<STEP.pickup){g.x=TRAY_POS[0];g.speed=4.5;}
+    else if(v<STEP.leave){
+      g.x=OVEN_X;g.z=standZ;g.face=Math.PI;g.speed=3;
+      g.carry=v<STEP.arrive||v>=STEP.out;
+      g.reach=(v>=STEP.arrive&&v<STEP.inside+.03)||(v>=STEP.pull-.02&&v<STEP.out);
+      if(v>=STEP.shut&&v<STEP.reopen-.03)g.z=standZ+.3; // a step back while it bakes
+    }
+    else {g.x=TRAY_POS[0];g.carry=true;g.speed=4.5;}
+    return g;
+  };
   return <group>
     {/* room */}
     <Box size={[8.5,.25,5.1]} material={floorMat} position={[0,-.125,-.2]}/>
@@ -91,9 +128,9 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
     <Box size={[4.44,TOP_Y-.1,1]} slot="counter" position={[-.7,(TOP_Y-.1)/2,.25]} noShadow/>
     {[-2,-.7,.6].map(x=><Stool key={x} x={x}/>)}
     {!visit&&<><Bowl/>{INGREDIENTS.map((ing,i)=><Jar key={ing} ing={ing} x={-2.6+i*.36}/>)}</>}
-    <TrayStation mode={mode} small={kind==='test'} mix={mix} tray={shownTray} selected={selected} onSelect={i=>useGame.getState().selectPiece(i)} onSpreadDone={v=>useGame.getState().setEvenness(v)}/>
-    <Oven kind={kind} dials={visit?useGame.getState().protocol.dials:dials} progress={p} {...(!visit&&!jury?{onDial:(d:keyof typeof dials,v:number)=>useGame.getState().setDial(d,v)}:{})} glowBoost={visit&&k?.id==='corner'?.35:0}/>
-    <Baker position={[visit||jury?OVEN_STAND_X:BOWL_X,0,BAKER_Z]} targetX={walk} busy={busy} apron={visit&&k?.id==='butter'?'accent':'apron'}/>
+    <group ref={counterTray}><TrayStation mode={mode} small={kind==='test'} mix={mix} tray={shownTray} selected={selected} onSelect={i=>useGame.getState().selectPiece(i)} onSpreadDone={v=>useGame.getState().setEvenness(v)}/></group>
+    <Oven kind={kind} batter={batterMat} dials={visit?useGame.getState().protocol.dials:dials} progress={p} {...(!visit&&!jury?{onDial:(d:keyof typeof dials,v:number)=>useGame.getState().setDial(d,v)}:{})} glowBoost={visit&&k?.id==='corner'?.35:0}/>
+    <Baker position={[jury?JURY_GUEST_X:visit?OVEN_STAND_X:BOWL_X,0,BAKER_Z]} goal={goal} carried={<CarriedTray kind={kind} batter={batterMat}/>} busy={busy} hand={()=>stirGrip} apron={visit&&k?.id==='butter'?'accent':'apron'}/>
     {jury&&<Jury/>}
     {visit&&k&&<KitchenDecor id={k.id}/>}
     <group position={[BACK_X,3.18,-2.64]}>
@@ -102,11 +139,5 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
     {visit&&k?.id==='mill'&&<Text fontSize={.13} color={theme.mats.ovenDark.color} position={[-1.2,1.4,-2.6]} maxWidth={1.6} textAlign="center">Give it a bit longer. Always.</Text>}
     {visit&&k?.id==='sunny'&&<group position={[-.6,TOP_Y+.02,.5]} rotation-z={.06}><Box size={[.5,.025,.6]} slot="chocolate"/></group>}
     {visit&&k?.id==='butter'&&<Box size={[.025,.65,.05]} slot="accent" position={[OVEN_X,1.8,OVEN_Z+.8]}/>}
-    {/* ceiling joists carry the pendant lamps */}
-    {RAFTERS.map(x=><group key={x}>
-      <Box size={[.14,.16,3.4]} slot="wood" position={[x,3.32,-1]} noShadow/>
-      <Cyl r={.012} h={.5} slot="black" position={[x,2.99,.45]} noShadow/>
-      <Cyl r={.3} r2={.07} h={.2} slot="shirt" position={[x,2.66,.45]} noShadow/>
-    </group>)}
   </group>;
 }

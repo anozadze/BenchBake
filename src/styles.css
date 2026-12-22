@@ -227,3 +227,32 @@ body{margin:0;font-family:'DM Sans',sans-serif;background:var(--bake-cream);colo
 
 /* map name tags: page elements moved over their houses by the scene */
 .town-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}.town-pin-anchor{position:absolute;top:0;left:0;width:0;height:0}.town-pin-anchor>.town-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto}
+
+/* landing page, after the original: bakery banner, welcome, chunky start cards */
+.brand{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}
+main.game-shell.screen-title{background:#f6e8d2;--banner-h:clamp(180px,32dvh,340px)}
+main.game-shell.screen-title .brand{color:var(--bake-ink)}
+main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;height:var(--banner-h);border-radius:18px;overflow:hidden}
+.landing{position:absolute;z-index:6;left:0;right:0;bottom:0;top:calc(114px + var(--banner-h));overflow:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:4px 16px 28px;font-family:'Lexend','DM Sans',sans-serif;color:#4a2c1a}
+.landing-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center}
+.landing h1{font:800 22px/1.2 'Lexend','DM Sans',sans-serif;letter-spacing:0;margin:0;text-align:center}
+.plaque{font-size:10px;font-weight:700;letter-spacing:1.5px;color:#6b4a2f;border:2px solid #a9825f;border-radius:6px;padding:3px 8px;background:#f9f0de}
+.landing-flavour{margin:-6px 0 0;font-size:12.5px;color:#6b4a2f;text-align:center;line-height:1.4}
+.landing-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;width:100%;max-width:1080px}
+.start-card{background:#fffaf0;border:2px solid #f0dcb8;border-top:6px solid var(--tone);border-radius:18px;padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 4px 0 #e6cfa8}
+.start-card.tone-accent{--tone:#e8833a}.start-card.tone-good{--tone:#7aa05a}.start-card.tone-cocoa{--tone:#a9825f}
+.start-card h2{font:800 17px/1.25 'Lexend','DM Sans',sans-serif;letter-spacing:0;margin:0;color:#4a2c1a}
+.start-card p{margin:0;font-size:14px;line-height:1.45;color:#6b4a2f}
+.chunky{margin-top:auto;min-height:48px;border:0;border-radius:14px;background:#c05000;color:#fff;font:700 15px 'Lexend','DM Sans',sans-serif;padding:10px 16px;box-shadow:0 4px 0 #8a3900;transition:transform .1s}
+.chunky:active{transform:translateY(3px);box-shadow:0 1px 0 #8a3900}
+.chunky.good{background:#557a3a;box-shadow:0 4px 0 #3c5927}.chunky.good:active{box-shadow:0 1px 0 #3c5927}
+.chunky.ghost{background:#f9f0de;color:#4a2c1a;box-shadow:0 4px 0 #dcc49a}.chunky.ghost:active{box-shadow:0 1px 0 #dcc49a}
+.landing-foot{margin:0;font-size:11px;letter-spacing:1px;color:#a9825f;text-align:center}
+@media(max-width:900px){
+  main.game-shell.screen-title{--banner-h:clamp(150px,26dvh,240px)}
+  main.game-shell.screen-title .world{top:78px;left:12px;right:12px}
+  .landing{top:calc(88px + var(--banner-h))}
+}
+/* ingredient rows: pictogram and quantity gauge */
+.ingredient-icon{flex:none;width:26px;height:26px;display:grid;place-items:center}
+.ingredient .qty{display:flex;gap:3px;margin-top:4px}.ingredient .qty span{display:flex}.ingredient .qty .dim{opacity:.25}

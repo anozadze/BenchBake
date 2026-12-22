@@ -1,9 +1,21 @@
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
-import type * as THREE from "three";
+import { type ReactNode, useRef } from "react";
+import * as THREE from "three";
 import { Ball, Box, Cyl, type Slot, useTheme } from "./theme";
 
 export type Pose = "idle" | "taste" | "cheer";
+/** Where the baker should be and what the hands do; read every frame. */
+export interface BakerGoal {
+  x: number;
+  z: number;
+  /** Heading once arrived (0 faces the room, Math.PI faces the back wall). */
+  face: number;
+  /** Holding something in front with both hands. */
+  carry: boolean;
+  /** Reaching forward, e.g. into the oven. */
+  reach: boolean;
+  speed: number;
+}
 interface Props {
   position?: [number, number, number];
   rotationY?: number;
@@ -11,24 +23,37 @@ interface Props {
   hair?: Slot;
   shirt?: Slot;
   hat?: boolean;
-  /** x the baker walks to; read every frame. */
-  targetX?: () => number;
+  goal?: () => BakerGoal;
+  /** What the baker holds while goal().carry is true. Its origin is the edge nearest the body. */
+  carried?: ReactNode;
   /** True while stirring the bowl in front of them. */
   busy?: () => boolean;
+  /** While busy: the world point the right hand holds (the spoon's handle). */
+  hand?: () => THREE.Vector3;
+  /** Clay figure height factor; 1 is about 1.9 tall with the hat off. */
+  size?: number;
   pose?: () => Pose;
 }
 
-const WALK_SPEED = 2.2;
+export const WALK_SPEED = 2.2;
+/** Where the hands hold a carried thing, relative to the baker's feet. */
+export const CARRY_Y = 1.08;
+export const CARRY_Z = 0.58;
 const ARM_EASE = 10;
-const STIR_RATE = 4;
+const TURN_EASE = 12;
+export const STIR_RATE = 4;
+const DOWN = new THREE.Vector3(0, -1, 0);
+const aim = new THREE.Vector3();
+const aimQ = new THREE.Quaternion();
 
-/** One person, drawn two ways: a block figure, or a clay figure with human proportions (about 1.75 tall). */
-export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt = "shirt", hat = true, targetX, busy, pose }: Props) {
+/** One person, drawn two ways: a block figure, or the round clay toy figure. */
+export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat = true, goal, carried, busy, hand, size = 1.3, pose }: Props) {
   const theme = useTheme();
   const root = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
-  const spoon = useRef<THREE.Group>(null);
+  const hold = useRef<THREE.Group>(null);
   const phase = useRef(Math.abs(position[0] * 3.1 + position[2]));
   useFrame((state, delta) => {
     const g = root.current;
@@ -36,14 +61,25 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
     const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime + phase.current;
     let walking = false;
-    if (targetX) {
-      const dx = targetX() - g.position.x;
-      if (Math.abs(dx) > 0.02) {
-        g.position.x += Math.sign(dx) * Math.min(Math.abs(dx), dt * WALK_SPEED);
+    let heading = rotationY;
+    const to = goal?.();
+    if (to) {
+      const dx = to.x - g.position.x;
+      const dz = to.z - g.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.02) {
+        const step = Math.min(dist, dt * to.speed);
+        g.position.x += (dx / dist) * step;
+        g.position.z += (dz / dist) * step;
         walking = true;
-      }
+        heading = Math.atan2(dx, dz);
+      } else heading = to.face;
     }
-    const work = !walking && !!busy?.();
+    const turn = heading - g.rotation.y;
+    g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * TURN_EASE);
+    const carry = !!to?.carry;
+    const reach = !walking && !!to?.reach;
+    const work = !walking && !carry && !reach && !!busy?.();
     const p = pose?.() ?? "idle";
     const st = state.clock.elapsedTime * STIR_RATE;
     let lx = Math.sin(t * 1.6) * 0.06;
@@ -51,10 +87,14 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
     let lz = 0;
     let rz = 0;
     let hop = 0;
-    if (walking) {
+    if (walking) hop = Math.abs(Math.sin(t * 9)) * 0.04;
+    if (carry) {
+      lx = rx = -1.15;
+    } else if (reach) {
+      lx = rx = -1.45;
+    } else if (walking) {
       lx = Math.sin(t * 9) * 0.6;
       rx = -lx;
-      hop = Math.abs(Math.sin(t * 9)) * 0.04;
     } else if (p === "taste") {
       rx = -2.2 + Math.sin(t * 8) * 0.08;
       rz = -0.3;
@@ -62,8 +102,8 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
       rx = -2.85;
       hop = Math.abs(Math.sin(t * 5)) * 0.04;
     } else if (work) {
-      lx = -1.15;
-      lz = 0.15;
+      // left hand hovers beside the bowl, above the worktop
+      lx = -1.3;
       rx = -1.35 + Math.sin(st) * 0.1;
       rz = -0.35 + Math.cos(st) * 0.12;
     }
@@ -74,21 +114,39 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
       l.rotation.x += (lx - l.rotation.x) * k;
       l.rotation.z += (lz - l.rotation.z) * k;
     }
-    if (r) {
+    const b = body.current;
+    if (b) b.rotation.x += ((work ? 0.12 : reach ? 0.16 : 0) - b.rotation.x) * k;
+    const grip = work ? hand?.() : undefined;
+    if (r && b && grip) {
+      // point the right arm at the spoon handle and let it reach exactly that far
+      b.updateWorldMatrix(true, false);
+      b.worldToLocal(aim.copy(grip)).sub(r.position);
+      const len = aim.length();
+      r.quaternion.slerp(aimQ.setFromUnitVectors(DOWN, aim.divideScalar(len)), k);
+      r.scale.y += (len / (theme.id === "voxel" ? 0.58 : 0.52) - r.scale.y) * k;
+    } else if (r) {
       r.rotation.x += (rx - r.rotation.x) * k;
+      r.rotation.y -= r.rotation.y * k;
       r.rotation.z += (rz - r.rotation.z) * k;
+      r.scale.y += (1 - r.scale.y) * k;
     }
-    g.rotation.x += ((work ? 0.1 : 0) - g.rotation.x) * k;
     g.position.y = position[1] + hop;
-    if (spoon.current) spoon.current.visible = work;
+    if (hold.current) hold.current.visible = carry;
   });
+  const held = carried ? (
+    <group ref={hold} position={[0, CARRY_Y, CARRY_Z]} visible={false}>
+      {carried}
+    </group>
+  ) : null;
 
   if (theme.id === "voxel")
     return (
       <group ref={root} position={position} rotation-y={rotationY}>
+        {held}
+        <group ref={body}>
         <Box size={[0.2, 0.62, 0.22]} slot="pants" position={[-0.11, 0.31, 0]} />
         <Box size={[0.2, 0.62, 0.22]} slot="pants" position={[0.11, 0.31, 0]} />
-        <Box size={[0.44, 0.62, 0.24]} slot={shirt} position={[0, 0.93, 0]} />
+        <Box size={[0.44, 0.62, 0.24]} slot={shirt ?? "shirt"} position={[0, 0.93, 0]} />
         <Box size={[0.46, 0.56, 0.03]} slot={apron} position={[0, 0.88, 0.13]} noShadow />
         <group ref={armL} position={[-0.32, 1.2, 0]}>
           <Box size={[0.18, 0.6, 0.2]} slot="skin" position={[0, -0.28, 0]} />
@@ -103,47 +161,34 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
         <Box size={[0.14, 0.04, 0.02]} slot="black" position={[0, 1.36, 0.215]} noShadow />
         {hat && <Box size={[0.46, 0.1, 0.46]} slot="hat" position={[0, 1.74, 0]} />}
         {hat && <Box size={[0.36, 0.22, 0.36]} slot="hat" position={[0, 1.9, 0]} />}
+        </group>
       </group>
     );
 
+  const top = shirt ?? "accent";
   return (
     <group ref={root} position={position} rotation-y={rotationY}>
-      {[-1, 1].map((sx) => (
-        <group key={sx} position={[sx * 0.1, 0, 0]}>
-          <Box size={[0.13, 0.07, 0.25]} slot="black" position={[0, 0.035, 0.03]} sharp noShadow />
-          <Cyl r={0.075} r2={0.09} h={0.8} slot="pants" position={[0, 0.46, 0]} />
+      {held}
+      <group ref={body} scale={size}>
+        <Cyl r={0.09} h={0.5} slot="pants" position={[-0.12, 0.25, 0]} />
+        <Cyl r={0.09} h={0.5} slot="pants" position={[0.12, 0.25, 0]} />
+        <Cyl r={0.3} r2={0.22} h={0.72} slot={top} position={[0, 0.82, 0]} />
+        <Box size={[0.4, 0.56, 0.06]} slot={apron} position={[0, 0.76, 0.24]} noShadow />
+        <group ref={armL} position={[-0.32, 1.08, 0]}>
+          <Cyl r={0.065} h={0.5} slot={top} position={[0, -0.24, 0]} noShadow />
+          <Ball r={0.085} slot="skin" position={[0, -0.52, 0]} noShadow />
         </group>
-      ))}
-      <Cyl r={0.19} r2={0.215} h={0.56} slot={shirt} position={[0, 1.12, 0]} scale={[1, 1, 0.72]} />
-      <Ball r={0.095} slot={shirt} position={[-0.24, 1.36, 0]} noShadow />
-      <Ball r={0.095} slot={shirt} position={[0.24, 1.36, 0]} noShadow />
-      {/* apron: bib and skirt */}
-      <Box size={[0.26, 0.3, 0.03]} slot={apron} position={[0, 1.2, 0.155]} noShadow />
-      <Box size={[0.42, 0.52, 0.03]} slot={apron} position={[0, 0.8, 0.14]} noShadow />
-      <group ref={armL} position={[-0.27, 1.36, 0]}>
-        <Cyl r={0.055} h={0.28} slot={shirt} position={[0, -0.14, 0]} />
-        <Cyl r={0.045} h={0.27} slot="skin" position={[0, -0.4, 0]} noShadow />
-        <Ball r={0.058} slot="skin" position={[0, -0.56, 0]} noShadow />
+        <group ref={armR} position={[0.32, 1.08, 0]}>
+          <Cyl r={0.065} h={0.5} slot={top} position={[0, -0.24, 0]} noShadow />
+          <Ball r={0.085} slot="skin" position={[0, -0.52, 0]} noShadow />
+        </group>
+        <Ball r={0.3} slot="skin" position={[0, 1.44, 0]} />
+        <Ball r={0.035} slot="black" position={[-0.1, 1.48, 0.275]} noShadow />
+        <Ball r={0.035} slot="black" position={[0.1, 1.48, 0.275]} noShadow />
+        <Ball r={0.31} slot={hair} position={[0, 1.5, -0.06]} noShadow />
+        {hat && <Cyl r={0.24} h={0.16} slot="hat" position={[0, 1.74, 0]} noShadow />}
+        {hat && <Ball r={0.29} slot="hat" position={[0, 1.92, 0]} />}
       </group>
-      <group ref={armR} position={[0.27, 1.36, 0]}>
-        <Cyl r={0.055} h={0.28} slot={shirt} position={[0, -0.14, 0]} />
-        <Cyl r={0.045} h={0.27} slot="skin" position={[0, -0.4, 0]} noShadow />
-        <Ball r={0.058} slot="skin" position={[0, -0.56, 0]} noShadow />
-        {busy && (
-          <group ref={spoon} position={[0, -0.56, 0]} rotation-x={1.35} visible={false}>
-            <Cyl r={0.014} h={0.36} slot="wood" position={[0, -0.12, 0]} noShadow />
-            <Ball r={0.04} slot="wood" position={[0, -0.31, 0]} noShadow />
-          </group>
-        )}
-      </group>
-      <Cyl r={0.055} h={0.1} slot="skin" position={[0, 1.44, 0]} noShadow />
-      <Ball r={0.15} slot="skin" position={[0, 1.6, 0]} scale={[0.93, 1.05, 0.96]} />
-      <Ball r={0.026} slot="skin" position={[0, 1.585, 0.145]} noShadow />
-      <Ball r={0.017} slot="black" position={[-0.055, 1.625, 0.132]} noShadow />
-      <Ball r={0.017} slot="black" position={[0.055, 1.625, 0.132]} noShadow />
-      <Ball r={0.155} slot={hair} position={[0, 1.635, -0.045]} noShadow />
-      {hat && <Cyl r={0.14} h={0.13} slot="hat" position={[0, 1.79, -0.01]} noShadow />}
-      {hat && <Ball r={0.175} slot="hat" position={[0, 1.91, -0.01]} scale={[1, 0.68, 1]} />}
     </group>
   );
 }

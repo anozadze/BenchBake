@@ -17,10 +17,11 @@ function Rig({town}:{town:boolean}) {
     let zoom=0; // 0: whole room
     const zoomBase= Math.min(size.width/(town?11:10),size.height/(town?9:8));
     if(town){target.current.set(7,8.5,10);look.current.set(0,0,0);}
-    else if(s.screen==='jury'){look.current.set(-1.2,1.35,-.3);target.current.set(4.3,5.9,7.7);zoom=Math.min(size.width/4.6,size.height/3.4);}
-    else if(s.screen==='title'||s.screen==='intro'||s.screen==='roundIntro'||s.screen==='phase2Intro'){target.current.set(6.8,5.3,8.5);look.current.set(0,.8,-.2);}
+    else if(s.screen==='jury'){look.current.set(-.8,1.35,-.3);target.current.set(4.7,5.9,7.7);zoom=Math.min(size.width/5.4,size.height/3.6);}
+    else if(s.screen==='title'){target.current.set(4.9,5.6,8);look.current.set(-.6,1.2,0);zoom=Math.min(size.width/8.6,size.height/4.2);}
+    else if(s.screen==='intro'||s.screen==='roundIntro'||s.screen==='phase2Intro'){target.current.set(6.8,5.3,8.5);look.current.set(0,.8,-.2);}
     else { const x=s.station==='oven'||s.station==='baking'?1.25:s.station==='spread'||s.station==='result'?-.15:-.6;
-      target.current.set(x+5.5,5.6,8);look.current.set(x,1.05,0);zoom=Math.min(size.width/6.6,size.height/4.4);
+      target.current.set(x*.5+5.5,5.6,8);look.current.set(x*.5,1.25,-.2);zoom=Math.min(size.width/8.6,size.height/5.6);
     }
     if(!town){camera.position.copy(target.current);camera.lookAt(look.current);}
     if(camera instanceof THREE.OrthographicCamera&&!town){camera.zoom=zoom||zoomBase*.9;camera.updateProjectionMatrix();}

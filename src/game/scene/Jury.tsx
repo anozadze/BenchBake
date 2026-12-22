@@ -18,7 +18,7 @@ const SEATS: readonly { x: number; shirt: Slot; hair: Slot }[] = [
   { x: -1.45, shirt: "pants", hair: "trunk" },
   { x: -0.2, shirt: "accent", hair: "hair" },
 ];
-const JURY_Z = -0.5;
+const JURY_Z = -0.62; // clear of the island's back edge (z = -0.25)
 const TABLE_Y = 0.96;
 
 function Judge({ i, x, shirt, hair, score, start }: { i: number; x: number; shirt: Slot; hair: Slot; score: number; start: React.RefObject<number> }) {
@@ -42,11 +42,11 @@ function Judge({ i, x, shirt, hair, score, start }: { i: number; x: number; shir
   const pass = score >= WIN_BAR;
   return (
     <group>
-      <Baker position={[x, 0, JURY_Z]} shirt={shirt} hair={hair} apron={shirt} hat={false} pose={pose} />
+      <Baker position={[x, 0, JURY_Z]} shirt={shirt} hair={hair} apron={shirt} hat={false} size={1} pose={pose} />
       {/* plate with a piece to taste */}
-      <Cyl r={0.15} h={0.02} slot="white" position={[x, TABLE_Y + 0.01, JURY_Z + 0.5]} noShadow />
-      <Box size={[0.11, 0.06, 0.11]} slot="chocolate" position={[x, TABLE_Y + 0.05, JURY_Z + 0.5]} noShadow />
-      <group ref={paddle} position={[x + 0.27, 2.22, JURY_Z + 0.2]} scale={0}>
+      <Cyl r={0.15} h={0.02} slot="white" position={[x, TABLE_Y + 0.01, JURY_Z + 0.54]} noShadow />
+      <Box size={[0.11, 0.06, 0.11]} slot="chocolate" position={[x, TABLE_Y + 0.05, JURY_Z + 0.54]} noShadow />
+      <group ref={paddle} position={[x + 0.36, 2.04, JURY_Z + 0.15]} scale={0}>
         <Cyl r={0.2} h={0.03} slot={pass ? "leaf" : "roof"} rotation-x={Math.PI / 2} seg={theme.seg === 4 ? 4 : 28} noShadow />
         <Cyl r={0.018} h={0.3} slot="wood" position={[0, -0.33, 0]} noShadow />
         <Text fontSize={0.2} color={theme.mats.white.color} position={[0, 0, 0.025]} anchorX="center" anchorY="middle">
