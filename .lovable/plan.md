@@ -1,0 +1,94 @@
+# BenchBake 3D — rebuild plan
+
+## What we are building
+
+A phone-first 3D web game (plays in the browser on iPhone and Android, portrait, touch only, can be added to the home screen). It is a fresh build: the reference repo is used only as a rulebook, none of its code is imported. Game text stays in English, plain words, no chemistry terms on screen.
+
+The teaching spine stays intact:
+
+- Baking a tray of brownies = running an experiment on a Gas Diffusion Electrode.
+- Test Oven / Service Kitchen / Competition Kitchen = the three lab scales; the Service Kitchen is the bridge that predicts the big one.
+- Phase 1: blind dial-luck fails, a systematic recipe wins.
+- Phase 2: other kitchens with different equipment bake from the player's written protocol; reproducibility and fidelity decide certification.
+- A fragile recipe never certifies.
+
+## Goal 1 — Fairer game dynamics (Phase 1)
+
+The reference is hard because four hidden recipe values, heavy randomness, a real-time countdown and a blind big oven all hit a new player at once. The rebuild changes how the player learns, not what they learn.
+
+- **Oven slots instead of a stopwatch.** Each round has a day budget of oven slots, keeping the 1 : 3 : 10 cost ratio (Test / Service / Competition). Time is still the only currency, but nobody loses to thumb speed.
+- **Tasting notes that point somewhere.** Every piece on the tasting map carries a plain hint ("raw centre", "falls apart", "burnt edge") and the Test Oven adds one direction hint for the mix ("needs more structure"). The ideal mix (40 / 35 / 12 / 13) stays hidden.
+- **A forgiving sweet spot with a visible edge.** Scores sit on a plateau around the ideal instead of a sharp peak. A well-balanced mix has a wide plateau; an off-balance mix has a narrow one. That width is the recipe's robustness and becomes the core of Phase 2.
+- **Lab notebook.** Every bake is logged automatically (mix, dials, map). One tap restores an earlier entry. Systematic play is the easy path.
+- **The jury re-bakes.** At the final, the jury does not taste the player's best tray. They bake the written recipe again themselves. A lucky tray no longer wins; a recipe that works every time does. This is the "luck is not robustness" lesson inside Phase 1.
+- **Retry keeps knowledge.** A failed round restarts only that round, notebook intact, with an honest insight screen (Gambler, Miniature Champion, Crowded Tray) naming what went wrong.
+- **Rounds.** Round 1 Test Oven (find the mix), Round 2 Service Kitchen (learn heat and fan, see that it predicts the big oven), Round 3 Final in the Competition Kitchen (heat, steam, fan; no window). Win bar stays 70.
+
+Difficulty is tuned by simulated players, not by feel. Three targets must hold before the phase counts as done:
+
+| Simulated player | Target |
+|---|---|
+| Follows the hints, new to the game | wins the campaign within 2–3 attempts in at least 8 of 10 runs |
+| Turns dials at random, ignores notes | wins in fewer than 1 of 20 runs |
+| Fragile recipe (narrow sweet spot) | certifies in Phase 2: never, across every possible protocol |
+
+## Goal 2 — Phase 2 re-imagined: "The Ring Bake"
+
+Four franchise kitchens stand side by side as small 3D dioramas the player swipes between. Each has a quirk the player cannot see at first (oven runs hot, weak fan, different tray, a staff habit like "we always bake a bit longer").
+
+```text
+ Write protocol  ->  4 kitchens bake live  ->  Compare maps
+       ^                                           |
+       |        Investigate (limited probes)  <----+
+       +---- revise (max 3 rounds) ----> Certification -> Surprise kitchen
+```
+
+1. **Build the protocol from step cards.** The Phase 1 recipe arrives as the starting card. The player fills a limited number of slots, and for each step chooses how it is written:
+   - loose ("bake until done") — fast, leaves room for habits
+   - in my oven's terms ("dial on 7") — precise but does not transfer
+   - transferable ("check with an oven thermometer", "weigh the batter per tray", "middle rack, fan on") — costs a slot and bake time, cancels a specific quirk
+2. **Watch the ring bake.** All four kitchens bake at once; trays come out and their tasting maps stack into one overlap view. Agreement and disagreement are visible at a glance.
+3. **Investigate.** A few probes per round (thermometer, scale, phone call to the baker) reveal one kitchen's quirk. This folds the old separate "find the drift" episodes into the main loop: find the cause, then fix it in the protocol. A wrong guess costs a probe, never a dead end.
+4. **Best-practice stamps.** Each quirk neutralised unlocks one rule: calibrate your equipment; document everything; same material and protocol give comparable results; a result you cannot reproduce is not a result.
+5. **Certification.** Two scores from the maps only, same maths as the reference: reproducibility (spread between kitchens) and fidelity (kitchen average vs. the player's reference tray), each 100 − 9 × mean per-piece deviation, both must reach 70. Maximum three protocol rounds.
+6. **Grand final: the surprise kitchen.** A fifth, never-seen kitchen bakes the certified protocol. A robust protocol holds; this is the payoff for "certified, not lucky".
+7. **Fragile recipes fail honestly.** If the Phase 1 recipe has a narrow sweet spot, the kitchens' differences are always wider than it, so no protocol can certify it. The game says so plainly ("the recipe is fragile, not the kitchens") and offers a short "back to the bench" step to harden the recipe, then returns to the ring bake.
+
+## Goal 3 — Three art directions, switchable live
+
+One scene layout, three looks, switched from a button in the game at any time; the choice is remembered on the device.
+
+| Look | Feel | Notes |
+|---|---|---|
+| Block Bakery | voxel, Minecraft-like bakers and ovens, chunky pixels | lightest on phones |
+| Clay Kitchen | soft stylised low-poly, rounded toy shapes, warm cocoa and cream | middle ground |
+| Real Bakehouse | realistic steel, wood and brownie surfaces with photographic materials and studio light | heaviest on phones; bakers shown as simple figures unless real character models are supplied |
+
+Tactile handling in all three: drag ingredient scoops into the bowl, swipe to spread batter in the tray (how evenly it is spread matters), turn oven dials with a thumb, slide the tray in, tap pieces of the baked tray to taste them.
+
+## Build order
+
+1. **Rules first.** The baking simulation, round structure, jury, protocol cards, kitchens, certification and the simulated-player tests. No graphics yet; the three difficulty targets above are checked here.
+2. **Phase 1 playable** in the Clay Kitchen look, with notebook, tasting map, jury and insight screens.
+3. **Phase 2 playable**: ring bake, probes, stamps, certification, surprise kitchen, back-to-the-bench.
+4. **The other two looks** and the live switch.
+5. **Phone polish**: sound (off by default), short intro, progress saved on the device, performance pass on the phone budget.
+
+## Not in this first version
+
+Present in the reference, left for later so the core game lands first: online saves with continue codes, global scoreboard, classroom rooms and teacher board, avatar creator, guided tour with read-aloud, replay tiers and baker ranks, the written protocol sheet shown at the jury, background music. Each can be added afterwards; the online ones need Lovable Cloud.
+
+## Technical details
+
+- New web app in this project (it currently contains no app), TanStack Start + React 19, three.js via React Three Fiber and drei, postprocessing; the game route renders client-side only.
+- `src/game/` holds all rules as plain TypeScript with no React or three.js imports; seeded randomness so every bake is repeatable; vitest tests for each rule, including an exhaustive sweep proving zero certifying protocols for fragile recipes and the bot win-rate targets.
+- Constants carried over from the reference: ideal mix 40/35/12/13, tray sizes 5/3/5, dials per oven, win bar 70, edge-to-centre gap 18, deviation factor 9, thresholds 70/70, max 3 protocol rounds, cost ratio 1:3:10. Plateau widths, noise and penalties are re-tuned against the bots.
+- Themes as packs behind one interface (geometry/models, materials, lighting, post effects per scene slot); the scene code is shared. Voxel and clay looks are procedural; the realistic look uses CC0 scanned materials and an HDR environment.
+- Phone budget: pixel ratio capped at 1.5, instanced repeated meshes, one shadow-casting key light, checked with the 3D skill's phone-tier verification. Smoothness, touch feel and sound can only be judged on a real phone.
+- UI overlay (maps, cards, notebook) in HTML over the canvas, 44 px touch targets, reduced-motion respected.
+- Progress stored on the device in the first version.
+
+## Optional ideas
+
+- Cross-bake twist: kitchens bake each other's batter so the player separates batter effects from kitchen effects.
+- Instructor debrief page mapping the game back to RDE / GDE / MEA and the inter-lab study.
