@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Clay Kitchen: separate text from the scene, correct bowl and baker placement, and clarify oven names.
+
 - [x] Priority: show the first playable preview now, then check it.
 
 - [x] Rules: baking, rounds, jury, protocol, kitchens, certification + simulated-player tests

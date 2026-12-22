@@ -33,7 +33,7 @@ export const ROUNDS: readonly RoundDef[] = [
   },
   {
     index: 1,
-    title: "Round 2 · The Service Kitchen",
+    title: "Round 2 · The Service Oven",
     short: "Round 2",
     intro:
       "A real 3×3 tray. Edges bake faster than the centre. Heat moves the whole tray, the fan evens out edge and centre. What works here will carry over to the big oven.",
@@ -45,7 +45,7 @@ export const ROUNDS: readonly RoundDef[] = [
   },
   {
     index: 2,
-    title: "The Final · Competition Kitchen",
+    title: "The Final · Competition Oven",
     short: "The Final",
     intro:
       "The big oven: 5×5, no window, no notes, and every practice bake is expensive. Its dry heat hardens the crust unless you add steam. The jury will not taste your tray: they bake your written recipe again, three times.",
@@ -150,7 +150,7 @@ const INSIGHTS: Record<InsightKind, Omit<Insight, "kind">> = {
   gambler: {
     title: "The Competition Gambler",
     body: "You went straight to the big oven. It has no window and gives no notes, so each expensive bake taught you nothing.",
-    lesson: "Tune heat and fan in the Service Kitchen first. It is the bridge: what works there carries over.",
+    lesson: "Tune heat and fan in the service oven first. It is the bridge: what works there carries over.",
   },
   champion: {
     title: "The Miniature Champion",

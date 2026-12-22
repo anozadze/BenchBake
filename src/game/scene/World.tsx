@@ -20,7 +20,7 @@ function Rig({town}:{town:boolean}) {
       target.current.set(x+5.5,5.4,8);look.current.set(x,.85,0);
     }
     if(!town){camera.position.copy(target.current);camera.lookAt(look.current);}
-    if(camera instanceof THREE.OrthographicCamera&&!town){camera.zoom=zoomBase*1.15;camera.updateProjectionMatrix();}
+    if(camera instanceof THREE.OrthographicCamera&&!town){camera.zoom=zoomBase*.9;camera.updateProjectionMatrix();}
   });
   useEffect(()=>{if(town){camera.position.set(7,8.5,10);camera.lookAt(0,0,0)}},[town,camera]);
   return <OrthographicCamera makeDefault position={[6,5,8]} zoom={Math.min(size.width/11,size.height/9)} near={.1} far={80}/>;

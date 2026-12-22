@@ -1,6 +1,6 @@
 import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Text, Float } from "@react-three/drei";
+import { Text } from "@react-three/drei";
 import * as THREE from "three";
 import { useGame, BAKE_MS, RING_MS } from "../store";
 import { kitchenById } from "../sim/franchise";
@@ -8,7 +8,7 @@ import { INGREDIENTS } from "../sim/bake";
 import { Baker } from "./Baker";
 import { Oven, OVEN_X, OVEN_Z } from "./Oven";
 import { Box, Cyl, Ball, useTheme } from "./theme";
-import { batterColor, TrayStation, useSpread } from "./TrayStation";
+import { batterColor, TrayStation } from "./TrayStation";
 
 function Bowl() {
   const mix = useGame(s=>s.mix);
@@ -19,9 +19,9 @@ function Bowl() {
   const spoon = useRef<THREE.Group>(null);
   useFrame((s)=> {if(spoon.current){ const t=s.clock.elapsedTime; spoon.current.rotation.y=t*.5; spoon.current.rotation.z=Math.sin(t)*.07; }});
   return <group position={[-1.25,.98,.55]}>
-    {theme.id==='voxel'?<Box size={[.72,.28,.72]} slot="bowl" position={[0,.14,0]}/>:<mesh material={bowlMat} castShadow rotation-x={Math.PI}><sphereGeometry args={[.42,32,20,0,Math.PI*2,0,Math.PI/2]}/></mesh>}
-    <Cyl r={.36} h={.025} material={batterMat} position={[0,.065,0]} noShadow/>
-    <group ref={spoon}><Cyl r={.025} h={.7} slot="wood" position={[.1,.28,0]} rotation-z={-.4}/><Ball r={.07} slot="wood" position={[-.035,-.035,0]}/></group>
+    {theme.id==='voxel'?<Box size={[.72,.28,.72]} slot="bowl" position={[0,.14,0]}/>:<mesh material={bowlMat} castShadow position={[0,.36,0]} rotation-x={Math.PI}><sphereGeometry args={[.36,32,20,0,Math.PI*2,0,Math.PI/2]}/></mesh>}
+    <Cyl r={.36} h={.025} material={batterMat} position={[0,.23,0]} noShadow/>
+    <group ref={spoon} position={[0,.24,0]}><Cyl r={.025} h={.7} slot="wood" position={[.1,.28,0]} rotation-z={-.4}/><Ball r={.07} slot="wood" position={[-.035,-.035,0]}/></group>
   </group>;
 }
 
@@ -37,7 +37,7 @@ function Jar({x,ing}:{x:number;ing:typeof INGREDIENTS[number]}) {
 export function Kitchen({visit=false}:{visit?:boolean}) {
   const theme=useTheme();
   const oven=useGame(s=>s.oven), station=useGame(s=>s.station), mix=useGame(s=>s.mix), dials=useGame(s=>s.dials);
-  const tray=useGame(s=>s.lastTray), evenness=useGame(s=>s.evenness), visiting=useGame(s=>s.visiting), selected=useGame(s=>s.selectedPiece);
+  const tray=useGame(s=>s.lastTray), visiting=useGame(s=>s.visiting), selected=useGame(s=>s.selectedPiece);
   const k=visiting?kitchenById(visiting):null;
   const results=useGame(s=>s.results); const last=results[results.length-1];
   const kind=visit?'competition':oven;
@@ -45,7 +45,7 @@ export function Kitchen({visit=false}:{visit?:boolean}) {
   const shownTray=visit?visitTray:tray;
   const mode=visit?(visitTray?'result':'empty'):station==='result'?'result':station==='spread'?'spread':station==='baking'?'hidden':station==='oven'?'batter':'empty';
   const p=()=>{ const s=useGame.getState(); if(visit)return s.ringStart?Math.min(1,(Date.now()-s.ringStart)/RING_MS):-1;return s.station==='baking'?Math.min(1,(Date.now()-s.bakeStart)/BAKE_MS):-1;};
-  const walk=()=> {const s=useGame.getState();return visit?1.7:s.station==='oven'||s.station==='baking'?2.6:s.station==='spread'||s.station==='result'?.6:-1.2;};
+  const walk=()=> {const s=useGame.getState();return visit?1.45:s.station==='oven'||s.station==='baking'?1.45:s.station==='spread'||s.station==='result'?.6:-1.2;};
   const busy=()=> !visit&&useGame.getState().station==='mix';
   return <group>
     <Box size={[8.5,.25,5.1]} slot="floor" position={[0,-.125,-.2]}/>
@@ -72,7 +72,7 @@ export function Kitchen({visit=false}:{visit?:boolean}) {
     {!visit&&<><Bowl/>{INGREDIENTS.map((ing,i)=><Jar key={ing} ing={ing} x={-2.5+i*.43}/>)}</>}
     <TrayStation mode={mode} small={kind==='test'} mix={mix} tray={shownTray} selected={selected} onSelect={i=>useGame.getState().selectPiece(i)} onSpreadDone={v=>useGame.getState().setEvenness(v)}/>
     <Oven kind={kind} dials={visit?useGame.getState().protocol.dials:dials} progress={p} {...(!visit?{onDial:(d:keyof typeof dials,v:number)=>useGame.getState().setDial(d,v)}:{})} glowBoost={visit&&k?.id==='corner'?.35:0}/>
-    <Baker position={[1.6,0,-.45]} targetX={walk} busy={busy} apron={visit&&k?.id==='butter'?'accent':'apron'}/>
+    <Baker position={[1.45,0,-.85]} targetX={walk} busy={busy} apron={visit&&k?.id==='butter'?'accent':'apron'}/>
     <group position={[-.25,2.8,-2.58]}>
       <Box size={[1.8,.65,.035]} slot="wood"/>
       <Text fontSize={.19} color={theme.mats.white.color} position={[0,.02,.025]} maxWidth={1.7} textAlign="center">{visit?k?.name:'BENCHBAKE'}</Text>
