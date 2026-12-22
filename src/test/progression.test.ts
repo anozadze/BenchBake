@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {useGame} from '@/game/store';
+import {useGame,bakerName} from '@/game/store';
 import {RECIPES,idealMix,mixScore,setRecipe} from '@/game/sim/bake';
 import {ROUNDS,OVEN_COST} from '@/game/sim/campaign';
 import {freshRound} from '@/game/sim/campaign';
@@ -41,5 +41,15 @@ describe('progression and protocol limits',()=>{
   useGame.getState().outOfTime();
   expect(useGame.getState().popup?.tone).toBe('retry');
   useGame.setState({popup:null});setRecipe(0);
+ });
+ it('a baker without a name gets a stand-in name per run; a typed name wins',()=>{
+  useGame.getState().setPlayerName('');
+  useGame.getState().newGame();
+  const first=bakerName(useGame.getState());
+  expect(first).toMatch(/^\w+ \w+ \d{3}$/);
+  useGame.getState().setPlayerName('  Alex  ');
+  useGame.getState().newGame();
+  expect(bakerName(useGame.getState())).toBe('Alex');
+  useGame.getState().setPlayerName('');setRecipe(0);
  });
 });

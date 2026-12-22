@@ -63,6 +63,16 @@ export const HATS: readonly { id: HatKind; name: string }[] = [
   { id: "bandana", name: "Headband" },
   { id: "none", name: "No hat" },
 ];
+export const NAME_MAX = 18;
+const NAME_FIRST = ["Maple", "Cocoa", "Sesame", "Pepper", "Hazel", "Ginger", "Clove", "Poppy", "Saffron", "Olive", "Basil", "Honey"] as const;
+const NAME_LAST = ["Crumb", "Whisk", "Crust", "Dough", "Sprinkle", "Glaze", "Knead", "Toffee", "Praline", "Biscuit"] as const;
+/** A stand-in baker name for one run, e.g. "Hazel Whisk 482": the number tells runs apart. */
+export function genericName(): string {
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)] as T;
+  return `${pick(NAME_FIRST)} ${pick(NAME_LAST)} ${100 + Math.floor(Math.random() * 900)}`;
+}
+/** The name shown for the baker: the player's own, or this run's stand-in. */
+export const bakerName = (s: { playerName: string; runName: string }) => s.playerName.trim() || s.runName;
 const DEFAULT_AVATAR: Avatar = { skin: "#f1b98d", hair: "#5a3524", apron: "#8fae98", shirt: "#2f9c8a", hat: "toque", hairLength: 0, build: 1 };
 export const AVATAR_CHOICES = {
   skin: ["#f6d2b8", "#f1b98d", "#d99a6c", "#a86a43", "#6f432a"],
@@ -125,6 +135,10 @@ interface State {
   /** Which house recipe is the ideal mix of this playthrough. */
   recipe: number;
   avatar: Avatar;
+  /** The name the player typed; empty when they gave none. */
+  playerName: string;
+  /** Stand-in name drawn for this run, used while playerName is empty. */
+  runName: string;
   theme: ThemeId;
   sound: boolean;
   music: boolean;
@@ -164,6 +178,7 @@ interface Actions {
   outOfTime: () => void;
   setSheet: (sheet: Sheet) => void;
   setAvatar: (part: Partial<Avatar>) => void;
+  setPlayerName: (name: string) => void;
   toggleSound: () => void;
   toggleMusic: () => void;
   newGame: () => void;
@@ -201,6 +216,8 @@ const initial: State = {
   popup: null,
   recipe: 0,
   avatar: DEFAULT_AVATAR,
+  playerName: "",
+  runName: genericName(),
   theme: "clay",
   sound: false,
   music: false,
@@ -259,6 +276,7 @@ export const useGame = create<State & Actions>()(
       },
       toggleSound: () => set({ sound: !get().sound }),
       toggleMusic: () => set({ music: !get().music }),
+      setPlayerName: (name) => set({ playerName: name.slice(0, NAME_MAX) }),
       closePopup: () => {
         play("ui-click");
         set({ popup: null });
@@ -288,7 +306,7 @@ export const useGame = create<State & Actions>()(
         const before = get().recipe;
         const recipe = (before + 1 + Math.floor(Math.random() * (RECIPES.length - 1))) % RECIPES.length;
         setRecipe(recipe);
-        set({ ...initial, recipe, avatar: get().avatar, sheet: "baker", sound: get().sound, music: get().music, screen: "intro" });
+        set({ ...initial, recipe, avatar: get().avatar, playerName: get().playerName, runName: genericName(), sheet: "baker", sound: get().sound, music: get().music, screen: "intro" });
       },
       beginRound: () => {
         const { rs } = get();
