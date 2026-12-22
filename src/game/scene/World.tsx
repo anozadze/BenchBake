@@ -8,6 +8,7 @@ import { useGame, BAKE_MS, RING_MS } from "../store";
 import { ThemeProvider, THEMES, useTheme } from "./theme";
 import { Kitchen } from "./Kitchen";
 import { Town } from "./Town";
+import { TownPins } from "../ui/TownPins";
 
 function Rig({town}:{town:boolean}) {
   const {camera,size}=useThree(); const target=useRef(new THREE.Vector3()); const look=useRef(new THREE.Vector3());
@@ -64,5 +65,6 @@ export function World() {
         <EffectComposer multisampling={0}><ToneMapping/></EffectComposer>
       </ThemeProvider>
     </Canvas>
+    {town&&<TownPins/>}
   </div>;
 }

@@ -131,8 +131,6 @@ export function HouseDecor({ id }: { id: KitchenId }) {
     return (
       <group>
         <Box size={[1.5, 0.03, 1.4]} material={tint("#f0dca0")} position={[-0.25, 0.08, 0.2]} noShadow sharp />
-        <Palm position={[-1.0, 0, 0.55]} h={1.3} />
-        <Palm position={[0.95, 0, -0.45]} h={1.6} />
         <Cyl r={0.02} h={0.8} slot="white" position={[-0.75, 0.4, 1.0]} noShadow />
         <Cyl r={0.42} r2={0.02} h={0.2} material={tint("#f2795f")} position={[-0.75, 0.85, 1.0]} />
       </group>
@@ -140,7 +138,9 @@ export function HouseDecor({ id }: { id: KitchenId }) {
   if (id === "mill")
     return (
       <group>
-        <group ref={sails} position={[0, 1.55, 0.66]}>
+        {/* sails turn in front of the awning and roof, on an axle from the wall */}
+        <Cyl r={0.04} h={0.5} slot="wood" position={[0, 1.55, 0.8]} rotation-x={Math.PI / 2} noShadow />
+        <group ref={sails} position={[0, 1.55, 1.02]}>
           {[0, 1, 2, 3].map((i) => (
             <group key={i} rotation-z={(i * Math.PI) / 2}>
               <Box size={[0.14, 0.85, 0.03]} material={tint("#efe6d2")} position={[0, 0.5, 0]} sharp />

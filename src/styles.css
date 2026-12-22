@@ -224,3 +224,6 @@ body{margin:0;font-family:'DM Sans',sans-serif;background:var(--bake-cream);colo
 .icon-btn.is-off{position:relative;color:var(--bake-muted)}
 .icon-btn.is-off svg{opacity:.45}
 @media(max-width:480px){.looks-btn span{display:none}}
+
+/* map name tags: page elements moved over their houses by the scene */
+.town-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}.town-pin-anchor{position:absolute;top:0;left:0;width:0;height:0}.town-pin-anchor>.town-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto}
