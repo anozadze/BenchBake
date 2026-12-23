@@ -30,10 +30,13 @@ export interface BakerGoal {
   /** Reaching forward, e.g. into the oven. */
   reach: boolean;
   speed: number;
+  /** A choreographed route follows bake progress, even on a slow device. */
+  scripted?: boolean;
   /** Once arrived: a point in the room the right hand holds, e.g. the oven door's handle. */
   grab?: THREE.Vector3 | null;
 }
 interface Props {
+  name?: string;
   position?: [number, number, number];
   rotationY?: number;
   apron?: Slot;
@@ -70,7 +73,7 @@ const aim = new THREE.Vector3();
 const aimQ = new THREE.Quaternion();
 
 /** One person, drawn two ways: a block figure, or the round clay toy figure. */
-export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
+export function Baker({ name = "baker", position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
   const hat = look ? look.hat === "toque" : hatProp;
   const wide = BUILD[look?.build ?? 1];
   const theme = useTheme();
@@ -93,13 +96,14 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
       const dz = to.z - g.position.z;
       const dist = Math.hypot(dx, dz);
       if (dist > 0.02) {
-        const step = Math.min(dist, dt * to.speed);
+        const step = to.scripted ? dist : Math.min(dist, dt * to.speed);
         g.position.x += (dx / dist) * step;
         g.position.z += (dz / dist) * step;
         walking = true;
         heading = Math.atan2(dx, dz);
       } else heading = to.face;
     }
+    if (to?.scripted && to.grab) heading = to.face;
     const turn = heading - g.rotation.y;
     g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * TURN_EASE);
     const carry = !!to?.carry;
@@ -136,7 +140,7 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
     const l = armL.current;
     const r = armR.current;
     const b = body.current;
-    const grab = !walking && !carry ? to?.grab : null;
+    const grab = (!walking || to?.scripted) && !carry ? to?.grab : null;
     if (b) b.rotation.x += ((grab ? 0.3 : work ? 0.12 : reach ? 0.22 : 0) - b.rotation.x) * k;
     b?.updateWorldMatrix(true, false);
     // an arm either points at a spot in the room and reaches exactly that far, or swings freely
@@ -167,7 +171,7 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
 
   if (theme.id === "voxel")
     return (
-      <group ref={root} position={position} rotation-y={rotationY}>
+      <group name={name} ref={root} position={position} rotation-y={rotationY}>
         {held}
         <group ref={body}>
         <Box size={[0.2, 0.62, 0.22]} slot="pants" position={[-0.11, 0.31, 0]} />
@@ -193,7 +197,7 @@ export function Baker({ position = [0, 0, 0], rotationY = 0, apron = "apron", ha
 
   const top = shirt ?? "accent";
   return (
-    <group ref={root} position={position} rotation-y={rotationY}>
+    <group name={name} ref={root} position={position} rotation-y={rotationY}>
       {held}
       <group ref={body} scale={size}>
         <Cyl r={0.09} h={0.5} slot="pants" position={[-0.12, 0.25, 0]} />

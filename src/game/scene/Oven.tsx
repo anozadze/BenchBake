@@ -26,8 +26,8 @@ const DOOR: Record<OvenKind, { y: number; h: number; w: number }> = {
  * A bake, in seconds: the baker walks to the oven and pulls the door down, fetches the tray, slides it in,
  * shuts the door, waits, opens it again, pulls the tray out, carries it back, then returns to shut the door.
  */
-const AT = { toOven: 0.5, opened: 1.0, pickup: 1.7, arrive: 2.4, inside: 2.9, shut: 3.4, reopen: 4.8, pull: 5.3, out: 5.8, down: 6.5, back: 7.1 } as const;
-export const BAKE_SECONDS = 7.6;
+const AT = { toOven: 2, opened: 2.7, pickup: 4, arrive: 6, inside: 6.6, shut: 7.3, reopen: 9, pull: 9.7, out: 10.3, down: 12, back: 13.3 } as const;
+export const BAKE_SECONDS = 14;
 export const STEP = Object.fromEntries(Object.entries(AT).map(([k, v]) => [k, v / BAKE_SECONDS])) as Record<keyof typeof AT, number>;
 const ramp = (p: number, a: number, b: number) => {
   const k = Math.min(1, Math.max(0, (p - a) / (b - a)));

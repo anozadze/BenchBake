@@ -106,7 +106,7 @@ function Toss() {
       if(show)g.rotation.x=u*7+i;
     }));
   });
-  return <>{INGREDIENTS.map(ing=>LAND.map((_,i)=><group key={ing+i} ref={el=>{pieces.current[ing+i]=el}} visible={false}><Piece ing={ing}/></group>))}</>;
+  return <>{INGREDIENTS.map(ing=>LAND.map((_,i)=><group name={`ingredient-${ing}-${i}`} key={ing+i} ref={el=>{pieces.current[ing+i]=el}} visible={false}><Piece ing={ing}/></group>))}</>;
 }
 
 function Jar({x,ing}:{x:number;ing:typeof INGREDIENTS[number]}) {
@@ -145,34 +145,48 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
   const counterTray=useRef<THREE.Group>(null);
   useFrame(()=>{const v=p();if(counterTray.current)counterTray.current.visible=!(v>=STEP.pickup&&v<STEP.down);});
   const goalRef=useRef<BakerGoal>({x:BOWL_X,z:BAKER_Z,face:0,carry:false,reach:false,speed:WALK_SPEED,grab:null});
-  /** The baker's errand: pull the oven door down, fetch the tray, slide it in, shut the door, wait, and the same in reverse. */
+  const startAt = useRef(new THREE.Vector3(BOWL_X, 0, BAKER_Z));
+  const wasBaking = useRef(false);
+  /** Move along the clear aisle rather than cutting through the island. */
+  const route = (from: THREE.Vector3, points: readonly [number, number][], amount: number, g: BakerGoal) => {
+    let length = 0, px = from.x, pz = from.z;
+    for (const [x,z] of points) { length += Math.hypot(x-px,z-pz); px=x; pz=z; }
+    let left = Math.max(0, Math.min(1, amount)) * length;
+    px=from.x; pz=from.z;
+    for (const [x,z] of points) {
+      const d=Math.hypot(x-px,z-pz);
+      if (left<=d && d>0) { const u=left/d; g.x=px+(x-px)*u; g.z=pz+(z-pz)*u; return; }
+      left-=d;px=x;pz=z;
+    }
+    g.x=px;g.z=pz;
+  };
   const goal=(at:THREE.Vector3)=> {
     const g=goalRef.current, v=p(), s=useGame.getState();
-    const standZ=ovenStandZ(kind);
-    g.face=0;g.carry=false;g.reach=false;g.grab=null;g.speed=WALK_SPEED;
-    let x:number, z=BAKER_Z, atOven=false;
-    if(v<0||v>=1)x=visit?(visitTray?TRAY_POS[0]:OVEN_STAND_X):jury?JURY_GUEST_X:s.station==='oven'?OVEN_STAND_X:s.station==='mix'?BOWL_X:TRAY_POS[0];
-    else {
-      g.speed=5.5;
-      const fetching=v>=STEP.opened&&v<STEP.pickup, returning=v>=STEP.out&&v<STEP.down;
-      g.carry=(v>=STEP.pickup&&v<STEP.arrive)||returning;
-      x=TRAY_POS[0];
-      if(!fetching&&!returning){
-        // with the door down the baker stands a step further back, and walks that step while the hand is on the handle
-        atOven=true;x=OVEN_X;g.face=Math.PI;
-        const near=ovenNearZ(kind);
-        z=near+doorOpenAt(v)*(standZ-near);
-        g.reach=(v>=STEP.arrive&&v<STEP.inside)||(v>=STEP.pull&&v<STEP.out);
-        if((v>=STEP.toOven&&v<STEP.opened)||(v>=STEP.inside&&v<STEP.shut)||(v>=STEP.reopen&&v<STEP.pull)||v>=STEP.back)g.grab=doorHandle;
-      }
+    const standZ=ovenStandZ(kind), nearZ=ovenNearZ(kind);
+    g.face=0;g.carry=false;g.reach=false;g.grab=null;g.speed=WALK_SPEED;g.scripted=false;
+    if(v<0||v>=1){
+      wasBaking.current=false;
+      g.x=visit?(visitTray?TRAY_POS[0]:OVEN_STAND_X):jury?JURY_GUEST_X:s.station==='oven'?OVEN_STAND_X:s.station==='mix'?BOWL_X:TRAY_POS[0];
+      g.z=BAKER_Z;
+      if(at.x>LANE_END_X+.05){g.x=LANE_END_X;g.z=standZ;}
+      else if(at.x>LANE_END_X-.05&&at.z>BAKER_Z+.05){g.x=LANE_END_X;g.z=BAKER_Z;}
+      return g;
     }
-    // the way between the lane behind the island and the oven runs through the gap at the island's end, never across a corner
-    if(atOven){
-      if(at.x<LANE_END_X-.05){x=LANE_END_X;z=BAKER_Z;g.face=Math.PI/2;g.grab=null;}
-      else if(at.x<LANE_END_X+.05&&at.z<standZ-.05){x=LANE_END_X;z=standZ;g.grab=null;}
-    } else if(at.x>LANE_END_X+.05){x=LANE_END_X;z=standZ;}
-    else if(at.x>LANE_END_X-.05&&at.z>BAKER_Z+.05){x=LANE_END_X;z=BAKER_Z;}
-    g.x=x;g.z=z;
+    if(!wasBaking.current){startAt.current.copy(at);wasBaking.current=true;}
+    g.scripted=true;
+    const ovenAt=new THREE.Vector3(OVEN_X,0,standZ), trayAt=new THREE.Vector3(TRAY_POS[0],0,BAKER_Z);
+    const toOven:readonly [number,number][]=[[LANE_END_X,BAKER_Z],[LANE_END_X,standZ],[OVEN_X,standZ]];
+    const toTray:readonly [number,number][]=[[LANE_END_X,standZ],[LANE_END_X,BAKER_Z],[TRAY_POS[0],BAKER_Z]];
+    if(v<STEP.toOven)route(startAt.current,[[LANE_END_X,BAKER_Z],[LANE_END_X,standZ],[OVEN_X,nearZ]],v/STEP.toOven,g);
+    else if(v>=STEP.opened&&v<STEP.pickup)route(ovenAt,toTray,(v-STEP.opened)/(STEP.pickup-STEP.opened),g);
+    else if(v>=STEP.pickup&&v<STEP.arrive){route(trayAt,toOven,(v-STEP.pickup)/(STEP.arrive-STEP.pickup),g);g.carry=true;}
+    else if(v>=STEP.out&&v<STEP.down){route(ovenAt,toTray,(v-STEP.out)/(STEP.down-STEP.out),g);g.carry=true;}
+    else if(v>=STEP.down&&v<STEP.back)route(trayAt,toOven,(v-STEP.down)/(STEP.back-STEP.down),g);
+    else {
+      g.x=OVEN_X;g.z=nearZ+doorOpenAt(v)*(standZ-nearZ);g.face=Math.PI;
+      g.reach=(v>=STEP.arrive&&v<STEP.inside)||(v>=STEP.pull&&v<STEP.out);
+      if((v>=STEP.toOven&&v<STEP.opened)||(v>=STEP.inside&&v<STEP.shut)||(v>=STEP.reopen&&v<STEP.pull)||v>=STEP.back)g.grab=doorHandle;
+    }
     return g;
   };
   const host=visit&&k?KITCHEN_BAKER[k.id]:undefined;
@@ -205,9 +219,9 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
     <group ref={counterTray}><TrayStation mode={mode} small={kind==='test'} mix={mix} tray={shownTray} selected={selected} onSelect={i=>useGame.getState().selectPiece(i)} onSpreadDone={v=>useGame.getState().setEvenness(v)}/></group>
     <Oven kind={kind} batter={batterMat} dials={visit?useGame.getState().protocol.dials:dials} progress={p} {...(!visit&&!jury?{onDial:(d:keyof typeof dials,v:number)=>useGame.getState().setDial(d,v)}:{})} glowBoost={visit&&k?.id==='corner'?.35:0}/>
     {!visit&&!jury&&<Toss/>}
-    <Baker position={[jury?JURY_GUEST_X:visit?OVEN_STAND_X:BOWL_X,0,BAKER_Z]} goal={goal} carried={<CarriedTray kind={kind} batter={batterMat}/>} busy={busy} hand={()=>stirGrip} leftHand={()=>toss.active?tossHand:null} {...(visit?(host?{look:host,extras:k?<KitchenBakerExtras id={k.id}/>:null}:{}):{look:avatar})}/>
+    <Baker name={visit?'kitchen-host':'player-baker'} position={[jury?JURY_GUEST_X:visit?OVEN_STAND_X:BOWL_X,0,BAKER_Z]} goal={goal} carried={<CarriedTray kind={kind} batter={batterMat}/>} busy={busy} hand={()=>stirGrip} leftHand={()=>toss.active?tossHand:null} {...(visit?(host?{look:host,extras:k?<KitchenBakerExtras id={k.id}/>:null}:{}):{look:avatar})}/>
     {/* on a visit the kitchen's own baker works; the player's baker stands aside and watches */}
-    {visit&&<Baker position={[VISITOR_X,0,BAKER_Z]} rotationY={1.05} look={avatar}/>}
+    {visit&&<Baker name="visiting-baker" position={[VISITOR_X,0,BAKER_Z]} rotationY={1.05} look={avatar}/>}
     {jury&&<Jury/>}
     {visit&&k&&<KitchenDecor id={k.id}/>}
     <group position={[BACK_X,3.18,-2.64]}>

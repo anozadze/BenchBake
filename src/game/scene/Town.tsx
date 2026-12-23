@@ -18,8 +18,8 @@ function House({index}:{index:number}) {
       {k.id==='sunny'?<>
         {/* a sunshade for a roof: canopy, pole tip and a scalloped rim */}
         <Cyl r={.03} h={.3} slot="white" position={[0,1.3,0]} noShadow/>
-        <Cyl r={0} r2={1.08} h={.55} material={tint("#fbe9c6")} position={[0,1.6,0]} seg={8}/>
-        <Cyl r={0} r2={.5} h={.26} material={tint("#f2795f")} position={[0,1.76,0]} seg={8} noShadow/>
+        <Cyl r={1.08} r2={0} h={.55} material={tint("#fbe9c6")} position={[0,1.6,0]} seg={8}/>
+        <Cyl r={.5} r2={0} h={.26} material={tint("#f2795f")} position={[0,1.76,0]} seg={8} noShadow/>
         <Ball r={.06} material={tint("#f2795f")} position={[0,1.92,0]} noShadow/>
         {[0,1,2,3,4,5,6,7].map(i=><Ball key={i} r={.09} material={tint(i%2?"#f2795f":"#39b8ab")} position={[Math.cos(i*Math.PI/4+Math.PI/8)*1.02,1.33,Math.sin(i*Math.PI/4+Math.PI/8)*1.02]} noShadow/>)}
       </>:k.id==='butter'?<>

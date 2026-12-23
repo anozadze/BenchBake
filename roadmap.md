@@ -29,6 +29,6 @@ Verified: live theme switching, small bake → medium unlock, jury → map, four
 - [x] Spreading: zoom onto the tray and easier swipe; zoom onto the oven while setting the dials; back to the room view for the bake
 - [x] Baker customization: hair length, build (thin to thick), clothes colour, several hats, on two pages switched left/right
 - [x] Baker's name (typed, or a random stand-in per run); shown in the kitchen and on the certificate, ready for the later scoreboard
-- [ ] Oven time per round 100 / 200 / 300 min; ingredient toss animations; bigger bowl; baker opens and closes the oven door by hand
-- [ ] Each of the four kitchens has its own tailored baker; the player's baker stands beside them as a visitor
-- [ ] Map roofs: Sunny Side gets a sunshade roof, Butter Lane a slice of butter
+- [x] Oven time per round 100 / 200 / 300 min; ingredient toss animations; bigger bowl; baker opens and closes the oven door by hand
+- [x] Each of the four kitchens has its own tailored baker; the player's baker stands beside them as a visitor
+- [x] Map roofs: Sunny Side gets a sunshade roof, Butter Lane a slice of butter
