@@ -9,7 +9,7 @@
 - [x] Phase 2: franchise map (unlocks after Phase 1), visitable kitchens, ring bake, probes, stamps, certification, surprise kitchen, back to the bench
 - [x] Three looks (Block Bakery, Clay Kitchen, Real Bakehouse) with live switch
 - [x] Phone polish: sound (off by default), intro, saved progress, phone performance check
-- [ ] Later (needs owner go-ahead): online saves, scoreboard, classroom rooms, avatar creator, guided tour, replay tiers, music
+- [ ] Later (needs owner go-ahead): online saves, scoreboard, classroom rooms, replay tiers
 
 Verified: live theme switching, small bake → medium unlock, jury → map, four kitchen visits, transferable protocol → certification → surprise kitchen, and phone-tier rendering. Real-phone smoothness, touch feel and sound need owner testing.
 
@@ -32,3 +32,6 @@ Verified: live theme switching, small bake → medium unlock, jury → map, four
 - [x] Oven time per round 100 / 200 / 300 min; ingredient toss animations; bigger bowl; baker opens and closes the oven door by hand
 - [x] Each of the four kitchens has its own tailored baker; the player's baker stands beside them as a visitor
 - [x] Map roofs: Sunny Side gets a sunshade roof, Butter Lane a slice of butter
+
+- [x] Restore refine action above round completion, including successful bakes
+- [x] Restore quick skippable gameplay tutorial on every new game; verify on phone and desktop
