@@ -62,6 +62,8 @@ export interface Kitchen {
   habit: string;
   main: StepId;
   finding: string;
+  /** What to change in the protocol once the cause is found. */
+  fix: string;
   stamp: string;
   mixDir: Mix;
   mix: readonly [number, number, number];
@@ -90,7 +92,8 @@ export const KITCHENS: readonly Kitchen[] = [
     clue: "The oven glows a shade too bright, and the dial's numbers are worn off.",
     habit: "“Dial's where you said. This old oven has a mind of its own.”",
     main: "heat",
-    finding: "Thermometer: the dial says one thing, the oven runs 24 hotter.",
+    finding: "Oven temperature is too high here: the dial says one thing, but the thermometer shows the oven runs 24 hotter.",
+    fix: "In your protocol, set Heat to “Transferable”. Ines then heats until a thermometer reads your number, instead of trusting her dial.",
     stamp: "calibrate",
     mixDir: { chocolate: -1, flour: 1, eggs: 0, butter: 0 },
     mix: [6, 0.5, 0],
@@ -107,7 +110,8 @@ export const KITCHENS: readonly Kitchen[] = [
     clue: "The fan hums, but a tea towel hung in front of the oven barely moves.",
     habit: "“Fan's on, same number as yours. Centre still came out behind the edges.”",
     main: "air",
-    finding: "Ribbon test: the fan dial is right, but hardly any air moves. The tray sits on the bottom rack.",
+    finding: "Too little air reaches the tray here: the fan dial is right, but the ribbon barely moves and the tray sits on the bottom rack.",
+    fix: "In your protocol, set Air flow to “Transferable”. Tomas then uses the middle rack and checks the air with a ribbon, instead of copying your fan dial.",
     stamp: "setup",
     mixDir: { chocolate: 0, flour: -1, eggs: 0, butter: 1 },
     mix: [5, 0.5, 0],
@@ -124,7 +128,8 @@ export const KITCHENS: readonly Kitchen[] = [
     clue: "No timer anywhere. A note on the wall: “Give it a bit longer, always.”",
     habit: "“I gave it a few extra minutes. We always do, better safe than raw.”",
     main: "time",
-    finding: "Stopwatch: every tray stays in a good while longer than yours.",
+    finding: "Baking time is too long here: the stopwatch shows every tray stays in a good while longer than yours.",
+    fix: "In your protocol, set Baking time to “Transferable”. Grete then sets a timer and takes the tray out when it rings.",
     stamp: "document",
     mixDir: { chocolate: 1, flour: 0, eggs: -1, butter: 0 },
     mix: [6, 0.5, 0],
@@ -141,7 +146,8 @@ export const KITCHENS: readonly Kitchen[] = [
     clue: "Batter splashes on the counter. The trays are poured and shaken, never levelled.",
     habit: "“Poured it in, gave it a shake. Thick in one corner, maybe.”",
     main: "spread",
-    finding: "Depth ruler: the batter is twice as deep on one side of the tray.",
+    finding: "The batter is uneven here: the depth ruler shows it twice as deep on one side of the tray.",
+    fix: "In your protocol, set Spreading to “Transferable”. Ravi then levels the batter with a scraper to the tray mark.",
     stamp: "same",
     mixDir: { chocolate: 0, flour: 1, eggs: 0, butter: -1 },
     mix: [7, 0.5, 0],
@@ -162,6 +168,7 @@ export const SURPRISE: Kitchen = {
   habit: "“First time I've seen this recipe. I did exactly what the card says.”",
   main: "heat",
   finding: "",
+  fix: "",
   stamp: "reproduce",
   mixDir: { chocolate: -1, flour: 0, eggs: 1, butter: 0 },
   mix: [6, 0.5, 0],
@@ -217,12 +224,6 @@ export function homeBake(mix: Mix, p: Protocol, season: number): Tray {
   return runBake({ oven: "competition", mix, evenness: 95, dials: p.dials, seed: hashSeed("home", season, mixKey(mix)) });
 }
 
-function meanAbsDiff(a: Tray, b: number[]): number {
-  let sum = 0;
-  a.pieces.forEach((p, i) => (sum += Math.abs(p.score - (b[i] ?? 0))));
-  return sum / a.pieces.length;
-}
-const scoresOf = (t: Tray) => t.pieces.map((p) => p.score);
 const toScore = (deviation: number) => Math.max(0, Math.min(100, Math.round(100 - deviation * MAP_DEVIATION_TO_POINTS)));
 
 export interface Certification {
@@ -232,18 +233,21 @@ export interface Certification {
   certified: boolean;
 }
 
-/** Both scores come from the maps only: 100 − 9 × mean per-piece difference. */
+/**
+ * Both scores compare tray averages, not single pieces: now that every small dial difference shows in a piece,
+ * kitchens are held to their average tray score. 100 − 9 × difference between averages.
+ */
 export function certify(reference: Tray, trays: Tray[]): Certification {
   let sum = 0;
   let count = 0;
   for (let i = 0; i < trays.length; i++)
     for (let j = i + 1; j < trays.length; j++) {
-      sum += meanAbsDiff(trays[i] as Tray, scoresOf(trays[j] as Tray));
+      sum += Math.abs((trays[i] as Tray).mean - (trays[j] as Tray).mean);
       count++;
     }
   const reproducibility = count > 0 ? toScore(sum / count) : 0;
-  const avg = reference.pieces.map((_, i) => trays.reduce((s, t) => s + (t.pieces[i]?.score ?? 0), 0) / Math.max(1, trays.length));
-  const fidelity = trays.length > 0 ? toScore(meanAbsDiff(reference, avg)) : 0;
+  const avg = trays.reduce((s, t) => s + t.mean, 0) / Math.max(1, trays.length);
+  const fidelity = trays.length > 0 ? toScore(Math.abs(reference.mean - avg)) : 0;
   const referenceOk = reference.mean >= WIN_BAR;
   return {
     reproducibility,
@@ -293,7 +297,7 @@ export interface ProbeResult {
 
 export function probe(k: Kitchen, step: StepId): ProbeResult {
   if (k.main === step) return { hit: true, text: k.finding };
-  return { hit: false, text: `${STEP_INFO[step].probe}: nothing unusual here.` };
+  return { hit: false, text: `${STEP_INFO[step].probe}: ${STEP_INFO[step].title.toLowerCase()} is done here just as in your kitchen. The cause lies elsewhere.` };
 }
 
 /** Stamps earned by a protocol: one per kitchen whose main quirk is written out transferably. */
@@ -314,6 +318,6 @@ export interface FinaleResult {
 export function surpriseBake(mix: Mix, p: Protocol, season: number): FinaleResult {
   const reference = homeBake(mix, p, season);
   const tray = kitchenBake(SURPRISE, mix, p, season);
-  const fidelity = toScore(meanAbsDiff(reference, scoresOf(tray)));
+  const fidelity = toScore(Math.abs(reference.mean - tray.mean));
   return { tray, fidelity, passed: fidelity >= CERT_THRESHOLD };
 }

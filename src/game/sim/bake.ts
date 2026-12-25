@@ -65,6 +65,11 @@ export const STEAM_SOGGY_FROM = 78;
 export const SOGGY_RATE = 1.5;
 export const FAULT_RATE = 4; // points lost per doneness point outside the sweet spot
 export const FAULT_CAP = 60;
+/** Precision counts: inside the sweet spot every doneness point away from the ideal still costs this much. */
+export const FINE_RATE = 0.5;
+/** The big oven's best steam setting, and the points lost per point of steam away from it. */
+export const STEAM_IDEAL = 64;
+export const STEAM_FINE = 0.25;
 /** A fragile mix has cliff edges: any piece outside its narrow sweet spot drops by this much at once. */
 export const FRAGILE_CLIFF = 12;
 export const SPREAD_CELL_NOISE = 20; // doneness scatter per piece at evenness 0
@@ -205,7 +210,7 @@ function pieceNote(fault: Fault, edge: boolean, score: number): string {
     case "patchy":
       return "patchy";
     default:
-      return score >= ROBUST_MIX_SCORE ? "perfect bite" : score >= 70 ? "good bite" : "evenly baked, dull mix";
+      return score >= 97 ? "perfect bite" : score >= ROBUST_MIX_SCORE ? "very good, a touch off" : score >= 70 ? "good bite" : "evenly baked, dull mix";
   }
 }
 
@@ -226,17 +231,19 @@ interface Raw {
   penalty: number;
 }
 
-function judge(d: number, tol: number, cliff: number, crust: number, dry: number, soggy: number): Raw {
+function judge(d: number, tol: number, cliff: number, crust: number, dry: number, soggy: number, steamOff: number): Raw {
   const under = Math.max(0, DONENESS_IDEAL - d - tol);
   const over = Math.max(0, d - DONENESS_IDEAL - tol);
+  // no fault, but not spot on either: small losses for being a little off
+  const fine = Math.min(Math.abs(d - DONENESS_IDEAL), tol) * FINE_RATE + steamOff;
   const options: Raw[] = [
-    { fault: "raw", penalty: under > 0 ? cliff + under * FAULT_RATE : 0 },
-    { fault: "burnt", penalty: over > 0 ? cliff + over * FAULT_RATE : 0 },
+    { fault: "raw", penalty: under > 0 ? cliff + fine + under * FAULT_RATE : 0 },
+    { fault: "burnt", penalty: over > 0 ? cliff + fine + over * FAULT_RATE : 0 },
     { fault: "crust", penalty: crust },
     { fault: "dry", penalty: dry },
     { fault: "soggy", penalty: soggy },
   ];
-  let worst: Raw = { fault: "none", penalty: 0 };
+  let worst: Raw = { fault: "none", penalty: fine };
   for (const o of options) if (o.penalty > worst.penalty) worst = o;
   return { fault: worst.fault, penalty: Math.min(worst.penalty, FAULT_CAP) };
 }
@@ -271,6 +278,7 @@ export function runBake(req: BakeRequest): Tray {
   const crust = big ? Math.max(0, CRUST_MAX * (1 - steam / STEAM_CLEAR)) : 0;
   const soggy = Math.max(0, steam - STEAM_SOGGY_FROM) * SOGGY_RATE;
   const dry = Math.max(0, fan - FAN_DRY_FROM) * DRY_RATE;
+  const steamOff = big ? Math.abs(steam - STEAM_IDEAL) * STEAM_FINE : 0;
   const sloppy = 1 - clamp(req.evenness, -100, 100) / 100;
   const trayShift = (rand() * 2 - 1) * sloppy * SPREAD_TRAY_NOISE;
   const base = req.dials.heat + quirk.heatOffset + quirk.timeShift;
@@ -290,8 +298,8 @@ export function runBake(req: BakeRequest): Tray {
       const pos = -depth / maxDepth; // edges bake at the dial, the centre lags behind by the gap
       const clean = base + pos * gap;
       const noise = (rand() * 2 - 1) * sloppy * SPREAD_CELL_NOISE + trayShift;
-      const noisy = judge(clean + noise, tol, cliff, crust, dry, soggy);
-      const calm = judge(clean, tol, cliff, crust, dry, soggy);
+      const noisy = judge(clean + noise, tol, cliff, crust, dry, soggy, steamOff);
+      const calm = judge(clean, tol, cliff, crust, dry, soggy, steamOff);
       let fault = noisy.fault;
       if (fault !== "none" && calm.fault === "none") fault = "patchy";
       const score = Math.round(clamp(start - noisy.penalty, 0, 100));
@@ -331,8 +339,26 @@ export function runBake(req: BakeRequest): Tray {
   else if (code === "lessHeat" && onlyEdgeBurnt && fanLow) code = "moreFan";
   if (code === "good" && start < TRAY_MIX_OK) code = "mix";
   const bigStep = worst / pieces.length > 14;
+  // a faultless tray can still be a little off: name the dial that is furthest from spot on
+  const heatOff = base - gap / 2 - DONENESS_IDEAL;
+  const touch =
+    Math.abs(heatOff) * FINE_RATE >= Math.max(1, steamOff)
+      ? `a touch ${heatOff < 0 ? "more" : "less"} heat`
+      : steamOff >= 1
+        ? `a touch ${steam < STEAM_IDEAL ? "more" : "less"} steam`
+        : gap > 4 && fan < FAN_FULL
+          ? "a touch more fan"
+          : sloppy > 0.08
+            ? "spread the batter a little more evenly"
+            : "";
   const text =
-    code === "good" || code === "mix" ? ADVICE_TEXT[code] : `${ADVICE_TEXT[code]}${bigStep ? " — a lot." : " — a little."}`;
+    code === "good"
+      ? touch
+        ? `No faults, but not spot on yet: ${touch}.`
+        : ADVICE_TEXT.good
+      : code === "mix"
+        ? ADVICE_TEXT.mix
+        : `${ADVICE_TEXT[code]}${bigStep ? " — a lot." : " — a little."}`;
   return { oven: req.oven, size: n, pieces, mean, mixScore: score0, robust, advice: { code, big: bigStep, text }, mixHint: hint };
 }
 

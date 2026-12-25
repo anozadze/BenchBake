@@ -8,13 +8,14 @@ import { type Ingredient, INGREDIENTS } from "../sim/bake";
 import { Baker, type BakerGoal, STIR_RATE, WALK_SPEED } from "./Baker";
 import { Jury } from "./Jury";
 import { KITCHEN_BAKER, KITCHEN_LOOK, KitchenBakerExtras, KitchenDecor, tint } from "./Decor";
-import { CarriedTray, doorHandle, doorOpenAt, Oven, OVEN_X, OVEN_Z, ovenFront, ovenNearZ, ovenStandZ, STEP } from "./Oven";
+import { BAKE_SECONDS, CarriedTray, Oven, OVEN_X, ovenFront, STAND_Z, STEP } from "./Oven";
 import { Box, Cyl, Ball, themeMat, useTheme } from "./theme";
 import { batterColor, TRAY_POS, TrayStation } from "./TrayStation";
 
 /** Layout, in metres. The island top is the work surface; the baker stands behind it. */
 const TOP_Y = 0.96;
-const BAKER_Z = -0.78; // the round body stays clear of the island's back edge (z = -0.25)
+const BAKER_Z = STAND_Z; // the round body stays clear of the island's back edge (z = -0.25)
+const TURN_TIME = 0.45 / BAKE_SECONDS; // share of a bake kept for turning at the end of a walk
 const BOWL_Z = 0.15;
 const BOWL_R = 0.34;
 const BOWL_H = 0.26;
@@ -26,7 +27,6 @@ const spoonDir = new THREE.Vector3();
 const BOWL_X = -0.75;
 const JAR_Z = 0.9; // near the island's front edge (z = 1.15), clear of the judges behind it
 const OVEN_STAND_X = 1.45;
-const LANE_END_X = 2.1; // between the island's end (x = 1.6) and the open oven door (x = 2.63)
 const VISITOR_X = -1.9; // where the player's baker watches a franchise kitchen at work
 const BACK_X = -1.2; // centre of the cabinet run on the back wall
 const BACK_W = 5.9;
@@ -145,48 +145,30 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
   const counterTray=useRef<THREE.Group>(null);
   useFrame(()=>{const v=p();if(counterTray.current)counterTray.current.visible=!(v>=STEP.pickup&&v<STEP.down);});
   const goalRef=useRef<BakerGoal>({x:BOWL_X,z:BAKER_Z,face:0,carry:false,reach:false,speed:WALK_SPEED,grab:null});
-  const startAt = useRef(new THREE.Vector3(BOWL_X, 0, BAKER_Z));
+  const startX = useRef(BOWL_X);
   const wasBaking = useRef(false);
-  /** Move along the clear aisle rather than cutting through the island. */
-  const route = (from: THREE.Vector3, points: readonly [number, number][], amount: number, g: BakerGoal) => {
-    let length = 0, px = from.x, pz = from.z;
-    for (const [x,z] of points) { length += Math.hypot(x-px,z-pz); px=x; pz=z; }
-    let left = Math.max(0, Math.min(1, amount)) * length;
-    px=from.x; pz=from.z;
-    for (const [x,z] of points) {
-      const d=Math.hypot(x-px,z-pz);
-      if (left<=d && d>0) { const u=left/d; g.x=px+(x-px)*u; g.z=pz+(z-pz)*u; return; }
-      left-=d;px=x;pz=z;
-    }
-    g.x=px;g.z=pz;
-  };
+  /** One straight line behind the island: to the tray, with it to the oven, and back. The oven door works by itself. */
   const goal=(at:THREE.Vector3)=> {
-    const g=goalRef.current, v=p(), s=useGame.getState();
-    const standZ=ovenStandZ(kind), nearZ=ovenNearZ(kind);
-    g.face=0;g.carry=false;g.reach=false;g.grab=null;g.speed=WALK_SPEED;g.scripted=false;
+    const g=goalRef.current, v=p(), s=useGame.getState(), tx=TRAY_POS[0];
+    g.face=0;g.carry=false;g.reach=false;g.grab=null;g.speed=WALK_SPEED;g.scripted=false;g.z=BAKER_Z;
     if(v<0||v>=1){
       wasBaking.current=false;
-      g.x=visit?(visitTray?TRAY_POS[0]:OVEN_STAND_X):jury?JURY_GUEST_X:s.station==='oven'?OVEN_STAND_X:s.station==='mix'?BOWL_X:TRAY_POS[0];
-      g.z=BAKER_Z;
-      if(at.x>LANE_END_X+.05){g.x=LANE_END_X;g.z=standZ;}
-      else if(at.x>LANE_END_X-.05&&at.z>BAKER_Z+.05){g.x=LANE_END_X;g.z=BAKER_Z;}
+      g.x=visit?(visitTray?tx:OVEN_STAND_X):jury?JURY_GUEST_X:s.station==='oven'?OVEN_STAND_X:s.station==='mix'?BOWL_X:tx;
       return g;
     }
-    if(!wasBaking.current){startAt.current.copy(at);wasBaking.current=true;}
+    if(!wasBaking.current){startX.current=at.x;wasBaking.current=true;}
     g.scripted=true;
-    const ovenAt=new THREE.Vector3(OVEN_X,0,standZ), trayAt=new THREE.Vector3(TRAY_POS[0],0,BAKER_Z);
-    const toOven:readonly [number,number][]=[[LANE_END_X,BAKER_Z],[LANE_END_X,standZ],[OVEN_X,standZ]];
-    const toTray:readonly [number,number][]=[[LANE_END_X,standZ],[LANE_END_X,BAKER_Z],[TRAY_POS[0],BAKER_Z]];
-    if(v<STEP.toOven)route(startAt.current,[[LANE_END_X,BAKER_Z],[LANE_END_X,standZ],[OVEN_X,nearZ]],v/STEP.toOven,g);
-    else if(v>=STEP.opened&&v<STEP.pickup)route(ovenAt,toTray,(v-STEP.opened)/(STEP.pickup-STEP.opened),g);
-    else if(v>=STEP.pickup&&v<STEP.arrive){route(trayAt,toOven,(v-STEP.pickup)/(STEP.arrive-STEP.pickup),g);g.carry=true;}
-    else if(v>=STEP.out&&v<STEP.down){route(ovenAt,toTray,(v-STEP.out)/(STEP.down-STEP.out),g);g.carry=true;}
-    else if(v>=STEP.down&&v<STEP.back)route(trayAt,toOven,(v-STEP.down)/(STEP.back-STEP.down),g);
-    else {
-      g.x=OVEN_X;g.z=nearZ+doorOpenAt(v)*(standZ-nearZ);g.face=Math.PI;
-      g.reach=(v>=STEP.arrive&&v<STEP.inside)||(v>=STEP.pull&&v<STEP.out);
-      if((v>=STEP.toOven&&v<STEP.opened)||(v>=STEP.inside&&v<STEP.shut)||(v>=STEP.reopen&&v<STEP.pull)||v>=STEP.back)g.grab=doorHandle;
-    }
+    // eased walk from x0 to x1 that ends a moment early, leaving time to turn before the hands are needed
+    const walk=(x0:number,x1:number,from:number,until:number,end:number)=>{
+      const u=Math.min(1,Math.max(0,(v-from)/(until-TURN_TIME-from))), e=u*u*(3-2*u);
+      g.x=x0+(x1-x0)*e;
+      g.face=u>=1||Math.abs(x1-x0)<.05?end:x1>x0?Math.PI/2:-Math.PI/2;
+    };
+    if(v<STEP.pickup)walk(startX.current,tx,0,STEP.pickup,0);
+    else if(v<STEP.arrive){walk(tx,OVEN_X,STEP.pickup,STEP.arrive,Math.PI);g.carry=true;}
+    else if(v<STEP.out){g.x=OVEN_X;g.face=Math.PI;g.reach=v<STEP.inside||v>=STEP.pull;}
+    else if(v<STEP.down){walk(OVEN_X,tx,STEP.out,STEP.down,0);g.carry=true;}
+    else g.x=tx;
     return g;
   };
   const host=visit&&k?KITCHEN_BAKER[k.id]:undefined;

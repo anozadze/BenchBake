@@ -66,7 +66,7 @@ export const WALK_SPEED = 2.2;
 export const CARRY_Y = 1.08;
 export const CARRY_Z = 0.58;
 const ARM_EASE = 10;
-const TURN_EASE = 12;
+const TURN_EASE = 8;
 export const STIR_RATE = 4;
 const DOWN = new THREE.Vector3(0, -1, 0);
 const aim = new THREE.Vector3();
@@ -95,15 +95,20 @@ export function Baker({ name = "baker", position = [0, 0, 0], rotationY = 0, apr
       const dx = to.x - g.position.x;
       const dz = to.z - g.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.02) {
-        const step = to.scripted ? dist : Math.min(dist, dt * to.speed);
+      if (to.scripted) {
+        // a choreographed walk: stand exactly where the script says and look where it says, so the figure never spins
+        walking = dist > 0.002;
+        g.position.x = to.x;
+        g.position.z = to.z;
+        heading = to.face;
+      } else if (dist > 0.02) {
+        const step = Math.min(dist, dt * to.speed);
         g.position.x += (dx / dist) * step;
         g.position.z += (dz / dist) * step;
         walking = true;
         heading = Math.atan2(dx, dz);
       } else heading = to.face;
     }
-    if (to?.scripted && to.grab) heading = to.face;
     const turn = heading - g.rotation.y;
     g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * TURN_EASE);
     const carry = !!to?.carry;
