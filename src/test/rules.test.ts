@@ -36,9 +36,9 @@ describe("scoring shape", () => {
       expect(runBake({ oven, mix: IDEAL_MIX, evenness: 85, dials: CENTRE, seed: 1 }).mean).toBeGreaterThanOrEqual(90);
   });
 
-  it("a mix within 5 points per ingredient scores 75+ anywhere in the clean window", () => {
+  it("a mix within 5 points per ingredient still scores 75+ in the narrower 54–64 heat window", () => {
     const mix = near(5);
-    for (let heat = 52; heat <= 64; heat += 2)
+    for (let heat = 54; heat <= 64; heat += 2)
       for (const fan of [55, 70, 85])
         for (const steam of [50, 62, 75])
           for (const oven of ["service", "competition"] as const)

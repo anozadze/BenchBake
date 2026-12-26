@@ -96,7 +96,7 @@ export type Screen =
   | "finale"
   | "end";
 export type Station = "mix" | "spread" | "oven" | "baking" | "result";
-export type Sheet = null | "notebook" | "baker" | "protocol" | "stamps";
+export type Sheet = null | "notebook" | "baker" | "protocol" | "stamps" | "lecture";
 
 /** A result pop-up: congratulations after a success, encouragement after a miss. */
 export interface Popup {

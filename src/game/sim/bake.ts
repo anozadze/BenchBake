@@ -66,7 +66,7 @@ export const SOGGY_RATE = 1.5;
 export const FAULT_RATE = 4; // points lost per doneness point outside the sweet spot
 export const FAULT_CAP = 60;
 /** Precision counts: inside the sweet spot every doneness point away from the ideal still costs this much. */
-export const FINE_RATE = 0.5;
+export const FINE_RATE = 0.4;
 /** The big oven's best steam setting, and the points lost per point of steam away from it. */
 export const STEAM_IDEAL = 64;
 export const STEAM_FINE = 0.25;
@@ -237,8 +237,8 @@ function judge(d: number, tol: number, cliff: number, crust: number, dry: number
   // no fault, but not spot on either: small losses for being a little off
   const fine = Math.min(Math.abs(d - DONENESS_IDEAL), tol) * FINE_RATE + steamOff;
   const options: Raw[] = [
-    { fault: "raw", penalty: under > 0 ? cliff + fine + under * FAULT_RATE : 0 },
-    { fault: "burnt", penalty: over > 0 ? cliff + fine + over * FAULT_RATE : 0 },
+    { fault: "raw", penalty: under > 0 ? cliff + under * FAULT_RATE : 0 },
+    { fault: "burnt", penalty: over > 0 ? cliff + over * FAULT_RATE : 0 },
     { fault: "crust", penalty: crust },
     { fault: "dry", penalty: dry },
     { fault: "soggy", penalty: soggy },

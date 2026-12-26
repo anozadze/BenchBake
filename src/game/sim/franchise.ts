@@ -248,12 +248,12 @@ export function certify(reference: Tray, trays: Tray[]): Certification {
   const reproducibility = count > 0 ? toScore(sum / count) : 0;
   const avg = trays.reduce((s, t) => s + t.mean, 0) / Math.max(1, trays.length);
   const fidelity = trays.length > 0 ? toScore(Math.abs(reference.mean - avg)) : 0;
-  const referenceOk = reference.mean >= WIN_BAR;
+  const referenceOk = reference.mean >= WIN_BAR && reference.robust;
   return {
     reproducibility,
     fidelity,
     referenceOk,
-    certified: referenceOk && reproducibility >= CERT_THRESHOLD && fidelity >= CERT_THRESHOLD,
+    certified: referenceOk && trays.length > 0 && trays.every(t => t.robust && t.mean >= WIN_BAR) && reproducibility >= CERT_THRESHOLD && fidelity >= CERT_THRESHOLD,
   };
 }
 
@@ -319,5 +319,5 @@ export function surpriseBake(mix: Mix, p: Protocol, season: number): FinaleResul
   const reference = homeBake(mix, p, season);
   const tray = kitchenBake(SURPRISE, mix, p, season);
   const fidelity = toScore(Math.abs(reference.mean - tray.mean));
-  return { tray, fidelity, passed: fidelity >= CERT_THRESHOLD };
+  return { tray, fidelity, passed: reference.robust && tray.robust && reference.mean >= WIN_BAR && tray.mean >= WIN_BAR && fidelity >= CERT_THRESHOLD };
 }

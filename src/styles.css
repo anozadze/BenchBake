@@ -384,3 +384,38 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
   .gameplay-tutorial .tutorial-progress{margin:12px 0 16px}
   .gameplay-tutorial h2{margin:12px 0}
 }
+
+/* Always-available lecture connection and evidence-led investigations */
+.why-btn{width:auto;border-radius:24px;padding:0 13px;display:flex;gap:6px;font-size:12px;font-weight:700}
+.lecture-lead{font-size:18px;font-weight:700;color:var(--bake-sage)}
+.lecture-notes article{border-top:1px solid var(--bake-line);margin-top:18px}
+.lecture-notes article p{font-size:14px}
+.lecture-notes .goal-box p{margin:8px 0 0}
+.investigate-summary{display:flex;align-items:center;gap:10px;padding:12px;margin:12px 0;background:var(--bake-cream);border:2px solid var(--bake-sage);border-radius:12px;color:var(--bake-ink)}
+.investigate-summary small{display:block;font-size:11px;line-height:1.4;margin-top:4px}
+.investigation{border:2px solid var(--bake-sage);border-radius:14px;padding:16px;background:var(--bake-cream);margin:18px 0}
+.investigation-heading{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;color:var(--bake-sage)}
+.investigation-heading h3{font-size:18px;margin:3px 0;color:var(--bake-ink)}
+.investigation-heading .eyebrow{font-size:8px;line-height:1.4;display:block}
+.investigation-heading strong{font-size:32px;text-align:center;line-height:1}
+.investigation-heading strong small{display:block;font-size:9px;margin-top:4px}
+.investigation>p{font-size:12px;margin:12px 0}
+.investigation .probes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.investigation .probes button{min-height:54px;border:1px solid var(--bake-line);border-radius:9px;padding:9px;background:var(--bake-card);color:var(--bake-ink);font-size:12px;font-weight:700;text-align:left}
+.investigation .probes small{display:block;font-size:10px;font-weight:400;margin-top:4px}
+.probe-result,.investigation-fix{margin-top:14px;border-top:1px solid var(--bake-line);padding-top:12px;font-size:13px}
+.probe-result p,.investigation-fix p{margin:8px 0 12px}
+.investigation-fix>b{display:flex;gap:5px;align-items:center;color:var(--bake-sage)}
+.investigation-fix .btn{width:100%;font-size:12px}
+.fix-applied{display:block;margin-top:9px;color:var(--bake-sage)}
+@media(max-width:600px){
+  .game-header{padding:12px;gap:5px}
+  .game-header nav{gap:5px}
+  .game-header .brand{font-size:19px;gap:6px}
+  .game-header .brand-icon{width:26px;height:31px}
+  .game-header .brand small{font-size:5px;letter-spacing:1px}
+  .game-header .icon-btn{width:32px;height:34px}
+  .game-header .why-btn{width:38px;height:38px;padding:3px;flex-direction:column;gap:0;font-size:8px}
+  .investigation{padding:12px}
+  .investigation-heading h3{font-size:16px}
+}
