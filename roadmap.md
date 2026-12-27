@@ -36,9 +36,9 @@ Verified: live theme switching, small bake → medium unlock, jury → map, four
 - [x] Restore refine action above round completion, including successful bakes
 - [x] Restore quick skippable gameplay tutorial on every new game; verify on phone and desktop
 
-- [ ] Smooth straight-line oven walk and automatic door, no extra opening/closing trips
-- [ ] Precision scoring, tray-average certification, preserve fragile-recipe exclusion
-- [ ] Prominent investigations with concrete protocol fixes
-- [ ] Persistent game-to-GDE lecture panel, phone and desktop checks
+- [x] Smooth straight-line oven walk and automatic door, no extra opening/closing trips
+- [x] Precision scoring, tray-average certification, preserve fragile-recipe exclusion
+- [x] Prominent investigations with concrete protocol fixes
+- [x] Persistent game-to-GDE lecture panel, phone and desktop checks
 
-- [ ] Upgrade the new-game tutorial to point out real interface controls step by step, using the owner’s screenshots
+- [x] Upgrade the new-game tutorial to point out real interface controls step by step, using the owner’s screenshots
