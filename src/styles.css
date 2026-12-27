@@ -447,14 +447,23 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
   .map-panel .action-row .btn{min-height:44px;padding:10px 14px}
   .game-shell.screen-map .world{top:150px;bottom:190px}
 }
-/* Phone map: compact bottom panel that always fits, no scrolling needed */
+/* Pins above the small map panel, but never over full-screen cards */
+.game-shell:has(.comparison-panel) .town-pins{display:none}
+
 @media(max-width:800px){
+  .screen-map .town-pins{z-index:15}
+  .game-shell:has(.comparison-panel) .town-pins{display:none}
   .map-panel{bottom:12px;padding:12px 14px;max-height:none}
   .map-panel>p{display:none}
   .map-panel .investigate-summary{display:none}
   .map-panel .action-row .btn{min-height:44px;padding:10px 14px}
   .screen-map .bottom-hint{display:none}
   .game-shell.screen-map .world{top:150px;bottom:180px}
-  .town-pins{z-index:15}
   .story-card,.play-panel{max-height:48dvh}
 }
+/* Audio settings sheet: volume sliders for music and sounds */
+.audio-settings{display:flex;flex-direction:column;gap:14px;margin-top:10px}
+.audio-settings label{display:flex;align-items:center;gap:10px;font-weight:700}
+.audio-settings label>span{display:flex;align-items:center;gap:6px;width:92px}
+.audio-settings input[type=range]{flex:1}
+.audio-settings b{width:48px;text-align:right;font-variant-numeric:tabular-nums}

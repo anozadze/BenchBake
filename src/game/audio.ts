@@ -35,13 +35,31 @@ let ctx: AudioContext | null = null;
 let effectsOn = false;
 let music: HTMLAudioElement | null = null;
 let musicOn = false;
+let musicVolume = 0.5;
+let soundVolume = 1;
+let master: GainNode | null = null;
 const buffers = new Map<Cue, Promise<AudioBuffer | null>>();
 
 export function setSoundEnabled(on: boolean) {
   effectsOn = on;
   if (!on || typeof AudioContext === "undefined") return;
   ctx ??= new AudioContext();
+  master ??= ctx.createGain();
+  master.gain.value = soundVolume;
+  master.connect(ctx.destination);
   void ctx.resume();
+}
+
+/** Live volume for the background music track (0..1, on top of MUSIC_GAIN). */
+export function setMusicVolume(v: number) {
+  musicVolume = v;
+  if (music) music.volume = MUSIC_GAIN * v;
+}
+
+/** Live volume for the sound effects (0..1, on the master effects gain). */
+export function setSoundVolume(v: number) {
+  soundVolume = v;
+  if (master) master.gain.value = v;
 }
 
 function startMusic() {
@@ -56,11 +74,11 @@ export function setMusicEnabled(on: boolean) {
     music?.pause();
     return;
   }
-  const url = urlOf("music.mp3");
+  const url = urlOf("music.wav");
   if (!music && url) {
     music = new Audio(url);
     music.loop = true;
-    music.volume = MUSIC_GAIN;
+    music.volume = MUSIC_GAIN * musicVolume;
   }
   startMusic();
 }
@@ -89,7 +107,7 @@ export function play(cue: Cue) {
     const gain = audio.createGain();
     gain.gain.value = CUE_GAINS[cue];
     source.buffer = buffer;
-    source.connect(gain).connect(audio.destination);
+    source.connect(gain).connect(master ?? audio.destination);
     source.start();
   });
 }

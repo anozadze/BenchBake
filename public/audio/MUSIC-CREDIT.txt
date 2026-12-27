@@ -1,0 +1,9 @@
+Background music: "Bakery Ragtime Stroll (Smoothed Lead)"
+Author/creator: MentalReflection90 (the BenchBake owner)
+Source: Google Flow Music (flowmusic.app), song b9fb9d09-8715-447e-9017-ee6634424cdc
+Generated with Google's Lyria model; carries Google's SynthID AI watermark (kept intact, as required).
+License: the creator grants BenchBake a perpetual, worldwide, royalty-free, non-exclusive
+license to embed and publicly redistribute this track as background music in the BenchBake
+game (free, non-commercial educational use). Recorded in DECISIONS.md (M11 music swap row).
+Format: transcoded to 22050 Hz 16-bit mono PCM WAV for universal browser decoding
+(original .m4a preserved by the owner); lazy-loaded only when sound is ON.

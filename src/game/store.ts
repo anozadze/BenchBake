@@ -96,7 +96,7 @@ export type Screen =
   | "finale"
   | "end";
 export type Station = "mix" | "spread" | "oven" | "baking" | "result";
-export type Sheet = null | "notebook" | "baker" | "protocol" | "stamps" | "lecture";
+export type Sheet = null | "notebook" | "baker" | "protocol" | "stamps" | "lecture" | "audio";
 
 /** A result pop-up: congratulations after a success, encouragement after a miss. */
 export interface Popup {
@@ -143,6 +143,8 @@ interface State {
   theme: ThemeId;
   sound: boolean;
   music: boolean;
+  musicVol: number;
+  soundVol: number;
   phase: 1 | 2;
   attempt: number;
   rs: RoundState;
@@ -182,6 +184,8 @@ interface Actions {
   setPlayerName: (name: string) => void;
   toggleSound: () => void;
   toggleMusic: () => void;
+  setMusicVol: (v: number) => void;
+  setSoundVol: (v: number) => void;
   newGame: () => void;
   beginRound: () => void;
   setOven: (oven: OvenKind) => void;
@@ -222,6 +226,8 @@ const initial: State = {
   theme: "clay",
   sound: false,
   music: false,
+  musicVol: 0.5,
+  soundVol: 1,
   phase: 1,
   attempt: 1,
   rs: freshRound(0),
@@ -277,6 +283,8 @@ export const useGame = create<State & Actions>()(
       },
       toggleSound: () => set({ sound: !get().sound }),
       toggleMusic: () => set({ music: !get().music }),
+      setMusicVol: (v) => set({ musicVol: v }),
+      setSoundVol: (v) => set({ soundVol: v }),
       setPlayerName: (name) => set({ playerName: name.slice(0, NAME_MAX) }),
       closePopup: () => {
         play("ui-click");
@@ -307,7 +315,7 @@ export const useGame = create<State & Actions>()(
         const before = get().recipe;
         const recipe = (before + 1 + Math.floor(Math.random() * (RECIPES.length - 1))) % RECIPES.length;
         setRecipe(recipe);
-        set({ ...initial, recipe, avatar: get().avatar, playerName: get().playerName, runName: genericName(), sheet: "baker", sound: get().sound, music: get().music, screen: "intro" });
+        set({ ...initial, recipe, avatar: get().avatar, playerName: get().playerName, runName: genericName(), sheet: "baker", sound: get().sound, music: get().music, musicVol: get().musicVol, soundVol: get().soundVol, screen: "intro" });
       },
       beginRound: () => {
         const { rs } = get();
