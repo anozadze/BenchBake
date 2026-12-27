@@ -434,3 +434,8 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
   .game-shell .guided-tour{left:12px;right:12px;bottom:12px;width:auto;max-height:265px;padding:15px}
   .game-shell .guided-tour .tutorial-nav{margin-bottom:0}
 }
+/* Phone: keep map labels visible above the bottom panel */
+@media(max-width:800px){
+  .town-pins{z-index:15}
+  .story-card,.play-panel{max-height:48dvh}
+}
