@@ -21,29 +21,23 @@ jobs:
       - name: Package static site
         run: |
           set +e
-          OUT=.output/public
-          if [ ! -d "$OUT" ]; then OUT=dist/client; fi
-          if [ ! -d "$OUT" ]; then OUT=dist; fi
+          HIT=$(find dist .output -name index.html -type f 2>/dev/null | head -1)
+          SHELL=$(find dist .output -name _shell.html -type f 2>/dev/null | head -1)
+          echo "index.html: $HIT ; _shell.html: $SHELL"
+          if [ -n "$HIT" ]; then OUT=$(dirname "$HIT")
+          elif [ -n "$SHELL" ]; then OUT=$(dirname "$SHELL"); cp "$SHELL" "$OUT/index.html"
+          else
+            OUT=.output/public
+            [ -d "$OUT" ] || OUT=dist
+            ENTRY=$(cd "$OUT" 2>/dev/null && ls assets/index-*.js 2>/dev/null | head -1)
+            {
+              echo '<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>BenchBake</title></head>'
+              echo "<body><script type=\"module\" src=\"/reproducible-gas-diffusion-bakes/assets/$ENTRY\"></script></body></html>"
+            } > "$OUT/index.html"
+          fi
           echo "OUT=$OUT" >> "$GITHUB_ENV"
-          echo "packaging from $OUT"
-          cd "$OUT"
-          ENTRY=$(ls assets/index-*.js 2>/dev/null | head -1)
-          CSS=$(ls assets/*.css 2>/dev/null | head -1)
-          echo "entry=$ENTRY css=$CSS"
-          BASE=/reproducible-gas-diffusion-bakes
-          {
-            echo '<!doctype html><html lang="en"><head>'
-            echo '<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>'
-            echo '<title>BenchBake · A good bake is no accident</title>'
-            echo '<link rel="icon" href="'$BASE'/favicon.svg" type="image/svg+xml"/>'
-            echo '<link rel="manifest" href="'$BASE'/manifest.webmanifest"/>'
-            if [ -n "$CSS" ]; then echo '<link rel="stylesheet" href="'$BASE'/assets/'$CSS'"/>'; fi
-            echo '</head><body><div id="root"></div>'
-            echo '<script type="module" src="'$BASE'/assets/'$ENTRY'"></script>'
-            echo '</body></html>'
-          } > index.html
-          cp index.html 404.html
-          ls -la
+          cp "$OUT/index.html" "$OUT/404.html"
+          ls -la "$OUT"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
