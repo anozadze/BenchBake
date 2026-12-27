@@ -493,3 +493,9 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
 /* Baker name lock: the input freezes while a run is active */
 .avatar-name.is-locked input{background:var(--bake-cream);color:var(--bake-muted);cursor:not-allowed}
 .avatar-name.is-locked small{color:var(--bake-orange)}
+
+/* Audio menu: on/off switches beside the volume sliders (owner: toggles live IN this menu) */
+.audio-row{display:flex;align-items:center;gap:12px}
+.audio-row label{flex:1}
+.toggle-pill{min-width:58px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--bake-line);background:var(--bake-card);color:var(--bake-ink);font-weight:700;font-size:12px;letter-spacing:.4px}
+.toggle-pill.on{background:var(--bake-orange);border-color:var(--bake-orange);color:#fff8ed}
