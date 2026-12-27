@@ -3,8 +3,7 @@
  * music track far underneath. Effects and music have separate switches, both off by default,
  * and nothing is downloaded until its switch is on.
  */
-const urls = import.meta.glob<string>("../assets/audio/*.asset.json", { eager: true, import: "url" });
-const urlOf = (file: string) => urls[`../assets/audio/${file}.asset.json`];
+const urlOf = (file: string) => `${import.meta.env.BASE_URL}audio/${file}`;
 
 export const CUE_GAINS = {
   "ui-tick": 0.35,
