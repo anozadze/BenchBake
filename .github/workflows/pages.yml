@@ -15,6 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch audio assets
+        run: |
+          mkdir -p public/audio
+          for f in src/assets/audio/*.asset.json; do
+            url=$(jq -r .url "$f"); name=$(jq -r .original_filename "$f")
+            curl -sfL "https://8abe6e6c-03f4-4016-befe-dcb549e4ba28.lovableproject.com$url" -o "public/audio/$name"
+          done
+          ls -la public/audio
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx vite build --base=/reproducible-gas-diffusion-bakes/
