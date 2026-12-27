@@ -419,3 +419,18 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
   .investigation{padding:12px}
   .investigation-heading h3{font-size:16px}
 }
+
+/* Guided tour: real controls remain visible, but preview actions cannot spend time or change the recipe. */
+.tour-spotlight{position:fixed;z-index:45;border-radius:12px;border:3px solid var(--bake-orange);box-shadow:0 0 0 3000px #241b14a6;pointer-events:none}
+.game-shell .guided-tour{position:fixed;z-index:46;left:24px;right:auto;top:auto;bottom:24px;width:380px;padding:18px;max-height:310px;overflow:auto;box-shadow:0 10px 40px #0004}
+.game-shell .guided-tour h2{font-size:23px;margin:10px 0}
+.game-shell .guided-tour p{font-size:12px;line-height:1.5;margin:10px 0}
+.guided-tour .tutorial-progress{margin:10px 0;height:4px}
+.tour-preview-label{display:block;font-size:10px;color:var(--bake-muted)}
+.game-shell .guided-tour .tutorial-nav{margin-top:12px;position:static;padding:0;background:none}
+@media(max-width:900px){
+  .screen-intro:has(.guided-tour) .world{display:none}
+  .game-shell.screen-intro .tour-interface .play-panel{top:80px;bottom:290px;overflow:auto;scroll-padding:12px}
+  .game-shell .guided-tour{left:12px;right:12px;bottom:12px;width:auto;max-height:265px;padding:15px}
+  .game-shell .guided-tour .tutorial-nav{margin-bottom:0}
+}

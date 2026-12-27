@@ -40,3 +40,5 @@ Verified: live theme switching, small bake → medium unlock, jury → map, four
 - [ ] Precision scoring, tray-average certification, preserve fragile-recipe exclusion
 - [ ] Prominent investigations with concrete protocol fixes
 - [ ] Persistent game-to-GDE lecture panel, phone and desktop checks
+
+- [ ] Upgrade the new-game tutorial to point out real interface controls step by step, using the owner’s screenshots

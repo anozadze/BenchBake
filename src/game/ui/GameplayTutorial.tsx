@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useGame } from "../store";
+import { runBake } from "../sim/bake";
 import { ArrowRight, Award, BookOpen, ChefHat, ChevronLeft, Droplets, Flame, Map, NotebookPen, RotateCcw, Timer, Volume2 } from "lucide-react";
 import { OVEN_COST, minutes } from "../sim/campaign";
 import { IngredientIcon } from "./IngredientIcon";
@@ -19,24 +21,63 @@ const STEPS = [
   { icon: Volume2, title: "Make the kitchen yours", body: "The Why? button connects the game to the GDE lecture throughout your game. The hat button changes your baker and name. Music and sound effects have separate on/off buttons. The BenchBake logo takes you to the landing page; Continue resumes your game.", tip: "You are ready. Experiment → observe → refine. There is no rush between bakes." },
 ] as const;
 
-export function GameplayTutorial({ onFinish }: { onFinish: () => void }) {
+const TOUR_TARGETS = [
+  '[data-tour="ingredients"]','[data-tour="ingredients"]','[data-tour="time"]','[data-tour="ovens"]',
+  '.spread-meter','.dials','.score-title','[data-tour="refine"]','.jury-btn','.investigation-heading','.game-header nav',
+] as const;
+
+export function GameplayTutorial({ onFinish, guided = false, onStep }: { onFinish: () => void; guided?: boolean; onStep?: (step: number) => void }) {
   const [index, setIndex] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const initial = useRef(useGame.getState());
+  const [rect, setRect] = useState<{left:number;top:number;width:number;height:number}|null>(null);
+  useEffect(() => {
+    if (!guided) return;
+    return () => {
+      const s = initial.current;
+      useGame.setState({oven:s.oven, station:s.station, lastTray:s.lastTray, rs:s.rs});
+    };
+  }, [guided]);
+  useEffect(() => {
+    if (!guided) return;
+    onStep?.(index);
+    const s = initial.current;
+    useGame.setState({
+      oven:index < 4 ? "test" : index === 5 ? "competition" : "service",
+      station:index === 4 ? "spread" : index === 5 ? "oven" : index === 6 || index === 7 ? "result" : "mix",
+      lastTray:index === 6 || index === 7 ? runBake({oven:"service",mix:s.mix,evenness:90,dials:{heat:60,fan:70,steam:60},seed:1}) : null,
+      rs:index === 8 ? {...s.rs,round:2} : s.rs,
+    });
+    setRect(null);
+    let observer: ResizeObserver | undefined;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(TOUR_TARGETS[index] ?? "");
+      if (!target) return;
+      target.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+      const measure = () => {
+        const b=target.getBoundingClientRect();
+        setRect({left:b.left-5,top:b.top-5,width:b.width+10,height:b.height+10});
+      };
+      measure();
+      observer=new ResizeObserver(measure);observer.observe(target);
+    });
+    return () => {cancelAnimationFrame(frame);observer?.disconnect();};
+  }, [guided,index,onStep]);
   const step = STEPS[index]!;
   const Icon = step.icon;
   const last = index === STEPS.length - 1;
   useEffect(() => { heading.current?.focus(); }, [index]);
-  return <section className="story-card gameplay-tutorial" aria-label="Gameplay tutorial" onKeyDown={e => {
+  return <>{guided && <div className="tour-spotlight" aria-hidden="true" style={rect ? {...rect} : {inset:0}}/>}<section className={`story-card gameplay-tutorial ${guided ? "guided-tour" : ""}`} aria-label="Gameplay tutorial" onKeyDown={e => {
     if (e.key === "Escape") { e.preventDefault(); onFinish(); }
   }}>
     <div className="tutorial-top"><span className="eyebrow">HOW TO PLAY · {index + 1}/{STEPS.length}</span><button className="text-btn" onClick={onFinish}>Skip tutorial</button></div>
     <div className="tutorial-progress" aria-hidden="true"><i style={{ width: `${(index + 1) / STEPS.length * 100}%` }}/></div>
-    <div className="tutorial-icon" aria-hidden="true"><Icon size={30}/></div>
+    {!guided && <div className="tutorial-icon" aria-hidden="true"><Icon size={30}/></div>}
     <h2 ref={heading} tabIndex={-1}>{step.title}</h2>
     <p>{step.body}</p>
-    {index === 1 && <div className="tutorial-ingredients" aria-hidden="true">{(["chocolate", "flour", "eggs", "butter"] as const).map(kind => <span key={kind}><IngredientIcon kind={kind}/>{kind}</span>)}</div>}
-    {(index === 2 || index === 3) && <div className="tutorial-costs">{(["test", "service", "competition"] as const).map(oven => <div key={oven}><span>{oven}</span><b>{minutes(OVEN_COST[oven])}<small> min / bake</small></b></div>)}</div>}
-    <div className="goal-box">{step.tip}</div>
+    {!guided && index === 1 && <div className="tutorial-ingredients" aria-hidden="true">{(["chocolate", "flour", "eggs", "butter"] as const).map(kind => <span key={kind}><IngredientIcon kind={kind}/>{kind}</span>)}</div>}
+    {!guided && (index === 2 || index === 3) && <div className="tutorial-costs">{(["test", "service", "competition"] as const).map(oven => <div key={oven}><span>{oven}</span><b>{minutes(OVEN_COST[oven])}<small> min / bake</small></b></div>)}</div>}
+    {!guided && <div className="goal-box">{step.tip}</div>}{guided && <small className="tour-preview-label">Interface preview · no oven time is spent. Use Next to move through the controls.</small>}
     <div className="tutorial-nav"><button className="btn secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}><ChevronLeft size={16}/>Back</button><button className="btn" onClick={() => last ? onFinish() : setIndex(index + 1)}>{last ? "Let’s bake" : "Next"}<ArrowRight size={16}/></button></div>
-  </section>;
+  </section></>;
 }

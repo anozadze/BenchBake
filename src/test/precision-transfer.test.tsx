@@ -5,6 +5,7 @@ import { certify, KITCHENS } from "@/game/sim/franchise";
 import { useGame } from "@/game/store";
 import { Investigation } from "@/game/ui/Investigation";
 import { LectureNotes } from "@/game/ui/LectureNotes";
+import { GameplayTutorial } from "@/game/ui/GameplayTutorial";
 
 afterEach(() => { cleanup(); setRecipe(0); });
 const bake = (heat = 60, fan = 80, steam = 64) => runBake({ oven: "competition", mix: idealMix(), evenness: 100, dials: { heat, fan, steam }, seed: 1 });
@@ -72,5 +73,38 @@ describe("evidence-led investigations", () => {
     expect(useGame.getState().mix).toEqual(before.mix);
     expect(useGame.getState().rs).toEqual(before.rs);
     expect(useGame.getState().screen).toBe(before.screen);
+  });
+});
+
+
+describe("guided interface preview", () => {
+  it("shows the different stations and restores the round, recipe and oven after completing the tour", () => {
+    useGame.getState().newGame();
+    useGame.getState().setSheet(null);
+    const before=useGame.getState();
+    const view=render(<GameplayTutorial guided onFinish={() => useGame.getState().go("roundIntro")}/>);
+    for(let i=0;i<10;i++)fireEvent.click(screen.getByRole("button",{name:"Next"}));
+    fireEvent.click(screen.getByRole("button",{name:"Let’s bake"}));
+    view.unmount();
+    const after=useGame.getState();
+    expect(after.screen).toBe("roundIntro");
+    expect(after.rs).toEqual(before.rs);
+    expect(after.mix).toEqual(before.mix);
+    expect(after.dials).toEqual(before.dials);
+    expect(after.oven).toEqual(before.oven);
+    expect(after.station).toBe("mix");
+    expect(after.lastTray).toBeNull();
+  });
+  it("skipping from the tray-preview step spends no time and restores the chosen oven", () => {
+    useGame.getState().newGame();
+    const before=useGame.getState();
+    const view=render(<GameplayTutorial guided onFinish={() => useGame.getState().go("roundIntro")}/>);
+    for(let i=0;i<6;i++)fireEvent.click(screen.getByRole("button",{name:"Next"}));
+    expect(useGame.getState().lastTray).not.toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Skip tutorial"}));
+    view.unmount();
+    expect(useGame.getState().rs).toEqual(before.rs);
+    expect(useGame.getState().oven).toBe(before.oven);
+    expect(useGame.getState().lastTray).toBeNull();
   });
 });
