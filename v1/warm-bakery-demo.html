@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warm Bakery — flat-2D direction demo (BenchBake)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* palette extracted from the owner's inspiration image + game tokens */
+    --amber:#f0c070; --orange:#e07000; --shade:#c05000; --deep:#8a3d08;
+    --cream:#f7ead0; --cream-soft:#f0e0b0; --paper:#fdf6e9;
+    --choc:#5b3a1e; --cocoa:#7a5230; --ink:#202020; --outline:#3a2414;
+    --good:#7fb069; --shadow:0 10px 24px rgba(90,55,20,.14), 0 2px 6px rgba(90,55,20,.10);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:'Lexend',system-ui,Segoe UI,sans-serif; color:var(--choc);
+    background:
+      radial-gradient(1200px 500px at 50% -100px, #fbe8c8 0%, transparent 60%),
+      repeating-linear-gradient(0deg, #f3e3c6 0 46px, #f0dfbf 46px 48px);
+    min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:20px 12px 48px;
+  }
+  .note{max-width:760px;text-align:center;color:var(--cocoa);font-size:14px;margin:0 0 14px}
+  .note b{color:var(--choc)}
+  /* ---------- phone frame ---------- */
+  .phone{
+    width:min(420px, 100%); background:var(--paper); border-radius:28px; overflow:hidden;
+    box-shadow:0 24px 60px rgba(80,45,10,.25), 0 4px 12px rgba(80,45,10,.15);
+    border:1px solid #eadfc4; display:flex; flex-direction:column;
+  }
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex; align-items:center; gap:10px; padding:12px 16px;
+    background:linear-gradient(180deg,#fbe3b7,#f8d9a0); border-bottom:2px solid #eed9ae;
+  }
+  .logo{width:34px;height:34px;flex:none}
+  .brand{font-weight:800;font-size:17px;letter-spacing:.2px}
+  .ctx{font-size:11.5px;color:var(--cocoa);line-height:1.25}
+  .timer{
+    margin-left:auto;background:var(--choc);color:#fff7e8;font-weight:800;font-size:15px;
+    padding:7px 13px;border-radius:999px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25);
+  }
+  /* ---------- tabs ---------- */
+  .tabs{display:flex;gap:6px;padding:10px 12px 0;background:var(--paper)}
+  .tab{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:600;
+    color:var(--cocoa);padding:8px 4px;border-radius:14px;border:2px solid transparent;
+  }
+  .tab svg{width:26px;height:26px}
+  .tab.on{background:#fff4dc;border-color:#ecd7ac;color:var(--choc);box-shadow:var(--shadow)}
+  /* ---------- hint bar ---------- */
+  .hint{
+    margin:10px 12px 0;display:flex;gap:9px;align-items:flex-start;
+    background:#fff7e6;border:1.5px dashed #e7cf9d;border-radius:14px;padding:9px 12px;font-size:12.5px;color:var(--cocoa);
+  }
+  .hint .bulb{width:20px;height:20px;flex:none;margin-top:1px}
+  /* ---------- scene ---------- */
+  .scene{padding:10px 12px 4px;position:relative}
+  .panel{
+    background:#fffaf0;border:1.5px solid #f0e2c2;border-radius:18px;box-shadow:var(--shadow);
+    padding:14px 16px;margin-bottom:10px;
+  }
+  h2{margin:0 0 2px;font-size:17px;font-weight:800}
+  .sub{font-size:12px;color:var(--cocoa);margin:0 0 10px}
+  /* sliders */
+  .row{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .row .ic{width:26px;height:26px;flex:none}
+  .row .name{font-size:13px;font-weight:600;width:92px}
+  .row .why{display:block;font-size:10.5px;color:var(--cocoa);font-weight:400}
+  .track{flex:1;height:10px;border-radius:999px;background:#f1e3c6;box-shadow:inset 0 1px 3px rgba(120,80,30,.25);position:relative}
+  .fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:linear-gradient(90deg,var(--amber),var(--orange))}
+  .knob{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--orange);transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(90,50,10,.35)}
+  .val{width:30px;text-align:right;font-weight:800;font-size:13px;color:var(--deep)}
+  /* illustration strip (the flat-2D bakery) */
+  .art{
+    border-radius:18px;overflow:hidden;box-shadow:var(--shadow);border:1.5px solid #f0e2c2;margin-bottom:10px;
+  }
+  .art svg{display:block;width:100%;height:auto}
+  /* comment + jury */
+  .comment{display:flex;gap:10px;align-items:flex-start}
+  .comment .face{width:34px;height:34px;flex:none}
+  .comment p{margin:0;font-size:12.5px;line-height:1.45;color:var(--choc)}
+  .comment .who{font-size:10.5px;color:var(--cocoa)}
+  .jury{display:flex;align-items:center;gap:12px}
+  .big{font-size:30px;font-weight:800;color:var(--deep)}
+  .jury .lbl{font-size:11px;color:var(--cocoa)}
+  .cta{
+    display:block;width:100%;text-align:center;background:linear-gradient(180deg,var(--orange),var(--shade));
+    color:#fff7e8;font-weight:800;font-size:15px;border:none;border-radius:16px;padding:13px;
+    box-shadow:0 4px 0 var(--deep), 0 8px 18px rgba(150,70,0,.30);margin:2px 0 14px;cursor:pointer;
+  }
+  .cta:active{transform:translateY(2px);box-shadow:0 2px 0 var(--deep)}
+  .foot{font-size:11.5px;color:var(--cocoa);max-width:760px;text-align:center;margin-top:14px}
+</style>
+</head>
+<body>
+
+<p class="note"><b>Warm Bakery</b> — flat-2D direction demo for BenchBake. Same game, same layout, same content — new skin:
+smooth shapes, warm extracted palette, soft shadows, gentle depth. Compare with the pixel look.</p>
+
+<div class="phone">
+
+  <div class="topbar">
+    <svg class="logo" viewBox="0 0 34 34"><rect x="2" y="6" width="30" height="22" rx="7" fill="#e07000"/><rect x="6" y="10" width="22" height="14" rx="5" fill="#f0c070"/><circle cx="12" cy="17" r="3.4" fill="#5b3a1e"/><circle cx="21" cy="17" r="3.4" fill="#5b3a1e"/><rect x="13" y="2" width="8" height="4" rx="2" fill="#c05000"/></svg>
+    <div>
+      <div class="brand">BenchBake</div>
+      <div class="ctx">Kitchen session · Qualifier 1<br>all three ovens unlocked</div>
+    </div>
+    <div class="timer">02:30</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on">
+      <svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="10" fill="#f0c070" stroke="#c05000" stroke-width="2"/><path d="M8 15c2 2 8 2 10 0" stroke="#5b3a1e" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="10" cy="11" r="1.3" fill="#5b3a1e"/><circle cx="16" cy="11" r="1.3" fill="#5b3a1e"/></svg>
+      Bakery
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 26 26"><rect x="4" y="6" width="18" height="15" rx="4" fill="#e8e2d4" stroke="#a89a80" stroke-width="2"/><rect x="8" y="10" width="10" height="7" rx="2" fill="#f7b84a"/><path d="M4 21h18" stroke="#a89a80" stroke-width="2"/></svg>
+      Ovens
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 26 26"><rect x="3" y="3" width="20" height="20" rx="5" fill="#fff4dc" stroke="#c05000" stroke-width="2"/><circle cx="9" cy="9" r="2" fill="#e07000"/><circle cx="17" cy="9" r="2" fill="#7fb069"/><circle cx="9" cy="17" r="2" fill="#7fb069"/><circle cx="17" cy="17" r="2" fill="#e07000"/></svg>
+      Tasting Map
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 26 26"><circle cx="13" cy="10" r="7" fill="#f0c070" stroke="#c05000" stroke-width="2"/><path d="M13 6l1.4 2.6 2.9.4-2.1 2 .5 2.9-2.7-1.4-2.7 1.4.5-2.9-2.1-2 2.9-.4z" fill="#c05000"/><path d="M8 20l2 4 3-3 3 3 2-4" fill="none" stroke="#c05000" stroke-width="2" stroke-linejoin="round"/></svg>
+      Scoreboard
+    </div>
+  </div>
+
+  <div class="hint">
+    <svg class="bulb" viewBox="0 0 20 20"><circle cx="10" cy="8" r="6" fill="#f7d774"/><rect x="7.5" y="13.5" width="5" height="4" rx="1.5" fill="#c05000"/></svg>
+    <span><b>Next step:</b> tune your mix below, then visit an oven. All three are unlocked — you can bake in several at once.</span>
+  </div>
+
+  <div class="scene">
+
+    <!-- flat-2D bakery illustration: layered shelves, jars, oven with glowing window, baker -->
+    <div class="art">
+      <svg viewBox="0 0 396 168" role="img" aria-label="The bakery: shelves with ingredients, a warm oven, the baker">
+        <!-- wall -->
+        <rect width="396" height="168" fill="#f6e7c8"/>
+        <rect width="396" height="168" fill="url(#g)" opacity=".5"/>
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff3da"/><stop offset="1" stop-color="#eedbb5"/>
+          </linearGradient>
+          <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffd98a"/><stop offset="1" stop-color="#f2a24b"/>
+          </linearGradient>
+        </defs>
+        <!-- shelf + jars -->
+        <rect x="24" y="34" width="120" height="7" rx="3.5" fill="#c98a4b"/>
+        <rect x="30" y="12" width="16" height="22" rx="4" fill="#fff" stroke="#c05000" stroke-width="2"/>
+        <rect x="52" y="16" width="14" height="18" rx="4" fill="#fbe3b7" stroke="#c05000" stroke-width="2"/>
+        <rect x="72" y="10" width="18" height="24" rx="5" fill="#fff" stroke="#c05000" stroke-width="2"/>
+        <path d="M96 34c0-8 10-8 10 0" fill="#7fb069"/>
+        <!-- hanging spoons -->
+        <g stroke="#8a7a63" stroke-width="2.5" stroke-linecap="round">
+          <line x1="150" y1="8" x2="150" y2="30"/><ellipse cx="150" cy="36" rx="5" ry="7" fill="#a89a80"/>
+          <line x1="164" y1="8" x2="164" y2="26"/><ellipse cx="164" cy="32" rx="5" ry="7" fill="#a89a80"/>
+        </g>
+        <!-- oven -->
+        <rect x="196" y="52" width="120" height="98" rx="12" fill="#8d8d95"/>
+        <rect x="196" y="52" width="120" height="98" rx="12" fill="none" stroke="#5f5f68" stroke-width="2.5"/>
+        <rect x="210" y="72" width="92" height="56" rx="8" fill="url(#glow)" stroke="#4c4c55" stroke-width="3"/>
+        <rect x="218" y="80" width="34" height="40" rx="4" fill="#e8933f" opacity=".8"/>
+        <rect x="258" y="80" width="36" height="40" rx="4" fill="#d9772f" opacity=".8"/>
+        <!-- tray with brownies in the window -->
+        <rect x="222" y="96" width="30" height="18" rx="3" fill="#5b3a1e"/>
+        <rect x="264" y="96" width="30" height="18" rx="3" fill="#4a2f18"/>
+        <circle cx="237" cy="105" r="3" fill="#2f1e0f"/><circle cx="279" cy="105" r="3" fill="#2f1e0f"/>
+        <!-- knobs -->
+        <circle cx="222" cy="140" r="5" fill="#d7d7dc"/><circle cx="240" cy="140" r="5" fill="#d7d7dc"/><circle cx="258" cy="140" r="5" fill="#d7d7dc"/>
+        <!-- steam -->
+        <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".75">
+          <path d="M232 66c3-4-3-7 0-11"/><path d="M246 64c3-4-3-7 0-11"/><path d="M260 66c3-4-3-7 0-11"/>
+        </g>
+        <!-- baker -->
+        <g>
+          <rect x="330" y="30" width="26" height="16" rx="5" fill="#fff" stroke="#d8cbb0" stroke-width="2"/>
+          <rect x="333" y="26" width="20" height="7" rx="3.5" fill="#fff"/>
+          <circle cx="343" cy="58" r="13" fill="#f2b98a"/>
+          <path d="M331 54c1-6 8-9 12-9 6 0 11 3 12 8-3-2-6-3-12-3s-9 2-12 4z" fill="#8a5a2b"/>
+          <circle cx="339" cy="59" r="1.6" fill="#202020"/><circle cx="347" cy="59" r="1.6" fill="#202020"/>
+          <path d="M339 64c2.5 2.5 5.5 2.5 8 0" stroke="#202020" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          <path d="M330 76c4-6 22-6 26 0l4 40h-34z" fill="#3f7f8c"/>
+          <path d="M336 80h14v30c0 4-14 4-14 0z" fill="#fff"/>
+          <rect x="352" y="86" width="22" height="10" rx="5" fill="#f2b98a" transform="rotate(-28 352 86)"/>
+          <rect x="316" y="84" width="20" height="10" rx="5" fill="#f2b98a" transform="rotate(24 326 89)"/>
+        </g>
+        <!-- counter + ingredients -->
+        <rect y="150" width="396" height="18" fill="#d9a55f"/>
+        <rect y="150" width="396" height="4" fill="#c08a44"/>
+        <circle cx="30" cy="146" r="9" fill="#e05a3a"/><path d="M27 137c1-3 5-3 6 0" stroke="#4c7f3f" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <rect x="52" y="134" width="18" height="14" rx="3" fill="#f3b13c" transform="rotate(-8 61 141)"/>
+        <ellipse cx="96" cy="144" rx="12" ry="7" fill="#e8933f"/><path d="M90 140l12-5" stroke="#fff" stroke-width="2" opacity=".6"/>
+        <!-- vignette for gentle depth -->
+        <rect width="396" height="168" fill="url(#v)"/>
+        <defs>
+          <radialGradient id="v" cx=".5" cy=".42" r=".85">
+            <stop offset=".62" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#5b3a1e" stop-opacity=".14"/>
+          </radialGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <h2>Today's mix</h2>
+      <p class="sub">Small nudges matter — the ovens are honest.</p>
+      <div class="row">
+        <svg class="ic" viewBox="0 0 26 26"><rect x="3" y="6" width="20" height="14" rx="3" fill="#5b3a1e"/><rect x="3" y="10" width="20" height="2" fill="#3f2812"/></svg>
+        <div class="name">Chocolate<span class="why">Richness — the star of the mix</span></div>
+        <div class="track"><div class="fill" style="width:40%"></div><div class="knob" style="left:40%"></div></div>
+        <div class="val">40</div>
+      </div>
+      <div class="row">
+        <svg class="ic" viewBox="0 0 26 26"><path d="M6 9h14l-2 12H8z" fill="#f7ead0" stroke="#c9a86a" stroke-width="2"/><circle cx="13" cy="6" r="2.4" fill="#fff" stroke="#c9a86a" stroke-width="1.6"/></svg>
+        <div class="name">Flour<span class="why">Structure — keeps it together</span></div>
+        <div class="track"><div class="fill" style="width:35%"></div><div class="knob" style="left:35%"></div></div>
+        <div class="val">35</div>
+      </div>
+      <div class="row">
+        <svg class="ic" viewBox="0 0 26 26"><rect x="3" y="10" width="12" height="9" rx="2.5" fill="#f7d774" stroke="#c9a24b" stroke-width="1.8"/><circle cx="19" cy="14" r="4.4" fill="#fff" stroke="#c9a24b" stroke-width="1.8"/><circle cx="19" cy="14" r="1.9" fill="#f2a24b"/></svg>
+        <div class="name">Butter &amp; eggs<span class="why">Moisture — binds everything</span></div>
+        <div class="track"><div class="fill" style="width:25%"></div><div class="knob" style="left:25%"></div></div>
+        <div class="val">25</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="comment">
+        <svg class="face" viewBox="0 0 34 34"><circle cx="17" cy="17" r="15" fill="#f6dcb8" stroke="#c9a86a" stroke-width="2"/><circle cx="12.5" cy="15" r="1.6" fill="#202020"/><circle cx="21.5" cy="15" r="1.6" fill="#202020"/><path d="M12 21c3 3 7 3 10 0" stroke="#202020" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="9" y="4" width="16" height="8" rx="3" fill="#fff" stroke="#d8cbb0" stroke-width="1.6"/></svg>
+        <div>
+          <p>“The middle baked through nicely — your butter blend did its job. The edges caught a bit more heat than I'd like.”</p>
+          <div class="who">Service oven staff · tray just landed</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel jury">
+      <svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="#fff4dc" stroke="#c05000" stroke-width="2.5"/><path d="M20 10l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#e07000"/></svg>
+      <div class="big">72<span style="font-size:14px;color:var(--cocoa)">/100</span></div>
+      <div class="lbl">Last jury score — Qualifier 1<br>“A confident, balanced tray.”</div>
+    </div>
+
+    <button class="cta">Bake a test piece · 10s</button>
+  </div>
+</div>
+
+<p class="foot">Direction probe only — not a spec. On confirmation, the M12 re-skin session applies this
+language to every scene (Warm Bakery: flat 2D, extracted palette, Lexend, soft depth).
+Concepts, layout and content stay exactly as they are.</p>
+
+</body>
+</html>
