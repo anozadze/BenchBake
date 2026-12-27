@@ -142,6 +142,8 @@ interface State {
   music: boolean;
   musicVol: number;
   soundVol: number;
+  /** Total oven time used in Phase 1 (game-minute units; the Phase 1 tie-break). */
+  timeUsed: number;
   phase: 1 | 2;
   attempt: number;
   rs: RoundState;
@@ -238,6 +240,7 @@ const initial: State = {
   music: false,
   musicVol: 0.5,
   soundVol: 1,
+  timeUsed: 0,
   phase: 1,
   attempt: 1,
   rs: freshRound(0),
@@ -279,9 +282,15 @@ const defaultOven = (_round: number): OvenKind => "test";
  * run's baker name (the owner's name lock: one name for both phases). Never
  * awaited in the game path — a slow or absent cloud must never block play.
  */
-const submitToBoard = (s: State, phase: ScorePhase, score: number, certified = false) => {
+const submitToBoard = (
+  s: State,
+  phase: ScorePhase,
+  score: number,
+  certified = false,
+  extra: { timeUsed?: number; repro?: number } = {},
+) => {
   const name = bakerName(s);
-  void submitScore({ phase, name, score, attempts: s.attempt, certified }).then((ok) => {
+  void submitScore({ phase, name, score, attempts: s.attempt, certified, ...extra }).then((ok) => {
     if (ok) useGame.setState({ lastSubmitted: { phase, name, score: Math.round(score) } });
   });
 };
@@ -306,7 +315,13 @@ export const useGame = create<State & Actions>()(
       go: (screen) => {
         const s = get();
         // the only route into "end" is the passed grand final: submit the Phase 2 score once
-        if (screen === "end" && s.finale?.passed) submitToBoard(s, "phase2", s.finale.fidelity, true);
+        if (screen === "end" && s.finale?.passed) {
+          // Owner ranking: Phase 2 rows carry the mean reproducibility of the
+          // franchise comparisons as the tie-break behind the final fidelity.
+          const certs = s.results.map((r) => r.cert?.reproducibility).filter((v): v is number => typeof v === "number");
+          const repro = certs.length > 0 ? Math.round(certs.reduce((a, v) => a + v, 0) / certs.length) : undefined;
+          submitToBoard(s, "phase2", s.finale.fidelity, true, repro === undefined ? {} : { repro });
+        }
         set({ screen, sheet: null });
       },
       goTitle: () => {
@@ -398,7 +413,9 @@ export const useGame = create<State & Actions>()(
         const evenness = s.oven === "test" ? 100 : (s.evenness ?? 50);
         const tray = runBake({ oven: s.oven, mix: s.mix, evenness, dials: s.dials, seed: bakeSeed(s.attempt, s.rs) });
         play("oven-start");
-        set({ lastTray: tray, station: "baking", bakeStart: Date.now(), selectedPiece: null });
+        // Phase-1 leaderboard tie-break: every bake spends oven time (bench tinkering is free, like the round itself).
+        const spent = s.bench ? s.timeUsed : s.timeUsed + OVEN_COST[s.oven];
+        set({ lastTray: tray, station: "baking", bakeStart: Date.now(), selectedPiece: null, timeUsed: spent });
       },
       finishBake: () => {
         const s = get();
@@ -480,7 +497,7 @@ export const useGame = create<State & Actions>()(
             });
           } else {
             // Phase 1 complete: the run's jury score goes to the cloud board (fire-and-forget)
-            submitToBoard(s, "phase1", Math.round(s.jury.mean));
+            submitToBoard(s, "phase1", Math.round(s.jury.mean), false, { timeUsed: s.timeUsed });
             set({
               screen: "phase2Intro",
               popup: {

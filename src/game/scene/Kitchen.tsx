@@ -30,6 +30,7 @@ const OVEN_STAND_X = 1.45;
 const VISITOR_X = -1.9; // where the player's baker watches a franchise kitchen at work
 const BACK_X = -1.2; // centre of the cabinet run on the back wall
 const BACK_W = 5.9;
+const SIGN_X = 1.5; // the wall sign hangs right of the cabinet run: the baking and oven views frame the room's right half, and this far right it stays inside the frame down to 400px-wide phones (the jury hall keeps the old centre spot)
 const STOOL_LEGS = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
 
 const jarX=(i:number)=>-2.6+i*.36;
@@ -206,7 +207,7 @@ export function Kitchen({visit=false,jury=false}:{visit?:boolean;jury?:boolean})
     {visit&&<Baker name="visiting-baker" position={[VISITOR_X,0,BAKER_Z]} rotationY={1.05} look={avatar}/>}
     {jury&&<Jury/>}
     {visit&&k&&<KitchenDecor id={k.id}/>}
-    <group position={[BACK_X,3.18,-2.64]}>
+    <group position={[jury?BACK_X:SIGN_X,3.18,-2.64]}>
       <Text fontSize={.2} color={theme.mats.ovenDark.color} maxWidth={3} textAlign="center" letterSpacing={.12}>{visit?k?.name:'BENCHBAKE'}</Text>
     </group>
     {visit&&k?.id==='mill'&&<Text fontSize={.13} color={theme.mats.ovenDark.color} position={[-1.2,1.4,-2.6]} maxWidth={1.6} textAlign="center">Give it a bit longer. Always.</Text>}

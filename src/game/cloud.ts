@@ -27,6 +27,10 @@ export interface ScoreRow {
   score: number;
   attempts: number | null;
   certified: boolean;
+  /** Phase 1 tie-break: total oven time used (game minutes; lower = better). */
+  timeUsed: number | null;
+  /** Phase 2 tie-break: mean reproducibility across the franchise comparisons. */
+  repro: number | null;
 }
 
 /** What the store assembles at a phase end and submits once. */
@@ -40,6 +44,10 @@ export interface SubmitRow {
   attempts?: number;
   /** Phase 2 only: the certification stamp. */
   certified?: boolean;
+  /** Phase 1 tie-break: oven time used (game minutes). */
+  timeUsed?: number | null;
+  /** Phase 2 tie-break: mean reproducibility. */
+  repro?: number | null;
 }
 
 /**
@@ -74,6 +82,8 @@ function toRow(row: Record<string, unknown>): ScoreRow {
     score: Number(row["score"] ?? 0),
     attempts: row["attempts"] === null || row["attempts"] === undefined ? null : Number(row["attempts"]),
     certified: row["certified"] === true,
+    timeUsed: row["time_used"] === null || row["time_used"] === undefined ? null : Number(row["time_used"]),
+    repro: row["repro"] === null || row["repro"] === undefined ? null : Number(row["repro"]),
   };
 }
 
@@ -86,7 +96,10 @@ export async function getLeaderboard(phase: ScorePhase, limit = 10): Promise<Sco
   if (!cfg || typeof fetch === "undefined") return null;
   try {
     const res = await fetch(
-      `${cfg.url}/rest/v1/v2_scores?phase=eq.${phase}&order=score.desc.nullslast&limit=${limit}`,
+      // Owner ranking: Phase 1 = score, then LESS oven time; Phase 2 = fidelity, then mean reproducibility.
+      `${cfg.url}/rest/v1/v2_scores?phase=eq.${phase}&order=score.desc.nullslast,${
+        phase === "phase1" ? "time_used.asc.nullslast" : "repro.desc.nullslast"
+      }&limit=${limit}`,
       { headers: restHeaders(cfg.key) },
     );
     if (!res.ok) return null; // 401/404 (unapplied migration / no grant) read as offline, like v1
@@ -114,6 +127,8 @@ export async function submitScore(row: SubmitRow): Promise<boolean> {
         score: Math.round(row.score),
         attempts: row.attempts ?? null,
         certified: row.certified === true,
+        time_used: row.timeUsed ?? null,
+        repro: row.repro ?? null,
       }),
     });
     return res.ok;
