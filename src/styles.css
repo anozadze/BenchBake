@@ -447,3 +447,14 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
   .map-panel .action-row .btn{min-height:44px;padding:10px 14px}
   .game-shell.screen-map .world{top:150px;bottom:190px}
 }
+/* Phone map: compact bottom panel that always fits, no scrolling needed */
+@media(max-width:800px){
+  .map-panel{bottom:12px;padding:12px 14px;max-height:none}
+  .map-panel>p{display:none}
+  .map-panel .investigate-summary{display:none}
+  .map-panel .action-row .btn{min-height:44px;padding:10px 14px}
+  .screen-map .bottom-hint{display:none}
+  .game-shell.screen-map .world{top:150px;bottom:180px}
+  .town-pins{z-index:15}
+  .story-card,.play-panel{max-height:48dvh}
+}
