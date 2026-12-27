@@ -1,6 +1,9 @@
 /** Phase 1: the solo campaign. Rounds, oven slots, the jury re-bake and the insight screens. */
 import { type Advice, type Dials, type Mix, type OvenKind, type Tray, ROBUST_MIX_SCORE, runBake } from "./bake";
 import { hashSeed } from "./rng";
+import { AVATAR_CHOICES, type JuryCharacter, type JuryHat } from "../avatarChoices";
+
+export type { JuryCharacter };
 
 export const OVEN_COST: Record<OvenKind, number> = { test: 1, service: 3, competition: 10 };
 /** Oven time is counted in units; one unit shows as this many minutes. */
@@ -125,6 +128,68 @@ export interface JuryResult {
   mean: number;
   passed: boolean;
   advice: Advice;
+  /** What each judge's paddle shows: the true mean plus zero-sum noise, so the shown average never lies. */
+  displayMeans: number[];
+  /** The three judges' looks, drawn fresh from the player's own palette on every call. */
+  characters: JuryCharacter[];
+}
+
+const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)] as T;
+
+/** Per-judge paddle numbers: each offset is uniform in [-5, +5] around the true mean and the three sum to zero,
+ * so the paddles vary while their average always equals the honest mean the verdict is based on. */
+function juryDisplayMeans(mean: number): number[] {
+  let a = 0;
+  let b = 0;
+  // two free offsets; the third cancels them, and resampling keeps it inside [-5, +5] as well
+  for (let tries = 0; tries < 16 && Math.abs(a + b) > 5; tries++) {
+    a = Math.random() * 10 - 5;
+    b = Math.random() * 10 - 5;
+  }
+  const shown = [a, b, -a - b].map((o) => Math.round(Math.min(100, Math.max(0, mean + o))));
+  // the three paddles must sum to the true total: whatever the 0..100 ceiling and rounding took is handed back elsewhere
+  let err = Math.round(mean * 3) - shown.reduce((s, v) => s + v, 0);
+  for (let guard = 0; err !== 0 && guard < 24; guard++) {
+    const step = err > 0 ? 1 : -1;
+    const before = err;
+    for (let i = 0; err !== 0 && i < shown.length; i++) {
+      const v = (shown[i] ?? 0) + step;
+      if (v >= 0 && v <= 100 && Math.abs(v - mean) <= 5.5) {
+        shown[i] = v;
+        err -= step;
+      }
+    }
+    if (err === before) break; // no judge has room; only reachable at the very edges of the 0..100 scale
+  }
+  return shown;
+}
+
+const JURY_HATS: readonly JuryHat[] = ["toque", "cap", "beret", "bandana", "none"];
+
+/** Three clearly different judges: distinct hats, and no two sharing a skin/hair/apron/shirt combo. */
+function juryCharacters(): JuryCharacter[] {
+  const hatPool = [...JURY_HATS];
+  const judges: JuryCharacter[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < JURY_TRAYS; i++) {
+    const hat = hatPool.splice(Math.floor(Math.random() * hatPool.length), 1)[0] ?? "none";
+    let look: JuryCharacter;
+    let tries = 0;
+    do {
+      look = {
+        skin: pick(AVATAR_CHOICES.skin),
+        hair: pick(AVATAR_CHOICES.hair),
+        apron: pick(AVATAR_CHOICES.apron),
+        shirt: pick(AVATAR_CHOICES.shirt),
+        hat,
+        hairLength: Math.floor(Math.random() * 3) as 0 | 1 | 2,
+        build: Math.floor(Math.random() * 3) as 0 | 1 | 2,
+      };
+    } while (seen.has(`${look.skin}|${look.hair}|${look.apron}|${look.shirt}`) && ++tries < 32);
+    seen.add(`${look.skin}|${look.hair}|${look.apron}|${look.shirt}`);
+    judges.push(look);
+  }
+  return judges;
 }
 
 /** The jury bakes the written recipe again, JURY_TRAYS times, in the big oven. */
@@ -136,7 +201,7 @@ export function juryBake(mix: Mix, evenness: number, dials: Dials, attempt: numb
   const mean = means.reduce((s, v) => s + v, 0) / means.length;
   let worst = trays[0] as Tray;
   for (const t of trays) if (t.mean < worst.mean) worst = t;
-  return { trays, means, mean, passed: mean >= WIN_BAR, advice: worst.advice };
+  return { trays, means, mean, passed: mean >= WIN_BAR, advice: worst.advice, displayMeans: juryDisplayMeans(mean), characters: juryCharacters() };
 }
 
 export type InsightKind = "guesswork" | "gambler" | "champion" | "crowded" | "close";

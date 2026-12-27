@@ -41,6 +41,7 @@ import {
 import { isRobust } from "./sim/bake";
 import { play } from "./audio";
 import type { ThemeId } from "./scene/theme";
+import { type ScorePhase, type ScoreRow, getLeaderboard, isCloudConfigured, submitScore } from "./cloud";
 
 /** The player's baker: colours for skin, hair and apron, and whether they wear the hat. */
 export type HatKind = "toque" | "cap" | "beret" | "bandana" | "none";
@@ -74,12 +75,8 @@ export function genericName(): string {
 /** The name shown for the baker: the player's own, or this run's stand-in. */
 export const bakerName = (s: { playerName: string; runName: string }) => s.playerName.trim() || s.runName;
 const DEFAULT_AVATAR: Avatar = { skin: "#f1b98d", hair: "#5a3524", apron: "#8fae98", shirt: "#2f9c8a", hat: "toque", hairLength: 0, build: 1 };
-export const AVATAR_CHOICES = {
-  skin: ["#f6d2b8", "#f1b98d", "#d99a6c", "#a86a43", "#6f432a"],
-  hair: ["#5a3524", "#1f1a17", "#c98a3a", "#b5432e", "#a3a3a3"],
-  apron: ["#8fae98", "#e2674a", "#7fa7c9", "#e6c06a", "#b08ac9"],
-  shirt: ["#2f9c8a", "#3f5f8f", "#c9573a", "#f2efe8", "#4a4a4a"],
-} as const;
+// the swatch palette itself now lives in ./avatarChoices, so the sim can dress the jury from it too
+export { AVATAR_CHOICES } from "./avatarChoices";
 
 export type Screen =
   | "title"
@@ -96,7 +93,7 @@ export type Screen =
   | "finale"
   | "end";
 export type Station = "mix" | "spread" | "oven" | "baking" | "result";
-export type Sheet = null | "notebook" | "baker" | "protocol" | "stamps" | "lecture" | "audio";
+export type Sheet = null | "notebook" | "baker" | "protocol" | "stamps" | "lecture" | "audio" | "leaderboard";
 
 /** A result pop-up: congratulations after a success, encouragement after a miss. */
 export interface Popup {
@@ -171,6 +168,16 @@ interface State {
   probeNote: string | null;
   stamps: StampId[];
   finale: FinaleResult | null;
+  // cloud leaderboard (sheet "leaderboard"; fetches go through src/game/cloud.ts)
+  /** Which phase tab the board sheet shows. */
+  boardTab: ScorePhase;
+  /** Rows of the shown tab; empty until the first fetch lands. */
+  boardRows: ScoreRow[];
+  boardLoading: boolean;
+  /** True when the last fetch failed or the cloud is not configured — warm offline note, never a blocker. */
+  boardOffline: boolean;
+  /** The newest score this run sent to the cloud board (null when none yet, or offline). */
+  lastSubmitted: { phase: ScorePhase; name: string; score: number } | null;
 }
 
 interface Actions {
@@ -212,6 +219,9 @@ interface Actions {
   newSeason: () => void;
   toBench: () => void;
   runFinale: () => void;
+  openBoard: (phase?: ScorePhase) => void;
+  closeBoard: () => void;
+  setBoardTab: (tab: ScorePhase) => void;
 }
 
 const initial: State = {
@@ -253,17 +263,52 @@ const initial: State = {
   probeNote: null,
   stamps: [],
   finale: null,
+  boardTab: "phase1",
+  boardRows: [],
+  boardLoading: false,
+  boardOffline: false,
+  lastSubmitted: null,
 };
 
 const clampDial = (v: number) => Math.round(Math.min(100, Math.max(0, v)));
 const firstStation = (oven: OvenKind): Station => (oven === "test" ? "mix" : "mix");
 const defaultOven = (_round: number): OvenKind => "test";
 
+/**
+ * Fire-and-forget: post a finished phase's score to the cloud board, under the
+ * run's baker name (the owner's name lock: one name for both phases). Never
+ * awaited in the game path — a slow or absent cloud must never block play.
+ */
+const submitToBoard = (s: State, phase: ScorePhase, score: number, certified = false) => {
+  const name = bakerName(s);
+  void submitScore({ phase, name, score, attempts: s.attempt, certified }).then((ok) => {
+    if (ok) useGame.setState({ lastSubmitted: { phase, name, score: Math.round(score) } });
+  });
+};
+
 export const useGame = create<State & Actions>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      /** Fetch the cloud board for one tab: loading → rows, or a warm offline flag. Never throws. */
+      const fetchBoard = (tab: ScorePhase) => {
+        set({ sheet: "leaderboard", boardTab: tab, boardLoading: true, boardOffline: false, boardRows: [] });
+        if (!isCloudConfigured()) {
+          set({ boardLoading: false, boardOffline: true });
+          return;
+        }
+        void getLeaderboard(tab).then((rows) => {
+          if (get().boardTab !== tab) return; // a newer tab already won the race; drop the stale answer
+          set({ boardRows: rows ?? [], boardLoading: false, boardOffline: rows === null });
+        });
+      };
+      return {
       ...initial,
-      go: (screen) => set({ screen, sheet: null }),
+      go: (screen) => {
+        const s = get();
+        // the only route into "end" is the passed grand final: submit the Phase 2 score once
+        if (screen === "end" && s.finale?.passed) submitToBoard(s, "phase2", s.finale.fidelity, true);
+        set({ screen, sheet: null });
+      },
       goTitle: () => {
         const s = get();
         if (s.screen === "title" || s.station === "baking" || s.ringStart > 0) return;
@@ -433,7 +478,9 @@ export const useGame = create<State & Actions>()(
                 cta: "Back to the map",
               },
             });
-          } else
+          } else {
+            // Phase 1 complete: the run's jury score goes to the cloud board (fire-and-forget)
+            submitToBoard(s, "phase1", Math.round(s.jury.mean));
             set({
               screen: "phase2Intro",
               popup: {
@@ -450,6 +497,7 @@ export const useGame = create<State & Actions>()(
                 art: "cookbook",
               },
             });
+          }
         } else if (s.bench) set({ screen: "kitchen", station: "mix", jury: null, lastTray: null });
         else {
           const insight = pickInsight(s.rs, s.jury);
@@ -625,13 +673,24 @@ export const useGame = create<State & Actions>()(
               },
         });
       },
-    }),
+      openBoard: (phase) => {
+        play("ui-click");
+        fetchBoard(phase ?? get().boardTab);
+      },
+      closeBoard: () => set({ sheet: null }),
+      setBoardTab: (tab) => {
+        if (tab === get().boardTab) return;
+        fetchBoard(tab);
+      },
+      };
+    },
     {
       name: "benchbake-3d-v2",
       partialize: (s) => {
         const keys = Object.keys(initial) as (keyof State)[];
         const saved = Object.fromEntries(keys.map(key=>[key,s[key]]));
         saved['sheet']=null; saved['popup']=null; saved['bakeStart']=0; saved['ringStart']=0; saved['selectedPiece']=null;
+        saved['boardRows']=[]; saved['boardLoading']=false; saved['boardOffline']=false; saved['lastSubmitted']=null;
         return saved;
       },
       merge: (saved, current) => {

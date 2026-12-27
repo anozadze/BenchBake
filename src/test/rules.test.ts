@@ -160,6 +160,36 @@ describe("certification", () => {
     for (const p of allProtocols(dials)) expect(ringBake(IDEAL_MIX, p, 1).cert.certified).toBe(false);
   });
 
+  it("the jury's paddles vary but stay honest: each within +/-5 of the mean, their average the mean itself", () => {
+    const dials = { heat: 58, fan: 70, steam: 60 };
+    const same = juryBake(IDEAL_MIX, 85, dials, 1);
+    const again = juryBake(IDEAL_MIX, 85, dials, 1);
+    // the honest core is untouched and deterministic per attempt
+    expect(again.means).toEqual(same.means);
+    expect(again.mean).toBe(same.mean);
+    expect(again.passed).toBe(same.passed);
+    const triples = new Set<string>();
+    const looks = new Set<string>();
+    for (const [mix, evenness] of [[IDEAL_MIX, 85], [near(8), 60]] as [Mix, number][]) {
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const jury = juryBake(mix, evenness, dials, attempt);
+        expect(jury.displayMeans).toHaveLength(3);
+        for (const v of jury.displayMeans) expect(Math.abs(v - jury.mean)).toBeLessThanOrEqual(5.5);
+        expect(jury.displayMeans.reduce((s, v) => s + v, 0) / 3).toBeCloseTo(jury.mean, 0);
+        expect(jury.passed).toBe(jury.mean >= 70);
+        // three clearly different judges: no shared colour combo, no shared hat
+        const combos = jury.characters.map((c) => `${c.skin}|${c.hair}|${c.apron}|${c.shirt}`);
+        expect(new Set(combos).size).toBe(3);
+        expect(new Set(jury.characters.map((c) => c.hat)).size).toBe(3);
+        triples.add(jury.displayMeans.join(","));
+        looks.add(combos.join("#"));
+      }
+    }
+    // paddles and line-up are redrawn from the palette on every call, so scores and faces vary
+    expect(triples.size).toBeGreaterThanOrEqual(3);
+    expect(looks.size).toBeGreaterThanOrEqual(3);
+  });
+
   it("all steps are covered by the protocol", () => {
     expect(STEPS.length).toBe(5);
   });

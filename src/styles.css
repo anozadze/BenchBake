@@ -225,7 +225,9 @@ body{margin:0;font-family:'DM Sans',sans-serif;background:var(--bake-cream);colo
 .icon-btn.is-off svg{opacity:.45}
 @media(max-width:480px){.looks-btn span{display:none}}
 
-/* map name tags: page elements moved over their houses by the scene */
+/* map name tags: page elements moved over their houses by the scene;
+   ui/TownPins nudges each tag fully inside this frame via the `translate` property,
+   composing with the centring transform below, so no label is ever clipped */
 .town-pins{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:inherit}.town-pin-anchor{position:absolute;top:0;left:0;width:0;height:0}.town-pin-anchor>.town-pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto}
 
 /* landing page, after the original: bakery banner, welcome, chunky start cards */
@@ -467,3 +469,27 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
 .audio-settings label>span{display:flex;align-items:center;gap:6px;width:92px}
 .audio-settings input[type=range]{flex:1}
 .audio-settings b{width:48px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ==========================================================================
+   Cloud leaderboard (sheet "leaderboard") + baker name lock — appended for
+   the v2 cloud boards. Tokens reuse the bake palette defined in :root.
+   ========================================================================== */
+/* Phase tabs inside the leaderboard sheet */
+.board-tabs{display:flex;gap:8px;margin:6px 0 14px}
+.board-tabs button{flex:1;border:1.5px solid var(--bake-line);border-radius:8px;background:var(--bake-card);color:var(--bake-muted);padding:10px 8px;font-size:11px;font-weight:700;letter-spacing:.4px}
+.board-tabs button.active{border-color:var(--bake-orange);color:var(--bake-ink);background:var(--bake-cream);box-shadow:0 1px 5px #39291e1a}
+/* Rows: rank, name, score, certified badge */
+.board-rows{list-style:none;margin:0;padding:0}
+.board-row{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--bake-line);font-size:13px}
+.board-row b{width:26px;height:26px;border-radius:50%;border:1px solid var(--bake-line);display:grid;place-items:center;font-size:11px;color:var(--bake-muted);flex-shrink:0}
+.board-row:first-child b{border-color:var(--bake-orange);color:var(--bake-orange)}
+.board-row span{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-row strong{font-family:'Fraunces',Georgia,serif;font-size:19px;color:var(--bake-orange)}
+.board-badge{display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.6px;color:var(--bake-sage);border:1px solid var(--bake-sage);border-radius:20px;padding:4px 9px;flex-shrink:0}
+/* Loading / offline / empty note in the board sheet */
+.board-status{font-size:13px;color:var(--bake-muted);text-align:center;padding:26px 0;border:1px dashed var(--bake-line);border-radius:10px;margin:4px 0 14px}
+/* Small leaderboard link on the title screen (below the landing cards) */
+.board-link{position:absolute;z-index:7;left:50%;transform:translateX(-50%);bottom:56px;margin:0}
+/* Baker name lock: the input freezes while a run is active */
+.avatar-name.is-locked input{background:var(--bake-cream);color:var(--bake-muted);cursor:not-allowed}
+.avatar-name.is-locked small{color:var(--bake-orange)}
