@@ -7,3 +7,18 @@ license to embed and publicly redistribute this track as background music in the
 game (free, non-commercial educational use). Recorded in DECISIONS.md (M11 music swap row).
 Format: transcoded to 22050 Hz 16-bit mono PCM WAV for universal browser decoding
 (original .m4a preserved by the owner); lazy-loaded only when sound is ON.
+
+"Cozy Bakery Rag" (menu/title track)
+Author/creator: MentalReflection90 (the BenchBake owner)
+Source: Google Flow Music (flowmusic.app), generated as a calm variation of "Bakery Ragtime Stroll"
+Generated with Google's Lyria model; carries Google's SynthID AI watermark (kept intact, as required).
+License: same perpetual, worldwide, royalty-free license as the stroll (see above).
+Served from public/audio/cozy-bakery-rag.mp3; lazy-loaded only when music is ON.
+
+Scene variations 01-06 (anticipation/jury, reflective, phase-2 map, investigation/compare, harbour finale, certified ending)
+Author/creator: MentalReflection90 (the BenchBake owner)
+Source: Google Flow Music (flowmusic.app), each a variation of "Bakery Ragtime Stroll"
+Generated with Google's Lyria model; SynthID AI watermark kept intact, as required.
+License: same perpetual, worldwide, royalty-free license as the stroll (see above).
+Sources in FlowMusic-tracks/, served from public/audio/; mapping in FlowMusic-tracks/track-mapping.md.
+Lazy-loaded only when music is ON.
