@@ -247,7 +247,7 @@ export function pickInsight(rs: RoundState, jury: JuryResult | null): Insight {
     else if (jury && jury.advice.code === "spread") kind = "crowded";
     else if (rs.serviceBakes === 0 && jury && jury.mean < 55) kind = "champion";
     else kind = "close";
-  } else if (rs.competitionBakes > 0) kind = "gambler";
+  } else if (rs.serviceBakes === 0 && rs.competitionBakes > 0) kind = "gambler";
   else if (rs.lowestEvenness < 60) kind = "crowded";
   return { kind, ...INSIGHTS[kind] };
 }

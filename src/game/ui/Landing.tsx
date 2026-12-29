@@ -11,9 +11,9 @@ export function Landing({ onStart }: { onStart: () => void }) {
     <div className="landing">
       <div className="landing-head">
         <h1>{saved ? "Welcome back to the bakery" : "Welcome to the bakery"}</h1>
-        <span className="plaque">EST. 1923</span>
+        <span className="plaque">EST. 1925</span>
       </div>
-      <p className="landing-flavour">Family-run since 1923 — the rolling pin predates the recipes.</p>
+      <p className="landing-flavour">Family-run since 1925 — the rolling pin predates the recipes.</p>
       <div className="landing-cards">
         {saved && (
           <section className="start-card tone-accent">

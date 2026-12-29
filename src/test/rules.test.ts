@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Dials, type Mix, IDEAL_MIX, isRobust, mixScore, runBake } from "@/game/sim/bake";
 import { hintBot, randomBot } from "@/game/sim/bots";
-import { ROUNDS, juryBake } from "@/game/sim/campaign";
+import { ROUNDS, juryBake, pickInsight, freshRound } from "@/game/sim/campaign";
 import {
   type Level,
   type Protocol,
@@ -193,4 +193,13 @@ describe("certification", () => {
   it("all steps are covered by the protocol", () => {
     expect(STEPS.length).toBe(5);
   });
+});
+
+// Owner report: a fast run that tuned in the service oven BEFORE the big oven
+// must not be called a "went straight to the big oven" gambler.
+test("gambler insight requires zero service bakes", () => {
+  const tuned = { ...freshRound(1), serviceBakes: 1, competitionBakes: 1 };
+  expect(pickInsight(tuned, null).kind).not.toBe("gambler");
+  const straight = { ...freshRound(1), serviceBakes: 0, competitionBakes: 1 };
+  expect(pickInsight(straight, null).kind).toBe("gambler");
 });

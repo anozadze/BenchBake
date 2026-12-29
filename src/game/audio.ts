@@ -1,7 +1,9 @@
 /**
- * Sound, as in the original BenchBake: recorded cue files with fixed gains and one background
- * music track far underneath. Effects and music have separate switches, both off by default,
- * and nothing is downloaded until its switch is on.
+ * Sound, as in the original BenchBake: recorded cue files with fixed gains and background
+ * music tracks far underneath. Effects and music have separate switches, both off by default,
+ * and nothing is downloaded until its switch is on. Music follows the scene (see MusicScene):
+ * calm ragtime for title/menus, the classic stroll as the gameplay anchor, plus one variation
+ * per key moment, all generated with Google Flow Music as stroll variations.
  */
 const urlOf = (file: string) => `${import.meta.env.BASE_URL}audio/${file}`;
 
@@ -31,10 +33,58 @@ export type Cue = keyof typeof CUE_GAINS;
 /** Background music sits far under the effects. */
 export const MUSIC_GAIN = 0.2;
 
+/**
+ * Background music per scene. File names keep the `NN_` scene prefix from
+ * FlowMusic-tracks/track-mapping.md; the classic stroll stays the gameplay anchor.
+ */
+export type MusicScene =
+  | "menu" // 00 — title screen & menu sheets
+  | "game" // kitchen play — "Bakery Ragtime Stroll"
+  | "anticipation" // 01 — baking wait & jury reveal
+  | "reflective" // 02 — insight & season end
+  | "map" // 03 — Phase 2 franchise map
+  | "investigate" // 04 — visiting kitchens & tray comparison
+  | "finale" // 05 — Harbour Bakehouse
+  | "ending"; // 06 — certified ending
+const MUSIC_TRACKS: Record<MusicScene, string> = {
+  menu: "cozy-bakery-rag.mp3",
+  game: "music.wav",
+  anticipation: "01_anticipation_baking-wait-jury-reveal.mp3",
+  reflective: "02_reflective_insight-screen-season-end.mp3",
+  map: "03_wandering_phase2-map.mp3",
+  investigate: "04_inquisitive_investigation-compare.mp3",
+  finale: "05_mysterious-evening_harbour-bakehouse-finale.mp3",
+  ending: "06_celebratory_certified-ending.mp3",
+};
+
+/** Which track a game screen (plus open sheet and kitchen station) should play. */
+export function musicSceneFor(screen: string, sheet: string | null, station: string): MusicScene {
+  if (screen === "title" || sheet) return "menu";
+  switch (screen) {
+    case "jury":
+      return "anticipation";
+    case "insight":
+    case "seasonEnd":
+      return "reflective";
+    case "map":
+      return "map";
+    case "visit":
+    case "compare":
+      return "investigate";
+    case "finale":
+      return "finale";
+    case "end":
+      return "ending";
+    default:
+      return station === "baking" ? "anticipation" : "game";
+  }
+}
+
 let ctx: AudioContext | null = null;
 let effectsOn = false;
 let music: HTMLAudioElement | null = null;
 let musicOn = false;
+let musicScene: MusicScene = "game";
 let musicVolume = 0.5;
 let soundVolume = 1;
 let master: GainNode | null = null;
@@ -67,6 +117,22 @@ function startMusic() {
   music.play().catch(() => window.addEventListener("pointerdown", startMusic, { once: true }));
 }
 
+/** Switch the background track for a scene; swaps immediately when music is playing. */
+export function setMusicScene(scene: MusicScene) {
+  if (scene === musicScene) return;
+  musicScene = scene;
+  if (!music) return;
+  const resume = musicOn && !music.paused;
+  music.pause();
+  music = null;
+  if (resume) {
+    music = new Audio(urlOf(MUSIC_TRACKS[musicScene]));
+    music.loop = true;
+    music.volume = MUSIC_GAIN * musicVolume;
+    startMusic();
+  }
+}
+
 export function setMusicEnabled(on: boolean) {
   musicOn = on;
   if (typeof Audio === "undefined") return;
@@ -74,7 +140,7 @@ export function setMusicEnabled(on: boolean) {
     music?.pause();
     return;
   }
-  const url = urlOf("music.wav");
+  const url = urlOf(MUSIC_TRACKS[musicScene]);
   if (!music && url) {
     music = new Audio(url);
     music.loop = true;

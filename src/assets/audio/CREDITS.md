@@ -1,3 +1,5 @@
 # Audio credits
 - Sound effects (`*.wav`): synthesised by the original BenchBake repository's own script (github.com/anozadze/BenchBake, `scripts/audio-gen.cjs`).
 - Music (`music.mp3`): "Bakery Ragtime Stroll (Smoothed Lead)" by MentalReflection90 (the BenchBake owner), made with Google Flow Music (Lyria); licensed by the creator for use as BenchBake background music. Transcoded from the repository's `public/audio/music.wav`.
+- Music (`cozy-bakery-rag.mp3`): "Cozy Bakery Rag" by MentalReflection90 (the BenchBake owner), made with Google Flow Music (Lyria) as a calmer variation of the stroll for the title screen and menu sheets; same license as above. Source file kept in `FlowMusic-tracks/Cozy Bakery Rag.mp3`, served from `public/audio/cozy-bakery-rag.mp3`.
+- Music (`01`–`06_*.mp3`): six more stroll variations by the same creator, same license, one per key scene (anticipation/jury, reflective, Phase 2 map, investigation/compare, harbour finale, certified ending). Scene → file mapping is documented in `FlowMusic-tracks/track-mapping.md` and wired in `src/game/audio.ts`; sources kept in `FlowMusic-tracks/`, served from `public/audio/`.
