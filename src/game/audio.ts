@@ -69,10 +69,9 @@ export function musicSceneFor(screen: string): MusicScene {
       return "reflective";
     case "map":
     case "visit":
-      // one track across the whole Phase 2 browsing so the music loops uninterrupted
-      return "map";
     case "compare":
-      return "investigate";
+      // Phase 2 keeps the Phase 1 stroll so the music loops uninterrupted
+      return "game";
     case "finale":
       return "finale";
     case "end":
