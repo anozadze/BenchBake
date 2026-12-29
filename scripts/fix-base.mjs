@@ -10,7 +10,7 @@ import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
-const BASE = "/BenchBake/";
+const BASE = process.argv[2] || process.env.PAGES_BASE || "/BenchBake/";
 const BAD = [/C:\/Program Files\/Git\/BenchBake\//g, /\/Program%20Files\/Git\/BenchBake\//g, /\/Program Files\/Git\/BenchBake\//g];
 const DIRS = [join(ROOT, ".output/public"), join(ROOT, "dist")].filter((d) => statSync(d, { throwIfNoEntry: false })?.isDirectory());
 

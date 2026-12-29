@@ -12,7 +12,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:pages": "vite build --base=/BenchBake/ && node scripts/fix-base.mjs"
+    "build:pages": "vite build --base=/BenchBake/ && node scripts/fix-base.mjs",
+    "build:pages:v2": "vite build --base=/BenchBake/v2/ && node scripts/fix-base.mjs /BenchBake/v2/"
   },
   "overrides": {
     "rolldown": "1.2.1",
