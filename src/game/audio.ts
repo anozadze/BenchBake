@@ -57,10 +57,11 @@ const MUSIC_TRACKS: Record<MusicScene, string> = {
   ending: "06_celebratory_certified-ending.mp3",
 };
 
-/** Which track a game screen (plus open sheet and kitchen station) should play. */
-export function musicSceneFor(screen: string, sheet: string | null, station: string): MusicScene {
-  if (screen === "title" || sheet) return "menu";
+/** Which track a game screen should play. Menus and the baking wait keep the current track. */
+export function musicSceneFor(screen: string): MusicScene {
   switch (screen) {
+    case "title":
+      return "menu";
     case "jury":
       return "anticipation";
     case "insight":
@@ -76,7 +77,7 @@ export function musicSceneFor(screen: string, sheet: string | null, station: str
     case "end":
       return "ending";
     default:
-      return station === "baking" ? "anticipation" : "game";
+      return "game";
   }
 }
 
@@ -117,20 +118,35 @@ function startMusic() {
   music.play().catch(() => window.addEventListener("pointerdown", startMusic, { once: true }));
 }
 
-/** Switch the background track for a scene; swaps immediately when music is playing. */
+/** Crossfade duration when the scene track changes. */
+const MUSIC_FADE_MS = 1200;
+
+/** Switch the background track for a scene; crossfades softly when music is playing. */
 export function setMusicScene(scene: MusicScene) {
   if (scene === musicScene) return;
   musicScene = scene;
-  if (!music) return;
-  const resume = musicOn && !music.paused;
-  music.pause();
-  music = null;
-  if (resume) {
-    music = new Audio(urlOf(MUSIC_TRACKS[musicScene]));
-    music.loop = true;
-    music.volume = MUSIC_GAIN * musicVolume;
+  if (!musicOn || typeof Audio === "undefined") return;
+  const next = new Audio(urlOf(MUSIC_TRACKS[musicScene]));
+  next.loop = true;
+  const target = MUSIC_GAIN * musicVolume;
+  const prev = music;
+  music = next;
+  if (!prev || prev.paused) {
+    next.volume = target;
     startMusic();
+    return;
   }
+  next.volume = 0;
+  startMusic();
+  const t0 = performance.now();
+  const fade = () => {
+    const k = Math.min(1, (performance.now() - t0) / MUSIC_FADE_MS);
+    prev.volume = target * (1 - k);
+    if (music === next) next.volume = target * k;
+    if (k < 1) requestAnimationFrame(fade);
+    else prev.pause();
+  };
+  requestAnimationFrame(fade);
 }
 
 export function setMusicEnabled(on: boolean) {
