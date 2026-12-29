@@ -393,6 +393,8 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
 .lecture-lead{font-size:18px;font-weight:700;color:var(--bake-sage)}
 .lecture-notes article{border-top:1px solid var(--bake-line);margin-top:18px}
 .lecture-notes article p{font-size:14px}
+.lecture-notes article p+p{margin-top:10px}
+.lecture-notes p.sub+p.sub{margin-top:10px}
 .lecture-notes .goal-box p{margin:8px 0 0}
 .investigate-summary{display:flex;align-items:center;gap:10px;padding:12px;margin:12px 0;background:var(--bake-cream);border:2px solid var(--bake-sage);border-radius:12px;color:var(--bake-ink)}
 .investigate-summary small{display:block;font-size:11px;line-height:1.4;margin-top:4px}
