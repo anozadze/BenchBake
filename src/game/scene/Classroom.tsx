@@ -1,0 +1,102 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import * as THREE from 'three';
+import { useGame } from '../store';
+import { classmates, CLASSROOM_SLIDES } from '../sim/classroom';
+import { SLIDE_IMAGES } from '../ui/ClassroomSlides';
+import { Baker, type BakerGoal } from './Baker';
+import { Box } from './theme';
+
+/** Batch the static audience by geometry and surface, retaining their individual colors. */
+function SeatedAudience({ children }: { children: ReactNode }) {
+  const root = useRef<THREE.Group>(null);
+  useLayoutEffect(() => {
+    const group = root.current;
+    if (!group) return;
+    group.updateWorldMatrix(true, true);
+    const inverse = group.matrixWorld.clone().invert();
+    const batches = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]>();
+    group.traverse(object => {
+      if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+      const mesh = object as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      const parameters = (mesh.geometry as THREE.BufferGeometry & { parameters?: object }).parameters;
+      const key = JSON.stringify([mesh.geometry.type, parameters, mesh.material.map?.uuid, mesh.material.roughness, mesh.material.metalness]);
+      const batch = batches.get(key) ?? [];
+      batch.push(mesh);
+      batches.set(key, batch);
+    });
+    const originals: { mesh: THREE.Mesh; parent: THREE.Object3D }[] = [];
+    const instances: THREE.InstancedMesh[] = [];
+    for (const meshes of batches.values()) {
+      const first = meshes[0];
+      if (!first) continue;
+      const material = first.material.clone();
+      material.color.set('white');
+      const instance = new THREE.InstancedMesh(first.geometry, material, meshes.length);
+      instance.receiveShadow = true;
+      meshes.forEach((mesh, index) => {
+        instance.setMatrixAt(index, new THREE.Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
+        instance.setColorAt(index, mesh.material.color);
+        if (mesh.parent) originals.push({ mesh, parent: mesh.parent });
+      });
+      instance.instanceMatrix.needsUpdate = true;
+      instance.computeBoundingSphere();
+      instances.push(instance);
+      group.add(instance);
+    }
+    originals.forEach(({ mesh, parent }) => parent.remove(mesh));
+    return () => {
+      originals.forEach(({ mesh, parent }) => parent.add(mesh));
+      instances.forEach(instance => {
+        group.remove(instance);
+        (instance.material as THREE.Material).dispose();
+        instance.dispose();
+        // Geometry remains owned and disposed by the original React meshes.
+      });
+    };
+  }, []);
+  return <group ref={root}>{children}</group>;
+}
+
+/** A classroom inside the existing renderer, with the game's own baker parts. */
+export function Classroom() {
+  const avatar = useGame(s => s.avatar);
+  const round = useGame(s => s.classroomRound) ?? 1;
+  const slide = useGame(s => s.classroomSlide);
+  const crowd = useMemo(() => classmates(round * 9173), [round]);
+  const seat = useMemo<BakerGoal>(() => ({ x: 0, z: 2.5, face: Math.PI, carry: false, reach: false, speed: 2.2 }), []);
+  const professorGoal = useMemo<BakerGoal>(() => ({ x: -3.15, z: -3.35, face: .8, carry: false, reach: false, speed: 0, grab: new THREE.Vector3(-2.35, 2.4, -4.25) }), []);
+  const texture = useMemo(() => {
+    const index = CLASSROOM_SLIDES[round][slide] ?? CLASSROOM_SLIDES[round][0];
+    const t = new THREE.TextureLoader().load(SLIDE_IMAGES[index]!.url);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, [round, slide]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return <group name="classroom">
+    <Box size={[12, .2, 12]} position={[0, -.1, 0]} slot="floor" sharp/>
+    <Box size={[12, 5.8, .25]} position={[0, 2.8, -5.5]} slot="wall" sharp/>
+    <Box size={[.25, 5.8, 12]} position={[-6, 2.8, 0]} slot="wall" sharp/>
+    <Box size={[8.6, .22, 2.5]} position={[0, .11, -3.95]} slot="wood" sharp/>
+    <Box size={[8.1, 4.1, .16]} position={[0, 3.15, -5.28]} slot="wood" sharp/>
+    <Box size={[7.8, 3.8, .1]} position={[0, 3.15, -5.17]} slot="leaf" sharp/>
+    <mesh position={[0, 3.2, -5.09]} name="lecture-slide">
+      <planeGeometry args={[7.5, 4.21875]}/>
+      <meshBasicMaterial map={texture} toneMapped={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1}/>
+    </mesh>
+    <SeatedAudience>{crowd.map((character, i) => {
+      const x = [-3.8, -1.5, 1.5, 3.8][i % 4] ?? 0;
+      const z = -.7 + Math.floor(i / 4) * 2.1;
+      return <group key={i}>
+        <Box size={[1.5, .13, .72]} position={[x, 1.15, z - .45]} slot="wood" sharp noShadow/>
+        <Box size={[.12, 1.1, .12]} position={[x - .58, .55, z - .45]} slot="steel" sharp noShadow/>
+        <Box size={[.12, 1.1, .12]} position={[x + .58, .55, z - .45]} slot="steel" sharp noShadow/>
+        <Box size={[.75, .12, .65]} position={[x, .46, z + .2]} slot="wood" sharp noShadow/>
+        <Box size={[.75, .72, .1]} position={[x, .8, z + .55]} slot="wood" sharp noShadow/>
+        <Baker staticPose name={`classmate-${i}`} position={[x, -.32, z + .18]} rotationY={Math.PI} look={character} size={.85}/>
+      </group>;
+    })}</SeatedAudience>
+    <Box size={[.9, .12, .7]} position={[0, .45, 2.6]} slot="wood" sharp/>
+    <Baker name="classroom-player" position={[0, -.28, 4.9]} look={avatar} size={1} goal={() => seat}/>
+    <Baker name="baking-professor" position={[-3.15, .22, -3.35]} size={1.1} look={{skin:'#a86a43',hair:'#a3a3a3',apron:'#8fae98',shirt:'#f2efe8',hat:'toque',hairLength:0,build:1}} goal={() => professorGoal}/>
+  </group>;
+}

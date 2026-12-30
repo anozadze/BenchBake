@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:pages": "vite build --base=/BenchBake/ && node scripts/fix-base.mjs",
-    "build:pages:v2": "vite build --base=/BenchBake/v2/ && node scripts/fix-base.mjs /BenchBake/v2/"
+    "build:pages:v2": "vite build --base=/BenchBake/v2/ && node scripts/fix-base.mjs /BenchBake/v2/",
+    "build:pages:v3": "vite build --base=/BenchBake/v3/ && node scripts/fix-base.mjs /BenchBake/v3/"
   },
   "overrides": {
     "rolldown": "1.2.1",

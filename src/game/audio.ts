@@ -64,6 +64,7 @@ export function musicSceneFor(screen: string): MusicScene {
       return "menu";
     case "jury":
       return "anticipation";
+    case "classroom":
     case "insight":
     case "seasonEnd":
       return "reflective";

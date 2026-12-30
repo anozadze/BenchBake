@@ -36,6 +36,8 @@ export interface BakerGoal {
   grab?: THREE.Vector3 | null;
 }
 interface Props {
+  /** Seated background characters are drawn once, then batched by the classroom. */
+  staticPose?: boolean;
   name?: string;
   position?: [number, number, number];
   rotationY?: number;
@@ -73,7 +75,7 @@ const aim = new THREE.Vector3();
 const aimQ = new THREE.Quaternion();
 
 /** One person, drawn two ways: a block figure, or the round clay toy figure. */
-export function Baker({ name = "baker", position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
+export function Baker({ staticPose = false, name = "baker", position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
   const hat = look ? look.hat === "toque" : hatProp;
   const wide = BUILD[look?.build ?? 1];
   const theme = useTheme();
@@ -84,6 +86,7 @@ export function Baker({ name = "baker", position = [0, 0, 0], rotationY = 0, apr
   const hold = useRef<THREE.Group>(null);
   const phase = useRef(Math.abs(position[0] * 3.1 + position[2]));
   useFrame((state, delta) => {
+    if (staticPose) return;
     const g = root.current;
     if (!g) return;
     const dt = Math.min(delta, 0.05);

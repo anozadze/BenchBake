@@ -1,3 +1,4 @@
+import { Classroom } from './Classroom';
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, OrthographicCamera } from "@react-three/drei";
 import { EffectComposer, ToneMapping } from "@react-three/postprocessing";
@@ -16,13 +17,20 @@ import { TownPins } from "../ui/TownPins";
 const CAMERA_EASE = 5;
 function Rig({town}:{town:boolean}) {
   const {camera,size}=useThree(); const target=useRef(new THREE.Vector3()); const look=useRef(new THREE.Vector3());
+  const lectureStart=useRef<number|null>(null);
   const lookNow=useRef<THREE.Vector3|null>(null);
   useFrame((_,delta)=>{
     const s=useGame.getState();
     let zoom=0; // 0: whole room
     const zoomBase= Math.min(size.width/(town?11:10),size.height/(town?9:8));
     if(town){lookNow.current=null;return;}
-    if(s.screen==='jury'){look.current.set(-.8,1.6,-.3);target.current.set(4.7,6.15,7.7);zoom=Math.min(size.width/5.8,size.height/4.5);}
+    if(s.screen==='classroom'){
+      lectureStart.current ??= performance.now();
+      const seated=performance.now()-lectureStart.current>1400;
+      if(seated){look.current.set(0,2.5,-4.4);target.current.set(3.7,5.4,7.5);zoom=Math.min(size.width/11,size.height/8);}
+      else{look.current.set(0,1,0);target.current.set(8,9,14);zoom=Math.min(size.width/15,size.height/12);}
+    }
+    else if(s.screen==='jury'){look.current.set(-.8,1.6,-.3);target.current.set(4.7,6.15,7.7);zoom=Math.min(size.width/5.8,size.height/4.5);}
     else if(s.screen==='title'){target.current.set(4.9,5.6,8);look.current.set(-.6,1.2,0);zoom=Math.min(size.width/8.6,size.height/4.2);}
     else if(s.screen==='intro'||s.screen==='roundIntro'||s.screen==='phase2Intro'){target.current.set(6.8,5.3,8.5);look.current.set(0,.8,-.2);}
     else if(s.screen==='kitchen'&&s.station==='spread'&&s.oven!=='test'){
@@ -37,6 +45,7 @@ function Rig({town}:{town:boolean}) {
     else { const x=s.station==='oven'||s.station==='baking'?1.6:s.station==='spread'||s.station==='result'?-.15:-.6;
       target.current.set(x*.5+5.5,5.6,8);look.current.set(x*.5,1.25,-.2);zoom=Math.min(size.width/8.6,size.height/5.6);
     }
+    if(s.screen!=="classroom")lectureStart.current=null;
     const goalZoom=zoom||zoomBase*.9;
     const ortho=camera instanceof THREE.OrthographicCamera;
     if(!lookNow.current){lookNow.current=look.current.clone();camera.position.copy(target.current);if(ortho)camera.zoom=goalZoom;}
@@ -76,12 +85,12 @@ export function World() {
   const t=THEMES[id];
   // the season's ending plays at dusk, so the kitchens' lights show
   const bg=screen==='end'?'#232747':t.bg;
-  return <div ref={wrapper} className={`world ${t.pixelated?'pixelated':''}`} aria-label={town?'Franchise town map':'3D bakery kitchen'}>
+  return <div ref={wrapper} className={`world ${t.pixelated?'pixelated':''}`} aria-label={screen==='classroom'?'3D university classroom':town?'Franchise town map':'3D bakery kitchen'}>
     <Canvas shadows dpr={t.dpr} gl={{antialias:!t.pixelated,alpha:false,powerPreference:'high-performance'}} onCreated={({gl})=>{gl.shadowMap.type=THREE.PCFShadowMap}} >
       <ThemeProvider id={id}>
         <color attach="background" args={[bg]}/><fog attach="fog" args={[bg,18,65]}/>
         <Rig town={town}/><Lights/>
-        {town?<Town celebrate={screen==='end'}/>:<Kitchen visit={screen==='visit'} jury={screen==='jury'}/>}
+        {screen==='classroom'?<Classroom/>:town?<Town celebrate={screen==='end'}/>:<Kitchen visit={screen==='visit'} jury={screen==='jury'}/>}
         <Stepper wrapper={wrapper}/>
         <EffectComposer multisampling={0}><ToneMapping/></EffectComposer>
       </ThemeProvider>
