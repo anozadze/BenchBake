@@ -1,4 +1,4 @@
-import { classroomAfter, CLASSROOM_SLIDES, type ClassroomRound } from './sim/classroom';
+import { classroomAfter, CLASSROOM_SLIDES, AFTER_PHASE_1, AFTER_PHASE_2, type ClassroomSession } from './sim/classroom';
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { type Dials, type Ingredient, type Mix, type OvenKind, type Tray, MAX_SCOOPS, RECIPES, START_DIALS, START_MIX, runBake, setRecipe } from "./sim/bake";
@@ -128,9 +128,12 @@ export const BENCH_ROUND = 3;
 
 interface State {
   screen: Screen;
-  classroomRound: ClassroomRound | null;
+  classroomSession: ClassroomSession | null;
   classroomSlide: number;
-  classroomPending: boolean;
+  /** Queued classroom sessions (e.g. MEA + phase recap after the jury). */
+  classroomQueue: ClassroomSession[];
+  /** Where to go after the classroom queue is empty. */
+  classroomResumeTo: Screen | null;
   /** Where "Continue" on the landing page leads; null when there is nothing to continue. */
   resumeTo: Screen | null;
   sheet: Sheet;
@@ -235,9 +238,10 @@ interface Actions {
 
 const initial: State = {
   screen: "title",
-  classroomRound: null,
+  classroomSession: null,
   classroomSlide: 0,
-  classroomPending: false,
+  classroomQueue: [],
+  classroomResumeTo: null,
   resumeTo: null,
   sheet: null,
   popup: null,
@@ -331,6 +335,13 @@ export const useGame = create<State & Actions>()(
           const certs = s.results.map((r) => r.cert?.reproducibility).filter((v): v is number => typeof v === "number");
           const repro = certs.length > 0 ? Math.round(certs.reduce((a, v) => a + v, 0) / certs.length) : undefined;
           submitToBoard(s, "phase2", s.finale.fidelity, true, repro === undefined ? {} : { repro });
+          // queue the Phase-2 classroom recap before the certified ending
+          if (!s.classroomQueue.includes("p2")) set({ classroomQueue: [...s.classroomQueue, ...AFTER_PHASE_2], classroomResumeTo: "end" });
+        }
+        const st = get();
+        if (st.classroomQueue.length && (screen === "roundIntro" || screen === "phase2Intro" || screen === "end")) {
+          set({ screen: "classroom", classroomSession: st.classroomQueue[0]!, classroomQueue: st.classroomQueue.slice(1), classroomSlide: 0 });
+          return;
         }
         set({ screen, sheet: null });
       },
@@ -341,7 +352,9 @@ export const useGame = create<State & Actions>()(
       },
       resume: () => {
         const to = get().resumeTo;
-        if (to) set({ screen: get().classroomPending && to === "roundIntro" ? "classroom" : to, resumeTo: null, classroomPending: false });
+        const st = get();
+        if (to && st.classroomQueue.length && to === "roundIntro") set({ screen: "classroom", classroomSession: st.classroomQueue[0]!, classroomQueue: st.classroomQueue.slice(1), classroomSlide: 0, resumeTo: null });
+        else if (to) set({ screen: to, resumeTo: null });
       },
       setSheet: (sheet) => {
         play("ui-click");
@@ -359,7 +372,8 @@ export const useGame = create<State & Actions>()(
       closePopup: () => {
         play("ui-click");
         const s = get();
-        set({ popup: null, ...(s.classroomPending ? { screen: "classroom" as const, classroomPending: false } : {}) });
+        if (s.classroomQueue.length) set({ popup: null, screen: "classroom" as const, classroomSession: s.classroomQueue[0]!, classroomQueue: s.classroomQueue.slice(1), classroomSlide: 0 });
+        else set({ popup: null });
       },
       outOfTime: () => {
         const s = get();
@@ -389,13 +403,16 @@ export const useGame = create<State & Actions>()(
         set({ ...initial, recipe, avatar: get().avatar, playerName: get().playerName, runName: genericName(), sheet: "baker", sound: get().sound, music: get().music, musicVol: get().musicVol, soundVol: get().soundVol, screen: "intro" });
       },
       skipClassroom: () => {
-        if (get().screen !== "classroom") return;
-        set({ screen: "roundIntro", classroomRound: null, classroomSlide: 0, classroomPending: false, sheet: null });
+        const s = get();
+        if (s.screen !== "classroom") return;
+        play("ui-click");
+        if (s.classroomQueue.length) set({ classroomSession: s.classroomQueue[0]!, classroomQueue: s.classroomQueue.slice(1), classroomSlide: 0 });
+        else set({ screen: s.classroomResumeTo ?? "roundIntro", classroomSession: null, classroomSlide: 0, classroomQueue: [], classroomResumeTo: null, sheet: null });
       },
       advanceClassroom: () => {
         const s = get();
-        if (s.screen !== "classroom" || !s.classroomRound) return;
-        if (s.classroomSlide + 1 >= CLASSROOM_SLIDES[s.classroomRound].length) s.skipClassroom();
+        if (s.screen !== "classroom" || !s.classroomSession) return;
+        if (s.classroomSlide + 1 >= CLASSROOM_SLIDES[s.classroomSession].length) s.skipClassroom();
         else set({ classroomSlide: s.classroomSlide + 1 });
       },
       beginRound: () => {
@@ -469,9 +486,10 @@ export const useGame = create<State & Actions>()(
         play("win");
         set({
           rs: freshRound(s.rs.round + 1),
-          classroomRound: classroomAfter(s.rs.round),
+          classroomSession: null,
           classroomSlide: 0,
-          classroomPending: classroomAfter(s.rs.round) !== null,
+          classroomQueue: classroomAfter(s.rs.round) ? [classroomAfter(s.rs.round)!] : [],
+          classroomResumeTo: classroomAfter(s.rs.round) ? "roundIntro" : null,
           screen: "roundIntro",
           lastTray: null,
           station: "mix",
@@ -524,6 +542,10 @@ export const useGame = create<State & Actions>()(
             submitToBoard(s, "phase1", Math.round(s.jury.mean), false, { timeUsed: s.timeUsed });
             set({
               screen: "phase2Intro",
+              classroomSession: null,
+              classroomSlide: 0,
+              classroomQueue: [...AFTER_PHASE_1],
+              classroomResumeTo: "phase2Intro",
               popup: {
                 tone: "win",
                 eyebrow: "PHASE 1 COMPLETE",

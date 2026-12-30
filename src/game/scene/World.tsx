@@ -26,8 +26,9 @@ function Rig({town}:{town:boolean}) {
     if(town){lookNow.current=null;return;}
     if(s.screen==='classroom'){
       lectureStart.current ??= performance.now();
-      const seated=performance.now()-lectureStart.current>1400;
-      if(seated){look.current.set(0,2.5,-4.4);target.current.set(3.7,5.4,7.5);zoom=Math.min(size.width/11,size.height/8);}
+      // linger a moment after seating before the view shifts to the front
+      const seated=performance.now()-lectureStart.current>3200;
+      if(seated){look.current.set(0,2.7,-4.7);target.current.set(4.6,6.1,9.6);zoom=Math.min(size.width/13.5,size.height/9.5);}
       else{look.current.set(0,1,0);target.current.set(8,9,14);zoom=Math.min(size.width/15,size.height/12);}
     }
     else if(s.screen==='jury'){look.current.set(-.8,1.6,-.3);target.current.set(4.7,6.15,7.7);zoom=Math.min(size.width/5.8,size.height/4.5);}

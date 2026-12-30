@@ -60,17 +60,19 @@ function SeatedAudience({ children }: { children: ReactNode }) {
 /** A classroom inside the existing renderer, with the game's own baker parts. */
 export function Classroom() {
   const avatar = useGame(s => s.avatar);
-  const round = useGame(s => s.classroomRound) ?? 1;
+  const session = useGame(s => s.classroomSession) ?? 'p1';
   const slide = useGame(s => s.classroomSlide);
-  const crowd = useMemo(() => classmates(round * 9173), [round]);
+  const crowd = useMemo(() => classmates([...session].reduce((a, c) => a + c.charCodeAt(0), 0) * 9173), [session]);
   const seat = useMemo<BakerGoal>(() => ({ x: 0, z: 2.5, face: Math.PI, carry: false, reach: false, speed: 2.2 }), []);
-  const professorGoal = useMemo<BakerGoal>(() => ({ x: -3.15, z: -3.35, face: .8, carry: false, reach: false, speed: 0, grab: new THREE.Vector3(-2.35, 2.4, -4.25) }), []);
+  // professor stands upright beside the board, gesturing at the slide without a tilted pose
+  const professorGoal = useMemo<BakerGoal>(() => ({ x: -3.4, z: -4.1, face: Math.PI * .92, carry: false, reach: true, speed: 0 }), []);
   const texture = useMemo(() => {
-    const index = CLASSROOM_SLIDES[round][slide] ?? CLASSROOM_SLIDES[round][0];
+    const list = CLASSROOM_SLIDES[session];
+    const index = list[slide] ?? list[0]!;
     const t = new THREE.TextureLoader().load(SLIDE_IMAGES[index]!.url);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
-  }, [round, slide]);
+  }, [session, slide]);
   useEffect(() => () => texture.dispose(), [texture]);
   return <group name="classroom">
     <Box size={[12, .2, 12]} position={[0, -.1, 0]} slot="floor" sharp/>
@@ -87,16 +89,16 @@ export function Classroom() {
       const x = [-3.8, -1.5, 1.5, 3.8][i % 4] ?? 0;
       const z = -.7 + Math.floor(i / 4) * 2.1;
       return <group key={i}>
-        <Box size={[1.5, .13, .72]} position={[x, 1.15, z - .45]} slot="wood" sharp noShadow/>
-        <Box size={[.12, 1.1, .12]} position={[x - .58, .55, z - .45]} slot="steel" sharp noShadow/>
-        <Box size={[.12, 1.1, .12]} position={[x + .58, .55, z - .45]} slot="steel" sharp noShadow/>
-        <Box size={[.75, .12, .65]} position={[x, .46, z + .2]} slot="wood" sharp noShadow/>
-        <Box size={[.75, .72, .1]} position={[x, .8, z + .55]} slot="wood" sharp noShadow/>
+        <Box size={[1.15, .12, .6]} position={[x, 1.15, z - .45]} slot="wood" sharp noShadow/>
+        <Box size={[.11, 1.1, .11]} position={[x - .44, .55, z - .45]} slot="steel" sharp noShadow/>
+        <Box size={[.11, 1.1, .11]} position={[x + .44, .55, z - .45]} slot="steel" sharp noShadow/>
+        <Box size={[.62, .12, .55]} position={[x, .46, z + .2]} slot="wood" sharp noShadow/>
+        <Box size={[.62, .72, .1]} position={[x, .8, z + .55]} slot="wood" sharp noShadow/>
         <Baker staticPose name={`classmate-${i}`} position={[x, -.32, z + .18]} rotationY={Math.PI} look={character} size={.85}/>
       </group>;
     })}</SeatedAudience>
     <Box size={[.9, .12, .7]} position={[0, .45, 2.6]} slot="wood" sharp/>
     <Baker name="classroom-player" position={[0, -.28, 4.9]} look={avatar} size={1} goal={() => seat}/>
-    <Baker name="baking-professor" position={[-3.15, .22, -3.35]} size={1.1} look={{skin:'#a86a43',hair:'#a3a3a3',apron:'#8fae98',shirt:'#f2efe8',hat:'toque',hairLength:0,build:1}} goal={() => professorGoal}/>
+    <Baker name="baking-professor" position={[-3.4, .22, -4.1]} size={1.1} look={{skin:'#a86a43',hair:'#a3a3a3',apron:'#8fae98',shirt:'#f2efe8',hat:'toque',hairLength:0,build:1}} goal={() => professorGoal}/>
   </group>;
 }
