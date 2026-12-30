@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/Game-B_6FPDGj.js","assets/index-BcwMcGYI.js"])))=>i.map(i=>d[i]);
+import{a as e,r as t,s as n,t as r}from"./index-BcwMcGYI.js";var i=n(e()),a=t(),o=(0,i.lazy)(()=>r(()=>import(`./Game-B_6FPDGj.js`),__vite__mapDeps([0,1]))),s=()=>(0,a.jsx)(i.Suspense,{fallback:(0,a.jsx)(`div`,{className:`loading-game`,children:`Warming up the kitchen…`}),children:(0,a.jsx)(o,{})});export{s as component};
