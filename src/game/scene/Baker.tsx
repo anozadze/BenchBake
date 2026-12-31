@@ -18,7 +18,7 @@ export interface BakerLook {
 const BUILD = [0.82, 1, 1.2] as const;
 const paint = (color: string | undefined) => (color ? { material: tint(color) } : {});
 
-export type Pose = "idle" | "taste" | "cheer";
+export type Pose = "idle" | "taste" | "cheer" | "point";
 /** Where the baker should be and what the hands do; read every frame. */
 export interface BakerGoal {
   x: number;
@@ -30,6 +30,8 @@ export interface BakerGoal {
   /** Reaching forward, e.g. into the oven. */
   reach: boolean;
   speed: number;
+  /** Fold legs and lower the body only once the classroom seat has been reached. */
+  sit?: boolean;
   /** A choreographed route follows bake progress, even on a slow device. */
   scripted?: boolean;
   /** Once arrived: a point in the room the right hand holds, e.g. the oven door's handle. */
@@ -38,6 +40,8 @@ export interface BakerGoal {
 interface Props {
   /** Seated background characters are drawn once, then batched by the classroom. */
   staticPose?: boolean;
+  /** A real seated pose for static classmates, not a standing figure sunk into the floor. */
+  seated?: boolean;
   name?: string;
   position?: [number, number, number];
   rotationY?: number;
@@ -75,7 +79,7 @@ const aim = new THREE.Vector3();
 const aimQ = new THREE.Quaternion();
 
 /** One person, drawn two ways: a block figure, or the round clay toy figure. */
-export function Baker({ staticPose = false, name = "baker", position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
+export function Baker({ seated = false, staticPose = false, name = "baker", position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
   const hat = look ? look.hat === "toque" : hatProp;
   const wide = BUILD[look?.build ?? 1];
   const theme = useTheme();
@@ -84,6 +88,9 @@ export function Baker({ staticPose = false, name = "baker", position = [0, 0, 0]
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
   const hold = useRef<THREE.Group>(null);
+  const legs = useRef<THREE.Group>(null);
+  const kneeL = useRef<THREE.Group>(null);
+  const kneeR = useRef<THREE.Group>(null);
   const phase = useRef(Math.abs(position[0] * 3.1 + position[2]));
   useFrame((state, delta) => {
     if (staticPose) return;
@@ -118,12 +125,16 @@ export function Baker({ staticPose = false, name = "baker", position = [0, 0, 0]
     const reach = !walking && !!to?.reach;
     const work = !walking && !carry && !reach && !!busy?.();
     const p = pose?.() ?? "idle";
+    const sitting = seated || (!walking && !!to?.sit);
     const st = state.clock.elapsedTime * STIR_RATE;
     let lx = Math.sin(t * 1.6) * 0.06;
     let rx = -lx;
     let lz = 0;
     let rz = 0;
     let hop = 0;
+    if (legs.current) legs.current.rotation.x += ((sitting ? -Math.PI / 2 : 0) - legs.current.rotation.x) * Math.min(1, dt * ARM_EASE);
+    if (kneeL.current) { kneeL.current.rotation.x += ((sitting ? Math.PI / 2 : 0) - kneeL.current.rotation.x) * Math.min(1, dt * ARM_EASE); kneeL.current.scale.y += ((sitting ? 2 : 1) - kneeL.current.scale.y) * Math.min(1, dt * ARM_EASE); }
+    if (kneeR.current) { kneeR.current.rotation.x += ((sitting ? Math.PI / 2 : 0) - kneeR.current.rotation.x) * Math.min(1, dt * ARM_EASE); kneeR.current.scale.y += ((sitting ? 2 : 1) - kneeR.current.scale.y) * Math.min(1, dt * ARM_EASE); }
     if (walking) hop = Math.abs(Math.sin(t * 9)) * 0.04;
     if (carry) {
       lx = rx = -1.15;
@@ -138,6 +149,9 @@ export function Baker({ staticPose = false, name = "baker", position = [0, 0, 0]
     } else if (p === "cheer") {
       rx = -2.85;
       hop = Math.abs(Math.sin(t * 5)) * 0.04;
+    } else if (p === "point") {
+      // one arm held out to the side, e.g. towards a projection screen; the body stays upright
+      rz = 2;
     } else if (work) {
       // left hand hovers beside the bowl, above the worktop
       lx = -1.3;
@@ -168,7 +182,8 @@ export function Baker({ staticPose = false, name = "baker", position = [0, 0, 0]
     };
     move(l, work ? leftHand?.() : null, lx, lz);
     move(r, grab ?? (work ? hand?.() : null), rx, rz);
-    g.position.y = position[1] + hop;
+    // Standing hip is at .5; the seated hip rests just above the chair top.
+    g.position.y += (position[1] + hop + (sitting ? .08 : 0) - g.position.y) * k;
     if (hold.current) hold.current.visible = carry;
   });
   const held = carried ? (
@@ -208,8 +223,15 @@ export function Baker({ staticPose = false, name = "baker", position = [0, 0, 0]
     <group name={name} ref={root} position={position} rotation-y={rotationY}>
       {held}
       <group ref={body} scale={size}>
-        <Cyl r={0.09} h={0.5} slot="pants" position={[-0.12, 0.25, 0]} />
-        <Cyl r={0.09} h={0.5} slot="pants" position={[0.12, 0.25, 0]} />
+        <group ref={legs} position={[0, .5, 0]} rotation-x={seated ? -Math.PI / 2 : 0}>
+          {[-.12, .12].map(x => <group key={x} position={[x, 0, 0]}>
+            <Cyl r={.09} h={.25} slot="pants" position={[0, -.125, 0]}/>
+            <group ref={x < 0 ? kneeL : kneeR} position={[0, -.25, 0]} scale-y={seated ? 2 : 1} rotation-x={seated ? Math.PI / 2 : 0}>
+              <Cyl r={.085} h={.25} slot="pants" position={[0, -.125, 0]}/>
+              <Box size={[.18, .09, .26]} slot="black" position={[0, -.25, .045]} sharp noShadow/>
+            </group>
+          </group>)}
+        </group>
         <group scale={[wide, 1, wide]}><Cyl r={0.3} r2={0.22} h={0.72} slot={top} {...paint(look?.shirt)} position={[0, 0.82, 0]} /></group>
         <Box size={[0.4 * wide, 0.56, 0.06]} slot={apron} {...paint(look?.apron)} position={[0, 0.76, 0.24 * wide]} noShadow />
         <group ref={armL} position={[-0.32 * wide, 1.08, 0]}>
