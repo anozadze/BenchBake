@@ -30,7 +30,6 @@ export function ClassroomPanel() {
     <p className="sub">Slide {s.classroomSlide + 1} of {slides.length} · Click the slide to {last ? 'finish' : 'advance'}.</p>
     {session === 'r2' && <button className="text-btn" onClick={() => s.setSheet('lecture')}>Open the Why? card · section 2</button>}
     <button className="btn" onClick={s.advanceClassroom}>{last ? 'Continue' : 'Next slide'}<ArrowRight size={17}/></button>
-    <button className="btn secondary" onClick={s.skipClassroom}>Skip</button>
     <p className="classroom-citation">Ehelebe et al. (2022), ACS Energy Letters 7(2), 816–826. DOI: 10.1021/acsenergylett.1c02659 · figure sources in public/slides/CREDITS.md</p>
   </section>;
 }

@@ -122,6 +122,35 @@ function startMusic() {
   music.play().catch(() => window.addEventListener("pointerdown", startMusic, { once: true }));
 }
 
+/**
+ * Keep the current track alive: if it stops mid-play (decode/network error on the mp3,
+ * an ended event despite loop, or a blocked play), restart it. A slow watchdog catches
+ * anything the events miss, so the next scene's track starts reliably too.
+ */
+function guardMusic(el: HTMLAudioElement) {
+  el.addEventListener("ended", () => {
+    if (music === el && musicOn) {
+      el.currentTime = 0;
+      startMusic();
+    }
+  });
+  el.addEventListener("error", () => {
+    if (music === el && musicOn) {
+      el.load();
+      startMusic();
+    }
+  });
+}
+setInterval(() => {
+  if (!musicOn || !music) return;
+  if (music.error) {
+    music.load();
+    startMusic();
+  } else if (music.paused) {
+    startMusic();
+  }
+}, 4000);
+
 /** Crossfade duration when the scene track changes. */
 const MUSIC_FADE_MS = 1200;
 
@@ -132,6 +161,7 @@ export function setMusicScene(scene: MusicScene) {
   if (!musicOn || typeof Audio === "undefined") return;
   const next = new Audio(urlOf(MUSIC_TRACKS[musicScene]));
   next.loop = true;
+  guardMusic(next);
   const target = MUSIC_GAIN * musicVolume;
   const prev = music;
   music = next;
@@ -165,6 +195,7 @@ export function setMusicEnabled(on: boolean) {
     music = new Audio(url);
     music.loop = true;
     music.volume = MUSIC_GAIN * musicVolume;
+    guardMusic(music);
   }
   startMusic();
 }
