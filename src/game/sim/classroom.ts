@@ -11,7 +11,7 @@ export const CLASSROOM_SLIDES: Record<ClassroomSession, readonly number[]> = {
   r2: [1],
   r3: [2],
   p1: [3],
-  p2: [4, 5],
+  p2: [4, 5, 6, 7],
 };
 export function classroomAfter(roundIndex: number): ClassroomSession | null {
   return roundIndex === 0 ? 'r1' : roundIndex === 1 ? 'r2' : null;
