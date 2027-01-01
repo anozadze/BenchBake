@@ -46,8 +46,8 @@ describe('optional classroom progression', () => {
     useGame.getState().skipClassroom();
     expect(useGame.getState().screen).toBe('roundIntro');
   });
-  it('uses the existing reflective music and twelve valid classmates', () => {
-    expect(musicSceneFor('classroom')).toBe('reflective');
+  it('uses the classroom lecture music and twelve valid classmates', () => {
+    expect(musicSceneFor('classroom')).toBe('classroom');
     expect(classmates(17)).toHaveLength(12);
     expect(classmates(17)).toEqual(classmates(17));
   });

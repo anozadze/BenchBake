@@ -45,7 +45,8 @@ export type MusicScene =
   | "map" // 03 — Phase 2 franchise map
   | "investigate" // 04 — visiting kitchens & tray comparison
   | "finale" // 05 — Harbour Bakehouse
-  | "ending"; // 06 — certified ending
+  | "ending" // 06 — certified ending
+  | "classroom"; // 07 — classroom lecture scenes
 const MUSIC_TRACKS: Record<MusicScene, string> = {
   menu: "cozy-bakery-rag.mp3",
   game: "music.wav",
@@ -55,6 +56,7 @@ const MUSIC_TRACKS: Record<MusicScene, string> = {
   investigate: "04_inquisitive_investigation-compare.mp3",
   finale: "05_mysterious-evening_harbour-bakehouse-finale.mp3",
   ending: "06_celebratory_certified-ending.mp3",
+  classroom: "07_classroom-lecture.mp3",
 };
 
 /** Which track a game screen should play. Menus and the baking wait keep the current track. */
@@ -65,6 +67,7 @@ export function musicSceneFor(screen: string): MusicScene {
     case "jury":
       return "anticipation";
     case "classroom":
+      return "classroom";
     case "insight":
     case "seasonEnd":
       return "reflective";

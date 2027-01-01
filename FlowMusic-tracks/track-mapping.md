@@ -16,6 +16,7 @@ re-render — assign it a scene explicitly before wiring it.
 | `04_inquisitive_investigation-compare.mp3` | 4 — Inquisitive: investigation & tray comparison (30 s loop, ~128 BPM) | downloaded 2026-12-29 15:58 |
 | `05_mysterious-evening_harbour-bakehouse-finale.mp3` | 5 — Mysterious evening: Harbour Bakehouse finale (30 s loop, ~84 BPM, minor) | downloaded 2026-12-29 16:03 |
 | `06_celebratory_certified-ending.mp3` | 6 — Celebratory: certified ending (30 s loop, ~132 BPM, triumphant) | downloaded 2026-12-29 16:10 |
+| `07_classroom-lecture.mp3` | 7 — Classroom lecture: RDE/GDE/MEA lessons & Phase-2 recap (30 s loop, ~96 BPM) | downloaded 2027-01-01 13:43 |
 
 ## Prompts used
 
@@ -59,6 +60,13 @@ No vocals. Seamless loop, 30 seconds, ending exactly where it began."
 triumphant: piano plus light horn-like synth stabs and a happy brush-drum swing, like
 confetti in sound when the recipe is certified. ~132 BPM, major key, big finish.
 No vocals. Seamless loop, 30 seconds, ending exactly where it began."
+
+### 07 Classroom — lecture scenes (RDE / GDE / MEA lessons and Phase-2 recap)
+"Instrumental ragtime piano, same style as a classic bakery ragtime stroll, but calm and
+attentive, like a teacher explaining a diagram at the board: a steady, gentle oom-pah left
+hand, a clear singing melody with a few soft 'aha' accents, warm and encouraging, never
+rushed. ~96 BPM, major key. No vocals, no electric instruments. Seamless loop, 30 seconds,
+ending exactly where it began."
 
 ## Wiring
 
