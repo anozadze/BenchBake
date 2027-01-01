@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/ClassroomPreview-DpEz2IXr.js","assets/index-BM44fSKl.js","assets/World-C18PGBhf.js"])))=>i.map(i=>d[i]);
+import{a as e,r as t,s as n,t as r}from"./index-BM44fSKl.js";var i=n(e()),a=t(),o=(0,i.lazy)(()=>r(()=>import(`./ClassroomPreview-DpEz2IXr.js`),__vite__mapDeps([0,1,2]))),s=()=>(0,a.jsx)(i.Suspense,{fallback:(0,a.jsx)(`div`,{className:`loading-game`,children:`Opening the classroom…`}),children:(0,a.jsx)(o,{})});export{s as component};
