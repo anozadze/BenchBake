@@ -20,7 +20,7 @@ export default function ClassroomPreview() {
   }, []);
   const show = (to: ClassroomSession, at: number) => { setSkipped(false); useGame.setState({ classroomSession: to, classroomSlide: at }); };
   const slides = CLASSROOM_SLIDES[session];
-  const index = slides[slide] ?? slides[0];
+  const index = slides[slide] ?? slides[0] ?? 0;
   const last = slide >= slides.length - 1;
   return <main className={`game-shell theme-${theme} screen-classroom`}>
     <World key={entrance}/>
