@@ -20,7 +20,7 @@ export default function ClassroomPreview() {
   }, []);
   const show = (to: ClassroomSession, at: number) => { setSkipped(false); useGame.setState({ classroomSession: to, classroomSlide: at }); };
   const slides = CLASSROOM_SLIDES[session];
-  const index = slides[slide] ?? slides[0] ?? 0;
+  const index = slides[slide] ?? slides[0];
   const last = slide >= slides.length - 1;
   return <main className={`game-shell theme-${theme} screen-classroom`}>
     <World key={entrance}/>
@@ -28,16 +28,13 @@ export default function ClassroomPreview() {
     <section className="story-card classroom-panel" aria-label="Classroom preview">
       <span className="eyebrow">CLASSROOM PREVIEW · {session.toUpperCase()}</span>
       <h2>{SLIDE_TITLES[index]}</h2>
-      <img className="classroom-full-slide" style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '16 / 9', objectFit: 'contain', borderRadius: 8, background: 'var(--bake-cream)' }} src={SLIDE_IMAGES[index]!.url} width={1280} height={720} fetchPriority="high" alt={SLIDE_TITLES[index]}/>
+      <img className="classroom-full-slide" src={SLIDE_IMAGES[index]!.url} width={1280} height={720} fetchPriority="high" alt={SLIDE_TITLES[index]}/>
       <p>Choose a session below. Replay entrance shows the baker walking in and sitting down.</p>
-      <div className="classroom-picker" role="group" aria-label="Choose a session and slide" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, margin: '14px 0' }}>
-        {(['r1', 'r2', 'r3', 'p1', 'p2'] as const).map(key => <div key={key} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'flex-start' }}><small style={{ flexBasis: '100%', fontSize: 9, letterSpacing: 1, color: 'var(--bake-muted)' }}>{key.toUpperCase()}</small>
-          {CLASSROOM_SLIDES[key].map((image, at) => {
-            const active = key === session && at === slide;
-            return <button key={image} className={active ? 'active' : ''} aria-pressed={active} onClick={() => show(key, at)} style={{ width: 84, padding: 0, border: `2px solid ${active ? 'var(--bake-orange)' : 'var(--bake-line)'}`, borderRadius: 6, overflow: 'hidden', background: 'var(--bake-cream)' }}>
-              <img src={SLIDE_IMAGES[image]!.url} width={1280} height={720} alt={SLIDE_TITLES[image]} style={{ display: 'block', width: '100%', height: 'auto', aspectRatio: '16 / 9', objectFit: 'contain' }}/>
-            </button>;
-          })}
+      <div className="classroom-picker" role="group" aria-label="Choose a session and slide">
+        {(['r1', 'r2', 'r3', 'p1', 'p2'] as const).map(key => <div key={key}><small>{key.toUpperCase()}</small>
+          {CLASSROOM_SLIDES[key].map((image, at) => <button key={image} className={key === session && at === slide ? 'active' : ''} aria-pressed={key === session && at === slide} onClick={() => show(key, at)}>
+            <img src={SLIDE_IMAGES[image]!.url} width={1280} height={720} alt={SLIDE_TITLES[image]}/>
+          </button>)}
         </div>)}
       </div>
       <p className="sub">Slide {slide + 1} of {slides.length} in this session.{skipped ? ` Skipped in preview. Choose another session or replay the entrance.` : ''}</p>

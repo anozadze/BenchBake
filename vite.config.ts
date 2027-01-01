@@ -14,6 +14,9 @@ export default defineConfig({
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+    // Preserve v2's static, client-only shell for GitHub Pages builds.
     spa: { enabled: true, prerender: { enabled: true } },
+    // The classroom preview needs its own static page on GitHub Pages.
+    pages: [{ path: "/classroom" }],
   },
 });

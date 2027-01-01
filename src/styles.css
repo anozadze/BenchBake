@@ -510,3 +510,10 @@ main.game-shell.screen-title .world{top:100px;left:20px;right:20px;bottom:auto;h
 .classroom-slide img{display:block;width:100%;height:auto;aspect-ratio:16/9}
 .classroom-panel .classroom-citation{font-size:10px;overflow-wrap:anywhere;line-height:1.5}
 .classroom-panel .btn.secondary{margin-top:12px}
+.classroom-picker{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.classroom-picker>div{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}
+.classroom-picker small{flex-basis:100%;font-size:9px;letter-spacing:1px;color:var(--bake-muted)}
+.classroom-picker button{width:84px;padding:0;border:2px solid var(--bake-line);border-radius:6px;overflow:hidden;background:var(--bake-cream)}
+.classroom-picker button.active{border-color:var(--bake-orange)}
+.classroom-picker img{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.classroom-full-slide{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;border-radius:8px;background:var(--bake-cream)}
