@@ -22,3 +22,11 @@ Generated with Google's Lyria model; SynthID AI watermark kept intact, as requir
 License: same perpetual, worldwide, royalty-free license as the stroll (see above).
 Sources in FlowMusic-tracks/, served from public/audio/; mapping in FlowMusic-tracks/track-mapping.md.
 Lazy-loaded only when music is ON.
+
+"07 Classroom Lecture" (classroom scenes: RDE/GDE/MEA lessons and Phase-2 recap)
+Author/creator: MentalReflection90 (the BenchBake owner)
+Source: Google Flow Music (flowmusic.app), a calm variation of "Bakery Ragtime Stroll"
+Generated with Google's Lyria model; SynthID AI watermark kept intact, as required.
+License: same perpetual, worldwide, royalty-free license as the stroll (see above).
+Served from public/audio/07_classroom-lecture.mp3; lazy-loaded only when music is ON.
+Prompt and mapping: FlowMusic-tracks/track-mapping.md (scene 07).
