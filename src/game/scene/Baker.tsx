@@ -63,6 +63,8 @@ interface Props {
   hand?: () => THREE.Vector3;
   /** Clay figure height factor; 1 is about 1.9 tall with the hat off. */
   size?: number;
+  /** Chair seat top height; a seated figure rests its hips just above it. */
+  seatHeight?: number;
   pose?: () => Pose;
   look?: BakerLook;
 }
@@ -79,10 +81,14 @@ const aim = new THREE.Vector3();
 const aimQ = new THREE.Quaternion();
 
 /** One person, drawn two ways: a block figure, or the round clay toy figure. */
-export function Baker({ seated = false, staticPose = false, name = "baker", position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, pose, look, leftHand, extras }: Props) {
+export function Baker({ seated = false, staticPose = false, name = "baker", position = [0, 0, 0], rotationY = 0, apron = "apron", hair = "hair", shirt, hat: hatProp = true, goal, carried, busy, hand, size = 1.3, seatHeight = 0.51, pose, look, leftHand, extras }: Props) {
   const hat = look ? look.hat === "toque" : hatProp;
   const wide = BUILD[look?.build ?? 1];
   const theme = useTheme();
+  const block = theme.id === "voxel";
+  const hipHeight = block ? 0.62 : 0.5 * size;
+  const seatedY = seatHeight + 0.1 * (block ? 1 : size) - hipHeight;
+  const initialPosition: [number, number, number] = [position[0], seated ? seatedY : position[1], position[2]];
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
@@ -133,8 +139,8 @@ export function Baker({ seated = false, staticPose = false, name = "baker", posi
     let rz = 0;
     let hop = 0;
     if (legs.current) legs.current.rotation.x += ((sitting ? -Math.PI / 2 : 0) - legs.current.rotation.x) * Math.min(1, dt * ARM_EASE);
-    if (kneeL.current) { kneeL.current.rotation.x += ((sitting ? Math.PI / 2 : 0) - kneeL.current.rotation.x) * Math.min(1, dt * ARM_EASE); kneeL.current.scale.y += ((sitting ? 2 : 1) - kneeL.current.scale.y) * Math.min(1, dt * ARM_EASE); }
-    if (kneeR.current) { kneeR.current.rotation.x += ((sitting ? Math.PI / 2 : 0) - kneeR.current.rotation.x) * Math.min(1, dt * ARM_EASE); kneeR.current.scale.y += ((sitting ? 2 : 1) - kneeR.current.scale.y) * Math.min(1, dt * ARM_EASE); }
+    if (kneeL.current) { kneeL.current.rotation.x += ((sitting ? Math.PI / 2 : 0) - kneeL.current.rotation.x) * Math.min(1, dt * ARM_EASE); kneeL.current.scale.y += ((sitting && !block ? 2 : 1) - kneeL.current.scale.y) * Math.min(1, dt * ARM_EASE); }
+    if (kneeR.current) { kneeR.current.rotation.x += ((sitting ? Math.PI / 2 : 0) - kneeR.current.rotation.x) * Math.min(1, dt * ARM_EASE); kneeR.current.scale.y += ((sitting && !block ? 2 : 1) - kneeR.current.scale.y) * Math.min(1, dt * ARM_EASE); }
     if (walking) hop = Math.abs(Math.sin(t * 9)) * 0.04;
     if (carry) {
       lx = rx = -1.15;
@@ -183,7 +189,7 @@ export function Baker({ seated = false, staticPose = false, name = "baker", posi
     move(l, work ? leftHand?.() : null, lx, lz);
     move(r, grab ?? (work ? hand?.() : null), rx, rz);
     // Standing hip is at .5; the seated hip rests just above the chair top.
-    g.position.y += (position[1] + hop + (sitting ? .08 : 0) - g.position.y) * k;
+    g.position.y += ((sitting ? seatedY : position[1]) + hop - g.position.y) * k;
     if (hold.current) hold.current.visible = carry;
   });
   const held = carried ? (
@@ -194,11 +200,17 @@ export function Baker({ seated = false, staticPose = false, name = "baker", posi
 
   if (theme.id === "voxel")
     return (
-      <group name={name} ref={root} position={position} rotation-y={rotationY}>
+      <group name={name} ref={root} position={initialPosition} rotation-y={rotationY}>
         {held}
         <group ref={body}>
-        <Box size={[0.2, 0.62, 0.22]} slot="pants" position={[-0.11, 0.31, 0]} />
-        <Box size={[0.2, 0.62, 0.22]} slot="pants" position={[0.11, 0.31, 0]} />
+        <group ref={legs} position={[0, 0.62, 0]} rotation-x={seated ? -Math.PI / 2 : 0}>
+          {[-0.11, 0.11].map(x => <group key={x} position={[x, 0, 0]}>
+            <Box size={[0.2, 0.31, 0.22]} slot="pants" position={[0, -0.155, 0]} />
+            <group ref={x < 0 ? kneeL : kneeR} position={[0, -0.31, 0]} rotation-x={seated ? Math.PI / 2 : 0}>
+              <Box size={[0.2, 0.31, 0.22]} slot="pants" position={[0, -0.155, 0]} />
+            </group>
+          </group>)}
+        </group>
         <Box size={[0.44, 0.62, 0.24]} slot={shirt ?? "shirt"} position={[0, 0.93, 0]} />
         <Box size={[0.46, 0.56, 0.03]} slot={apron} position={[0, 0.88, 0.13]} noShadow />
         <group ref={armL} position={[-0.32, 1.2, 0]}>
@@ -220,7 +232,7 @@ export function Baker({ seated = false, staticPose = false, name = "baker", posi
 
   const top = shirt ?? "accent";
   return (
-    <group name={name} ref={root} position={position} rotation-y={rotationY}>
+    <group name={name} ref={root} position={initialPosition} rotation-y={rotationY}>
       {held}
       <group ref={body} scale={size}>
         <group ref={legs} position={[0, .5, 0]} rotation-x={seated ? -Math.PI / 2 : 0}>
